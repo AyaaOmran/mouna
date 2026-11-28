@@ -961,7 +961,7 @@ paths:
       tags:
         - Orders
       summary: Create an order (unified checkout)
-      description: Cart contents are revalidated and priced by the server. `pending` / `unpaid` on creation. Regular orders may be cash or electronic; shipping and event orders must be electronic and `paid` before confirmation (ADR-020). One order row holds every order type.
+      description: Cart contents are revalidated and priced by the server. Every order starts `pending` / `unpaid` on creation. Regular orders may be cash or electronic; shipping and event orders must be electronic. Whenever payment succeeds (electronic via webhook, or cash marked `paid`), the order automatically moves to `confirmed` / `paid`. One order row holds every order type.
       operationId: createOrder
       requestBody:
         required: true
@@ -971,7 +971,7 @@ paths:
               $ref: '#/components/schemas/CreateOrderRequest'
       responses:
         '201':
-          description: Order created. Every order starts `pending` / `unpaid`; a successful electronic payment sets `paid`.
+          description: Order created. Every order starts `pending` / `unpaid`; upon payment (electronic webhook or cash marked `paid`), it automatically moves to `confirmed` / `paid`.
           headers:
             Location:
               description: URL of the new order.
@@ -1021,8 +1021,8 @@ paths:
         - Orders
       summary: Cancel my order
       description: |
-        Allowed only when `can_cancel` is true (§3.9-ج, §4). The policy is not defined (M-08). The reason is optional for customers.
-        Refunds of electronic payments are recorded by an admin (spec §11.2).
+        Allowed only while `status = pending` (`can_cancel = true`). Once an order is `confirmed` or later, customers
+        cannot cancel it (`can_cancel = false`); only an admin may cancel a `confirmed` order. The reason is optional for customers.
       operationId: cancelMyOrder
       requestBody:
         required: false
@@ -1050,7 +1050,7 @@ paths:
       tags:
         - Payments
       summary: Start an electronic payment
-      description: Creates a `PaymentTransaction` for an `order_id` (ADR-020) or a `subscription_id`. The server computes the amount. A successful webhook sets `payment_status = paid`; the order stays `pending` and can then be confirmed. Payment method must be active and electronic.
+      description: Creates a `PaymentTransaction` for an `order_id` (ADR-020) or a `subscription_id`. The server computes the amount. A successful webhook sets `payment_status = paid` and automatically moves the linked order to `confirmed` (inserting an `OrderStatusHistory` row with `changed_by = null` and notifying the customer). Payment method must be active and electronic.
       operationId: createPayment
       requestBody:
         required: true
@@ -1102,7 +1102,7 @@ paths:
       tags:
         - Payments
       summary: Payment gateway callback (server-to-server)
-      description: Gateway callback. Idempotent on `gateway_reference`. Success sets `payment_status = paid`; failure stores `failure_reason` and leaves the order `pending` / `unpaid`. Signature header and algorithm depend on the vendor (Q1).
+      description: Gateway callback. Idempotent on `gateway_reference`. Success sets `payment_status = paid` and automatically moves the linked order to `confirmed` (adding an `OrderStatusHistory` row with `changed_by = null` and sending a notification); failure stores `failure_reason` and leaves the order `pending` / `unpaid`. Signature header and algorithm depend on the vendor (Q1).
       operationId: paymentWebhook
       security: []
       requestBody:
@@ -1421,7 +1421,8 @@ paths:
       summary: Update delivery note or mark a cash order as paid
       description: |
         There is no driver role. The admin may update the delivery-responsible note (§9.1), or mark a cash-on-delivery
-        order as `paid`. `payment_status` accepts only `paid` and is valid only for cash orders.
+        order as `paid`. `payment_status` accepts only `paid` and is valid only for cash orders. If the order is still
+        `pending` when marked `paid`, its status automatically moves to `confirmed` (inserting an `OrderStatusHistory` row).
       operationId: adminUpdateOrderNote
       x-required-permission: orders.manage_payment_shipping
       requestBody:
@@ -1454,7 +1455,7 @@ paths:
       tags:
         - Admin - Orders
       summary: Approve a pending order
-      description: From `pending`. Regular orders move to `confirmed`. Shipping and event orders move to `confirmed` only when `payment_status = paid` (ADR-020). Every status change inserts an `OrderStatusHistory` row.
+      description: From `pending`. Moves an unpaid cash-on-delivery regular order to `confirmed` before cash is collected. Paid orders (electronic via webhook or cash marked `paid`) automatically move to `confirmed` upon payment. Every status change inserts an `OrderStatusHistory` row.
       operationId: adminApproveOrder
       x-required-permission: orders.accept_reject
       responses:
@@ -1578,7 +1579,7 @@ paths:
       tags:
         - Admin - Orders
       summary: Cancel an order with a reason
-      description: The reason is required (spec §11.2). Cancellable stages are not defined (M-08), so `delivered` and other terminal states are refused.
+      description: The reason is required (spec §11.2). Admins may cancel `pending` or `confirmed` orders (and record a manual refund via `/refunds` if paid). Customers cannot cancel `confirmed` orders. `delivered` and other terminal states are refused.
       operationId: adminCancelOrder
       x-required-permission: orders.cancel
       requestBody:
@@ -5174,7 +5175,7 @@ components:
             payment_method_id:
               allOf:
                 - $ref: '#/components/schemas/Id'
-              description: Required for every order type. Regular orders may be cash or electronic; shipping and event orders must be electronic and `paid` before confirmation.
+              description: Required for every order type. Regular orders may be cash or electronic; shipping and event orders must be electronic. Any completed payment automatically moves the order to `confirmed` / `paid`.
             expected_total_amount:
               allOf:
                 - $ref: '#/components/schemas/Money'
@@ -5459,7 +5460,7 @@ components:
           type: string
           enum:
             - paid
-          description: Marks a cash-on-delivery order as paid. No other value is accepted.
+          description: Marks a cash-on-delivery order as paid (and moves it to `confirmed` if still `pending`). No other value is accepted.
     OrderSummary:
       type: object
       required:

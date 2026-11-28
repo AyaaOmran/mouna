@@ -1,10 +1,10 @@
 # State machines
 
-Enums are lowercase in the API and database. Status values are technical names; the customer sees the Arabic label (`spec §11`). The approved set is in [ADR-020](ARCHITECTURE_DECISIONS.md#adr-020-payment-with-order_id-and-the-simplified-order-status-set).
+Enums are lowercase in the API and database. Status values are technical names; the customer sees the Arabic label (`spec §11`). The approved set is in [ADR-020](https://www.google.com/search?q=ARCHITECTURE_DECISIONS.md%23adr-020-payment-with-order_id-and-the-simplified-order-status-set).
 
 ## Order status
 
-```text
+```
 pending
 confirmed
 preparing
@@ -12,6 +12,7 @@ ready
 out_for_delivery
 delivered
 cancelled
+
 ```
 
 Terminal states: `delivered`, `cancelled`.
@@ -24,33 +25,37 @@ There is no `awaiting_payment`, `shipped`, `in_transit`, or `rejected` status. R
 
 `pending` → `cancelled` (rejection with reason, or customer cancellation)
 
-`confirmed` → `cancelled` by the customer or by an admin
+`confirmed` → `cancelled` by an admin only (customers cannot cancel once `confirmed`; `can_cancel = false`)
+
+An unpaid `pending` cash order moves to `confirmed` / `unpaid` when approved by an admin (`POST /admin/orders/{orderId}/approve`). If an admin marks a `pending` cash order as `paid` (`PATCH /admin/orders/{orderId}`), it automatically moves to `confirmed` / `paid` and writes an `OrderStatusHistory` row.
 
 ### Regular electronic
 
-`pending` / `unpaid` → payment success sets `payment_status = paid`; the order stays `pending`
+`pending` / `unpaid` → payment success sets `payment_status = paid` and automatically moves the order to `confirmed` (`confirmed` / `paid`, writing `OrderStatusHistory` with `changed_by = null`) → the same fulfillment path as cash
 
-`pending` / `paid` → `confirmed` → the same fulfillment path as cash
+`pending` → `cancelled` (by customer or admin before payment)
+
+`confirmed` → `cancelled` by an admin only (with reason and manual refund; customers cannot cancel once `confirmed`, `can_cancel = false`)
 
 A failed attempt leaves the order `pending` / `unpaid`. The customer may start another transaction. There is no order payment deadline and no expiry.
 
 ### Event
 
-`pending` / `unpaid` → payment success sets `paid`, still `pending`
-
-`pending` / `paid` → `confirmed` → `preparing` → `ready` → `out_for_delivery` → `delivered`
+`pending` / `unpaid` → payment success sets `payment_status = paid` and automatically moves the order to `confirmed` (`confirmed` / `paid`, writing `OrderStatusHistory` with `changed_by = null`) → `preparing` → `ready` → `out_for_delivery` → `delivered`
 
 `pending` → `cancelled`
+
+`confirmed` → `cancelled` by an admin only (with reason and manual refund; customers cannot cancel once `confirmed`, `can_cancel = false`)
 
 An event order cannot move to `confirmed` while `unpaid` (`spec §10.2`, `§15`).
 
 ### Shipping
 
-`pending` / `unpaid` → payment success sets `paid`, still `pending`
-
-`pending` / `paid` → `confirmed` → `preparing` → `ready` → `out_for_delivery` (handed to the carrier, company and tracking number entered) → `delivered`
+`pending` / `unpaid` → payment success sets `payment_status = paid` and automatically moves the order to `confirmed` (`confirmed` / `paid`, writing `OrderStatusHistory` with `changed_by = null`) → `preparing` → `ready` → `out_for_delivery` (handed to the carrier, company and tracking number entered) → `delivered`
 
 `pending` → `cancelled`
+
+`confirmed` → `cancelled` by an admin only (with reason and manual refund; customers cannot cancel once `confirmed`, `can_cancel = false`)
 
 A shipping order cannot move to `confirmed` while `unpaid`. `out_for_delivery` is the only hand-over state (`spec §9.2`).
 
@@ -66,7 +71,7 @@ Admin fulfillment moves are one step forward on the path for that `order_type`. 
 
 There is no `failed` value on the order. A failed attempt is recorded on `PaymentTransaction`; the order stays `unpaid` and a retry creates a new transaction (`spec §10.3`; ADR-020).
 
-A cash-on-delivery order may transition `unpaid` → `paid` only when an admin records cash collection through `PATCH /admin/orders/{orderId}` (ADR-013).
+A cash-on-delivery order may transition `unpaid` → `paid` only when an admin records cash collection through `PATCH /admin/orders/{orderId}` (ADR-013); if the order is still `pending`, this also moves it to `confirmed` and writes an `OrderStatusHistory` row.
 
 A partial refund still uses `refunded`, because the concept has no separate partial value. The `Refund.amount` holds the figure.
 

@@ -21,6 +21,10 @@ import { ActivityLog } from './entities/activity-log.entity.js';
 import { Notification } from './entities/notification.entity.js';
 import { PasswordService } from './auth/password.service.js';
 import { TokenService } from './auth/token.service.js';
+import { OtpService } from './auth/otp.service.js';
+import { ConfiguredSmsSender } from './auth/configured-sms-sender.js';
+import { smsSenderProvider } from './auth/sms-sender.provider.js';
+import { UltraMsgSmsSender } from './auth/ultramsg-sms-sender.js';
 
 @Module({
   imports: [
@@ -51,6 +55,9 @@ import { TokenService } from './auth/token.service.js';
     SuperAdminService,
     PasswordService,
     TokenService,
+    OtpService,
+    ConfiguredSmsSender,
+    smsSenderProvider,
   ],
 })
 export class IdentityModule {}

@@ -15,6 +15,7 @@ import { IdentityModule } from './modules/identity/identity.module.js';
       validationSchema: databaseJoiSchema.append({
         PORT: Joi.number().default(3000),
         CORS_ORIGIN: Joi.string().default('http://localhost:5173'),
+        JWT_ACCESS_SECRET: Joi.string().min(32).required(),
       }),
     }),
 

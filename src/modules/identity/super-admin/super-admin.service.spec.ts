@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SuperAdminService } from './super-admin.service.js';
-
+import { describe, it, expect, beforeEach } from 'vitest';
 describe('SuperAdminService', () => {
   let service: SuperAdminService;
 

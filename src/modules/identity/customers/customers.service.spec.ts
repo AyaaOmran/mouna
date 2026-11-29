@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CustomersService } from './customers.service.js';
-
+import { describe, it, expect, beforeEach } from 'vitest';
 describe('CustomersService', () => {
   let service: CustomersService;
 

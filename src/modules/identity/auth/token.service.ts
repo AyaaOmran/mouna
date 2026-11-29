@@ -25,6 +25,10 @@ export class TokenService {
     return randomBytes(32).toString('base64url');
   }
 
+  generateResetToken(): string {
+    return randomBytes(32).toString('base64url');
+  }
+
   hashRefreshToken(token: string): string {
     return createHash('sha256').update(token, 'utf8').digest('hex');
   }

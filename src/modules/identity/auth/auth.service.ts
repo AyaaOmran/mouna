@@ -16,6 +16,8 @@ import { OtpVerifyRequest } from './dto/otp-verify-request.dto.js';
 import { RegisterRequest } from './dto/register-request.dto.js';
 import { LoginRequest } from './dto/login-request.dto.js';
 import { RefreshTokenRequest } from './dto/refresh-token-request.dto.js';
+import { PhoneRequest } from './dto/phone-request.dto.js';
+import { ResetPasswordRequest } from './dto/reset-password-request.dto.js';
 import { OtpService } from './otp.service.js';
 import { PasswordService } from './password.service.js';
 import { SMS_SENDER } from './sms-sender.provider.js';
@@ -286,6 +288,142 @@ export class AuthService {
     return new UnauthorizedException({
       code: 'UNAUTHORIZED',
       message: 'جلسة الدخول غير صالحة',
+    });
+  }
+
+  async forgotPassword(dto: PhoneRequest): Promise<{ phone: string; expires_at: string }> {
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    const user = await this.userRepository.findOne({ where: { phone: dto.phone } });
+
+    if (user) {
+      await this.otpRepository.delete({
+        phone: dto.phone,
+        purpose: OtpPurpose.PASSWORD_RESET,
+        consumed_at: IsNull(),
+      });
+
+      const code = this.otpService.generateCode();
+      await this.otpRepository.save(
+        this.otpRepository.create({
+          purpose: OtpPurpose.PASSWORD_RESET,
+          phone: dto.phone,
+          user_id: user.id,
+          code_hash: this.otpService.hashCode(code),
+          expires_at: expiresAt,
+          attempt_count: 0,
+          consumed_at: null,
+        }),
+      );
+
+      await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+    }
+
+    return { phone: dto.phone, expires_at: expiresAt.toISOString() };
+  }
+
+  async verifyPasswordResetOtp(dto: OtpVerifyRequest): Promise<{ reset_token: string }> {
+    const challenge = await this.otpRepository.findOne({
+      where: {
+        phone: dto.phone,
+        purpose: OtpPurpose.PASSWORD_RESET,
+        consumed_at: IsNull(),
+      },
+      order: { created_at: 'DESC' },
+    });
+
+    if (!challenge || challenge.expires_at <= new Date()) {
+      throw this.invalidOtp();
+    }
+
+    if (challenge.attempt_count >= 5) {
+      throw this.invalidOtp();
+    }
+
+    if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
+      challenge.attempt_count += 1;
+      await this.otpRepository.save(challenge);
+      throw this.invalidOtp();
+    }
+
+    const resetToken = this.tokenService.generateResetToken();
+
+    await this.dataSource.transaction(async (manager) => {
+      const otpRepository = manager.getRepository(OtpChallenge);
+
+      challenge.consumed_at = new Date();
+      await otpRepository.save(challenge);
+
+      // Reuse OtpChallenge without a new table: this row stores only the SHA-256 reset-token hash,
+      // expires in 10 minutes, and becomes used when consumed_at is set.
+      await otpRepository.save(
+        otpRepository.create({
+          purpose: OtpPurpose.PASSWORD_RESET,
+          phone: challenge.phone,
+          user_id: challenge.user_id,
+          code_hash: this.tokenService.hashRefreshToken(resetToken),
+          expires_at: new Date(Date.now() + 10 * 60 * 1000),
+          attempt_count: 0,
+          consumed_at: null,
+        }),
+      );
+    });
+
+    return { reset_token: resetToken };
+  }
+
+  async resetPassword(dto: ResetPasswordRequest): Promise<void> {
+    if (dto.password !== dto.confirm_password) {
+      throw new BadRequestException({
+        code: 'BAD_REQUEST',
+        message: 'كلمة المرور غير متطابقة',
+      });
+    }
+
+    const resetTokenHash = this.tokenService.hashRefreshToken(dto.reset_token);
+    const resetChallenge = await this.otpRepository.findOne({
+      where: {
+        purpose: OtpPurpose.PASSWORD_RESET,
+        code_hash: resetTokenHash,
+        consumed_at: IsNull(),
+      },
+    });
+
+    if (!resetChallenge
+      || resetChallenge.expires_at <= new Date()
+      || !resetChallenge.user_id) {
+      throw new BadRequestException({
+        code: 'BAD_REQUEST',
+        message: 'رمز إعادة تعيين كلمة المرور غير صالح',
+      });
+    }
+
+    const passwordHash = await this.passwordService.hash(dto.password);
+
+    await this.dataSource.transaction(async (manager) => {
+      const userRepository = manager.getRepository(User);
+      const refreshRepository = manager.getRepository(RefreshToken);
+      const otpRepository = manager.getRepository(OtpChallenge);
+
+      const user = await userRepository.findOne({
+        where: { id: resetChallenge.user_id as number },
+      });
+      if (!user) {
+        throw new BadRequestException({
+          code: 'BAD_REQUEST',
+          message: 'رمز إعادة تعيين كلمة المرور غير صالح',
+        });
+      }
+
+      user.password_hash = passwordHash;
+      await userRepository.save(user);
+
+      resetChallenge.consumed_at = new Date();
+      await otpRepository.save(resetChallenge);
+
+      await refreshRepository.update(
+        { user_id: user.id },
+        { revoked_at: new Date() },
+      );
     });
   }
 

@@ -12,3 +12,7 @@
 - Arabic is the only product language. Code, comments, docs, and agent instructions stay English (ADR-017).
 - Do not add a repository interface for every entity. TypeORM repositories are the persistence API.
 - Shared code goes in `src/common` only when two modules need it. Prefer a feature service export over a generic helper layer.
+- An entity change and its migration land in the same pull request. Never rely on `synchronize`, and never edit an applied migration.
+- Migration `up` and `down` are both written and reviewed. SQL is parameterized only where a value is involved; DDL identifiers are fixed code, never client input.
+- Do not import the Nest `DataSource` into a migration. Migrations receive the `QueryRunner` and use its manager.
+- Do not read `process.env` in a feature service or a migration. Database options come from `database.config.ts`.

@@ -35,3 +35,27 @@
 - Next task: Phase 0 foundation in the implementation plan.
 - Blockers: payment vendor, SMS vendor, production storage, CI host, and Q1–Q16.
 - Tests executed: none. No feature is Verified.
+
+## 2026-11-29 - Migration architecture audit
+
+- Completed: audited the TypeORM and PostgreSQL migration design, the DataSource, package scripts, CI scaffold, backup, testing, and environment documents.
+- Completed: added ADR-023 (dedicated CLI DataSource and ESM tooling), ADR-024 (validation, locking, production execution, rollback), and ADR-025 (seeding and environment isolation).
+- Completed: rewrote `docs/database/DATABASE_MIGRATIONS.md` with the DataSource contract, TypeScript and JavaScript loading, target commands, validation gates, drift check, rollback, test isolation, seeding, and the production workflow.
+- Updated: `CI_CD.md`, `TESTING_STRATEGY.md`, `CODING_STANDARDS.md`, `CONFIGURATION_AND_ENVIRONMENT.md`, `BACKUP_AND_RECOVERY.md`, `DATABASE_DESIGN.md`, `IMPLEMENTATION_PLAN.md`, `AGENTS.md`, the database rule, the NestJS migration reference, and the pull-request template.
+- Status: superseded by the implementation entry below. The audit was documentation only; no script or test was run during the audit.
+- Tests executed: none during the audit. No command in `DATABASE_MIGRATIONS.md` was run during the audit.
+
+## 2026-11-29 - Migration infrastructure implementation
+
+- Completed: populated `src/database/database.config.ts` as the single shared source for app, CLI, and test options; filled `src/database/data-source.ts` with a default-exported standalone DataSource; created `src/database/migrations/`.
+- Completed: wired `app.module.ts` to `createDataSourceOptions` through `ConfigService` and added `app.enableShutdownHooks()` to `main.ts`.
+- Completed: added 11 npm scripts (create, generate, show, run, revert, check, three test scripts, two production scripts) and `test:migrations`.
+- Completed: installed `tsx@4.23.15` (dev), `cross-env@10.1.0` and `dotenv@18.0.3` (runtime) via npm; lockfile synchronized via `npm ci --dry-run`.
+- Completed: implemented 14 Vitest migration infrastructure tests with real PostgreSQL 18 on a disposable `mouna_test` database.
+- Verified: `npm run build`, `npm run lint`, `npm test` (15 tests total), and `npm run test:migrations` (14 tests) exit 0.
+- Verified: `typeorm-ts-node-esm` fails with missing `ts-node`; `node --import tsx ./node_modules/typeorm/cli.js` works with the locked `typeorm@1.1.3`.
+- Current task: none. Migration infrastructure is implemented; no application migration or feature was added.
+- Next task: choose CI provider and deployment host, then wire the gates and single-writer production job. Add the first real migration when a feature needs one.
+- Blockers: CI provider and deployment host are still unselected, so the production migration job cannot be wired. Node 26 / PostgreSQL 19 verification is pending; local runtime was Node 22.14.0 / PostgreSQL 18.6.
+- Tests executed: build, lint, full Vitest suite, migration suite, and individual CLI commands. No feature is Verified.
+- CI fix: the in-process DataSource import test now sets synthetic `DB_*` values and restores the original environment, so `npm test` passes without a local `.env`. Dotenv notices are silenced. `.gitignore` now ignores all `.env.*` files except the two committed examples. DB-backed cases remain skippable unless `MONAT_REQUIRE_DB=1` is set.

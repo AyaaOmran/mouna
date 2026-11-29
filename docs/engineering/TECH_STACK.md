@@ -38,6 +38,10 @@ The application is native ESM and uses Vitest. Keep `"type": "module"` in `packa
 
 Vitest is the only test runner. Pin `vitest` and `@vitest/coverage-v8` to the same compatible release line. The version above was the current stable release on 28 November 2026; re-check the compatible patch when installing. Do not install Jest, `ts-jest`, or `@types/jest`. Keep `@nestjs/testing`; it is test-runner agnostic. Keep test APIs explicit (import `describe`, `it`, `expect`, and `vi` from `vitest`) and leave Vitest globals disabled. For E2E tests, use a default Supertest import (`import request from 'supertest'`).
 
+## Migration tooling
+
+The TypeORM CLI (`typeorm@1.1.3`) is used directly. Development runs TypeScript through `tsx@4.23.15` (exact, engine `node >=18`); production runs compiled JavaScript with plain `node`. `cross-env@10.1.0` and `dotenv@18.0.3` are direct dependencies for cross-platform test scripts and CLI env loading. `ts-node` and `typeorm-ts-node-esm` are not installed. The implemented DataSource, scripts, and command contract are in [DATABASE_MIGRATIONS.md](../database/DATABASE_MIGRATIONS.md).
+
 ## Lint and format
 
 The scaffold uses oxlint and Prettier. Keep them. Do not add ESLint beside oxlint unless the CI ADR changes. The engineering criterion asked for ESLint. Oxlint is the linter already wired in this repository and in current Nest CLI output. Switching to ESLint would be a second linter. Record oxlint as the approved stand-in for that criterion.

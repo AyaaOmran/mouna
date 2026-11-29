@@ -7,16 +7,17 @@ Foundation comes before features that depend on it. Do not start a feature whose
 - Keep the scaffold on native ESM and Vitest. Confirm `package.json` uses `type: module`, TypeScript uses NodeNext, and relative imports use `.js` suffixes.
 - Pin the versions in [TECH_STACK.md](../engineering/TECH_STACK.md) and re-check patches on that day.
 - Extend configuration, the error filter, and the Arabic message catalog.
-- Add TypeORM migrations setup with `synchronize: false`.
+- **Done (29 November 2026):** Added the TypeORM migration setup — `database.config.ts`, a populated `data-source.ts`, `tsx@4.23.15`, eleven migration scripts, and the `src/database/migrations/` directory. `synchronize: false` and `migrationsRun: false` are enforced in the shared config. `app.enableShutdownHooks()` is wired.
+- **Done (29 November 2026):** Proved the CLI on the TypeScript DataSource and the compiled JavaScript DataSource. The 14-test suite creates, runs, shows, and reverts a throwaway migration on a disposable PostgreSQL database, and checks the production DataSource path. No permanent application migration was added.
 - Register Redis, BullMQ, and the throttler.
-- Checkpoint: unit tests run on Vitest. The application boots with PostgreSQL and Redis. No feature is Verified yet.
+- Checkpoint: unit tests run on Vitest. The application boots with PostgreSQL and Redis. The migration CLI works from zero on a disposable database. No feature is Verified yet.
 
 ## Phase 1 — Identity and reference data
 
 1. Migrations for users, permissions, OTP, refresh tokens, and settings.
 2. Authentication.
 3. Super Admin admin management and permission assignment, enough to create an admin.
-4. Seed delivery zones, periods, countries, payment methods, and the delivery setting.
+4. Insert the `DeliverySetting` singleton by data migration, then seed delivery zones, periods, countries, and payment methods with the idempotent reference seed (ADR-025).
 5. Categories, seasons, grandmas, products, boxes.
 
 Checkpoint: an admin can create a shippable pantry product and a zone exists. Security tests for auth and permissions pass.
@@ -42,7 +43,8 @@ Checkpoint: subscription date tests and dues fixture test pass.
 
 ## Phase 4 — Hardening
 
-- Migration on an empty database.
+- Migration on an empty database, then the drift check against the migrated schema.
+- Rehearse the production migration workflow: backup, single-writer lock, run, `migration:show`, smoke check.
 - Arabic catalog sweep.
 - Dependency audit.
 - Backup and restore procedure written down. The restore drill waits for a host.

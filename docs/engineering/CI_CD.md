@@ -26,7 +26,7 @@ CI does not deploy.
    - `npm run db:test:migration:show` reports the expected set.
    - `npm run db:test:migration:run` applies every migration to an empty database.
    - `npm run db:test:migration:check` (`migration:generate --check`) exits 0, proving that entity metadata matches the migrated schema.
-   - `npm run test:migrations` passes (the implemented 14-test infrastructure suite).
+   - `MONAT_REQUIRE_DB=1 npm run test:migrations` passes (the implemented 14-test infrastructure suite); missing DB configuration must fail this job, not skip the DB-backed cases.
    - Step 6 runs against a database built from this migration set, not a pre-migrated one.
 
 The drift check cannot see triggers, functions, extensions, partial indexes, or hand-written SQL. A migration that adds them needs an explicit assertion. See [DATABASE_MIGRATIONS.md](../database/DATABASE_MIGRATIONS.md).

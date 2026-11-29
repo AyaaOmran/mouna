@@ -82,4 +82,4 @@ No implementation work has been done. No tests have been executed.
 
 ## 19. Known limitations
 
-Maximum upload size is not a product decision yet. See OPEN_QUESTIONS.
+ADR-026 selects Amazon S3 for production images and local disk for development. JPEG/PNG/WebP images have a 5 MiB cap. The upload contract is documented; implementation is pending. A box product may select one fixed voice message reused across orders; its QR is generated from that message's UUID, not stored on the box.

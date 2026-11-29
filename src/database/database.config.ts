@@ -51,7 +51,7 @@ function loadEnvironmentFiles(): void {
     process.env.NODE_ENV === 'test' ? ['.env.test', '.env'] : ['.env'];
 
   for (const file of files) {
-    dotenv.config({ path: path.resolve(process.cwd(), file) });
+    dotenv.config({ path: path.resolve(process.cwd(), file), quiet: true });
   }
 }
 

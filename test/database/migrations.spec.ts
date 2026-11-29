@@ -49,6 +49,31 @@ function cleanEnvironment(
   return { ...cleaned, ...overrides };
 }
 
+/** Applies env values for an in-process import, then restores the original env. */
+async function withEnvironment<T>(
+  overrides: Record<string, string>,
+  callback: () => Promise<T>,
+): Promise<T> {
+  const saved = new Map<string, string | undefined>();
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith('DB_') || key === 'NODE_ENV') {
+      saved.set(key, process.env[key]);
+    }
+  }
+  for (const [key, value] of Object.entries(overrides)) {
+    if (!saved.has(key)) saved.set(key, process.env[key]);
+    process.env[key] = value;
+  }
+  try {
+    return await callback();
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
 function runNode(
   args: string[],
   overrides: Record<string, string | undefined> = {},
@@ -268,10 +293,12 @@ describe('database configuration', () => {
   });
 
   it('exports a single DataSource from the CLI entry point', async () => {
-    const module = await import('../../src/database/data-source.js');
-    expect(module.default).toBeDefined();
-    expect(typeof module.default.initialize).toBe('function');
-    expect(Object.keys(module)).toEqual(['default']);
+    await withEnvironment(syntheticEnvironment, async () => {
+      const module = await import('../../src/database/data-source.js');
+      expect(module.default).toBeDefined();
+      expect(typeof module.default.initialize).toBe('function');
+      expect(Object.keys(module)).toEqual(['default']);
+    });
   });
 });
 

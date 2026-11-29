@@ -10,13 +10,13 @@ Vitest is the only runner. Tests live beside the code as `*.spec.ts`. End-to-end
 | Integration | Transactions, locks, migrations, webhook idempotency, subscription expiry, pagination | PostgreSQL and Redis provided by the environment |
 | E2E | Register and login, regular checkout, shipping pay then confirm, subscription activation, review, permission denial | same |
 
-Do not require Docker. The Vitest scripts are `test: "vitest run"`, `test:watch: "vitest"`, `test:cov: "vitest run --coverage"`, `test:e2e: "vitest run --config ./vitest.config.e2e.ts"`, and `test:migrations: "cross-env NODE_ENV=test vitest run test/database/migrations.spec.ts"`. Integration tests read the same `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_DATABASE` variables as the application, plus `REDIS_URL`. If they are absent, integration tests fail with a clear message; they do not skip silently.
+Do not require Docker. The Vitest scripts are `test: "vitest run"`, `test:watch: "vitest"`, `test:cov: "vitest run --coverage"`, `test:e2e: "vitest run --config ./vitest.config.e2e.ts"`, and `test:migrations: "cross-env NODE_ENV=test vitest run test/database/migrations.spec.ts"`. Integration tests read the same `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_DATABASE` variables as the application, plus `REDIS_URL`. A job that must have a database sets `MONAT_REQUIRE_DB=1`; without it, DB-backed cases report as skipped instead of failing an environment without PostgreSQL. Config-only cases always run.
 
 The shared config refuses to load unless `NODE_ENV=test` databases end in `_test`. This is a guard, not a convention. A test job never receives production credentials. Copy `.env.test.example` to `.env.test` for local test runs; `NODE_ENV=test` causes `.env.test` to load before `.env`.
 
 ## Migrations in tests
 
-- `test/database/migrations.spec.ts` is the implemented migration infrastructure suite (14 tests). Run it with `npm run test:migrations`. It uses a disposable `_test` PostgreSQL database, never SQLite.
+- `test/database/migrations.spec.ts` is the implemented migration infrastructure suite (14 tests). Run it with `npm run test:migrations`. Config and DataSource tests run everywhere; the five CLI/execution cases need a disposable `_test` PostgreSQL database and skip when its `DB_*` values are absent. Set `MONAT_REQUIRE_DB=1` in a job that provides PostgreSQL so missing configuration fails the job.
 - The suite exercises the real CLI: `migration:show`, `migration:create`, `migration:generate`, `migration:run`, `migration:revert`, and `migration:generate --check`. Temporary fixtures live in `test/temp/` (gitignored) and are removed after each test. **TypeORM entity fixtures must not live in dot-directories such as `.tmp/`** — `tsx` does not apply the project tsconfig's legacy decorators there.
 - The migration run must succeed from zero; a suite that only works on an already-migrated database does not prove the migration set.
 - A migration that changes data needs a test that seeds the pre-migration shape, runs the migration, and asserts the result.

@@ -15,7 +15,7 @@ The infrastructure is implemented and verified. The architecture is fixed by [AD
 | Migration scripts in `package.json` | Implemented (11 scripts) |
 | `src/database/migrations/` | Created (empty, tracked with `.gitkeep`) |
 | `tsx` dev dependency | Installed (`4.23.15`, exact) |
-| Migration Vitest tests | Implemented (14 tests, real PostgreSQL) |
+| Migration Vitest tests | Implemented (14 tests; 9 config-only, 5 with real PostgreSQL) |
 | CI migration or drift stage | Documented, not wired (CI provider unselected) |
 
 **No migration has been created or applied to a real production database.** All tests used a disposable `mouna_test` PostgreSQL database.
@@ -170,17 +170,17 @@ The drift check proves that entity metadata matches the migrated schema. It does
 
 ## Migration tests
 
-`test/database/migrations.spec.ts` covers the infrastructure with 14 tests against a disposable PostgreSQL database:
+`test/database/migrations.spec.ts` covers the infrastructure with 14 tests. Nine config-only tests run in any environment; five DB-backed tests require a disposable `_test` PostgreSQL database and are skipped when its `DB_*` values are absent.
 
-- **Config validation:** required `DB_*` variables, `_test` suffix guard, production SSL guard, disabled `synchronize`/`migrationsRun`/`dropSchema`, `migrationsTransactionMode: 'each'`, single-extension globs with no brace patterns, dev-only logging.
-- **DataSource:** default export is the only export; imports without connecting.
-- **Compiled production DataSource:** `dist/database/data-source.js` resolves with `*.js` migration globs and SSL options; production without `DB_SSL=true` fails before connecting.
-- **CLI commands:** `migration:show` via the npm script; argument forwarding for `migration:create`; `migration:generate` exit code 1 when there are no changes.
-- **Execution lifecycle:** apply a temporary migration, verify the record (`[X]`), re-run with no pending migrations, revert, verify table removal, reapply.
-- **Drift:** a temporary entity with no matching table causes `--check` to exit 1 without writing a file.
-- **Isolation:** `NODE_ENV=test` with a non-`_test` database name is refused.
+- **Config validation (always run):** required `DB_*` variables, `_test` suffix guard, production SSL guard, disabled `synchronize`/`migrationsRun`/`dropSchema`, `migrationsTransactionMode: 'each'`, single-extension globs with no brace patterns, dev-only logging.
+- **DataSource (always run):** default export is the only export; the in-process import sets synthetic `DB_*` values, so it does not depend on a local `.env`; it does not connect.
+- **Compiled production DataSource (always run):** `dist/database/data-source.js` resolves with `*.js` migration globs and SSL options; production without `DB_SSL=true` fails before connecting.
+- **CLI commands (db-backed):** `migration:show` via the npm script; argument forwarding for `migration:create`; `migration:generate` exit code 1 when there are no changes.
+- **Execution lifecycle (db-backed):** apply a temporary migration, verify the record (`[X]`), re-run with no pending migrations, revert, verify table removal, reapply.
+- **Drift (db-backed):** a temporary entity with no matching table causes `--check` to exit 1 without writing a file.
+- **Isolation (db-backed):** `NODE_ENV=test` with a non-`_test` database name is refused.
 
-All temporary fixtures live under `test/temp/` and are removed after each test. No permanent application migration exists solely for testing.
+Set `MONAT_REQUIRE_DB=1` in CI jobs that provide PostgreSQL so missing database configuration fails instead of silently skipping the DB-backed cases. All temporary fixtures live under `test/temp/` and are removed after each test. No permanent application migration exists solely for testing.
 
 ## Lock time and destructive changes
 

@@ -6,6 +6,7 @@ import {
   createDataSourceOptions,
   databaseJoiSchema,
 } from './database/database.config.js';
+import { IdentityModule } from './modules/identity/identity.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,8 @@ import {
         autoLoadEntities: true,
       }),
     }),
+
+    IdentityModule,
   ],
 })
 export class AppModule {}

@@ -132,17 +132,19 @@ Keep the ERD performance indexes. Add:
 
 ## Seed data
 
-These rows are prepared before launch and have no admin CRUD (`spec §22`, `§26`; ADR-021):
+These rows are prepared before launch and have no admin CRUD (`spec §22`, `§26`; ADR-021). The three delivery mechanisms are defined in ADR-025.
 
-| Table | Seed |
-|---|---|
-| `Permission` | The 26 keys in ADR-019 |
-| `SystemSetting` | One row: platform name, `currency = SYP`, commission rate, subscription payment deadline |
-| `PaymentMethod` | Active methods |
-| `DeliveryZone` | Service zones with a fixed `fee` |
-| `DeliveryPeriod` | Fixed period list (`name`, `start_time`, `end_time`) |
-| `ShippingCountry` | Supported countries with a fixed `fee` |
-| `DeliverySetting` | One row: `min_preparation_hours` (default 4) |
+| Table | Seed | Mechanism |
+|---|---|---|
+| `Permission` | The 26 keys in ADR-019 | Data migration |
+| `SystemSetting` | One row: platform name, `currency = SYP`, commission rate, subscription payment deadline | Data migration |
+| `DeliverySetting` | One row: `min_preparation_hours` (default 4) | Data migration |
+| `PaymentMethod` | Active methods | Reference seed |
+| `DeliveryZone` | Service zones with a fixed `fee` | Reference seed |
+| `DeliveryPeriod` | Fixed period list (`name`, `start_time`, `end_time`) | Reference seed |
+| `ShippingCountry` | Supported countries with a fixed `fee` | Reference seed |
+
+Data migrations run with the schema and are idempotent. The reference seed runs after migrations and before traffic, upserts by natural key, and never truncates. Development sample data uses a separate development seed that never runs in production. See [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md#seeding).
 
 ## Stock transaction
 

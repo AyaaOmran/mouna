@@ -32,3 +32,7 @@ Status values allowed later: In Progress, Blocked, Implemented, Verified.
 28 November 2026: Socket.IO order-status monitoring is an accepted design only (ADR-016); its package installation, gateway, and tests have not started. Feature statuses remain Not Started.
 
 28 November 2026: the package was synchronized with the Arabic v2 spec (ADRs 017–022). Statuses remain Not Started; no code or test was added.
+
+29 November 2026: migration architecture audit completed as documentation only (ADRs 023-025). `src/database/data-source.ts` remains empty, `package.json` has no migration scripts, and no migration or seed exists. Statuses remain Not Started.
+
+29 November 2026: migration infrastructure implemented under ADRs 023-025. `database.config.ts` and `data-source.ts` are populated, 11 npm scripts are wired, `tsx@4.23.15` is installed, and 14 migration infrastructure tests pass on disposable PostgreSQL. `app.enableShutdownHooks()` is wired. No application migration or feature was added. Feature statuses remain Not Started.

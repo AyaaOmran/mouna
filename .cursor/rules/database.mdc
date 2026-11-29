@@ -6,7 +6,10 @@ alwaysApply: false
 
 # Database
 
-- `synchronize` stays false. Change schema only with a migration.
+- `synchronize` stays false. Change schema only with a migration. Never edit, delete, renumber, or reorder an applied migration; fix forward.
+- The CLI uses `src/database/data-source.ts`; the app uses `AppModule`. Both read `src/database/database.config.ts`. Do not duplicate connection options.
+- Migrations receive the `QueryRunner`; do not import the Nest `DataSource` into one. Write both `up` and `down`.
+- A migration that runs outside a transaction, such as `CREATE INDEX CONCURRENTLY`, sets `transaction = false` and says why.
 - Integer primary keys. UUID only on `VoiceMessage`.
 - Money and stock are numeric, never `float`.
 - Stock changes use a transaction and row locks in primary-key order.

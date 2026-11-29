@@ -1,6 +1,6 @@
 # Architecture decisions
 
-Status values: Accepted unless explicitly marked Superseded. Decisions were approved on 27 or 28 November 2026, or in the architecture prompt. ADR-014 supersedes ADR-001 only for the module format and test runner; the other ADR-001 decisions remain in force. These decisions override the concept and OpenAPI contract only where this file says so. Original files are preserved unchanged.
+Status values: Accepted unless explicitly marked Superseded. Decisions were approved on 27, 28, or 29 November 2026, or in the architecture prompt. ADR-014 supersedes ADR-001 only for the module format and test runner; the other ADR-001 decisions remain in force. These decisions override the concept and OpenAPI contract only where this file says so. Original files are preserved unchanged.
 
 ## ADR-001 Stack and shape — Superseded in part by ADR-014
 
@@ -192,7 +192,7 @@ Rules:
 - Super Admin bypasses every key and is the only role for admin management and the activity log.
 - In OpenAPI, `x-required-permission` is a single key or an array of alternative keys (OR).
 
-**Consequences:** Seed 26 keys in a migration; replace `x-required-permission` on every admin route; update the Super Admin assignment screen and tests; delete the `events`, `gifts`, and `delivery` sections from the catalogue and the route mapping.
+**Consequences:** Insert the 26 keys in an idempotent data migration (ADR-025); replace `x-required-permission` on every admin route; update the Super Admin assignment screen and tests; delete the `events`, `gifts`, and `delivery` sections from the catalogue and the route mapping.
 
 ## ADR-020 Payment with `order_id` and the simplified order status set
 
@@ -231,7 +231,7 @@ Rules:
 - A non-scheduled order gets the earliest deliverable date and its first qualifying period. A scheduled order may choose any deliverable date and period at or after `today + the longest lead_time_days`.
 - `GET /delivery/availability` returns `min_date`, `earliest`, and `dates` for a window of 14 days by default and at most 60 days.
 
-**Consequences:** Remove the three tables and their paths; seed zones, periods, countries, and the setting; rewrite availability, order assignment, and checkout validation; update the module ownership and tests. The rule is fixed by this ADR and can be changed only by a later ADR.
+**Consequences:** Remove the three tables and their paths; insert the `DeliverySetting` singleton by data migration and seed zones, periods, and countries with the idempotent reference seed (ADR-025); rewrite availability, order assignment, and checkout validation; update the module ownership and tests. The rule is fixed by this ADR and can be changed only by a later ADR.
 
 ## ADR-022 Pagination determinism and the unpaginated allow-list
 
@@ -249,3 +249,27 @@ Rules:
 - Cursor pagination is not used.
 
 **Consequences:** Add `Page`/`Limit` and page wrappers to the twelve endpoints identified in the Phase 1 report; add sort whitelists; update the conventions, the contract, the feature files, and the pagination tests.
+
+## ADR-023 Dedicated TypeORM CLI DataSource and ESM migration tooling
+
+**Status:** Accepted, 29 November 2026. Full text: [ADR-023](adr/ADR-023-typeorm-cli-datasource.md).
+
+**Decision:** One `database.config.ts` maps environment values to options for both `AppModule` and a standalone `data-source.ts`. The CLI DataSource sets `synchronize: false`, `migrationsRun: false`, `dropSchema: false`, `migrationsTableName: 'migrations'`, and `migrationsTransactionMode: 'each'`. Discovery uses `import.meta.dirname` and the running file extension, so a process never loads both `.ts` and `.js` copies. Development runs the CLI through `tsx`; production runs compiled JavaScript. The application keeps `autoLoadEntities: true` and never runs migrations on boot.
+
+**Consequences:** Implemented: `tsx@4.23.15`, `database.config.ts`, a populated `data-source.ts`, an empty `migrations/` directory, eleven migration scripts, `app.enableShutdownHooks()`, and 14 migration infrastructure tests. The CLI strategy was chosen empirically: `typeorm-ts-node-esm` fails without `ts-node`; `node --import tsx` works with locked `typeorm@1.1.3`.
+
+## ADR-024 Migration validation and production execution
+
+**Status:** Accepted, 29 November 2026. Full text: [ADR-024](adr/ADR-024-migration-validation-and-deployment.md).
+
+**Decision:** Pull requests block on immutable migration files, filename and timestamp checks, `migration:show`, `migration:generate --check` against a migrated disposable PostgreSQL database, an empty-database apply, and the relevant integration tests. The drift check is not proof of data safety. Production runs migrations once in a separate deployment job before traffic, under the platform's single-writer lock or `pg_advisory_lock`. A verified backup is taken first. A failure stops the deploy. Rollback is application-first; the database is reverted only with a prepared down migration and a backup. TypeORM has no cross-instance migration lock and no checksum, so those controls are explicit.
+
+**Consequences:** CI/CD, backup, testing, and the pull-request template carry the gates. The 14-test infrastructure suite proves the CLI lifecycle on disposable PostgreSQL, but no distributed lock is implemented: the single-writer requirement stays a deployment responsibility because the CI provider and host are unselected. No custom migration engine was added.
+
+## ADR-025 Seeding and database environment isolation
+
+**Status:** Accepted, 29 November 2026. Full text: [ADR-025](adr/ADR-025-seeding-and-environment-isolation.md).
+
+**Decision:** Schema migrations hold DDL and required backfills, not sample data. The 26 permission keys and the singleton `SystemSetting` and `DeliverySetting` rows are inserted by idempotent data migrations. Mutable reference data (`PaymentMethod`, `DeliveryZone`, `DeliveryPeriod`, `ShippingCountry`) uses an idempotent reference seed after migrations. Development sample data uses a separate development seed. Test commands require `NODE_ENV=test` and a database name ending `_test`. Seeds never run from application boot.
+
+**Consequences:** The `_test` guard is implemented in `database.config.ts` and verified by the migration suite. `DATABASE_DESIGN.md`, testing, and CI/CD reflect the split. Reference and development seed scripts remain future work.

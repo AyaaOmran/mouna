@@ -20,6 +20,8 @@ Ownership of the token subject. No admin section.
 
 Phone change writes `new_phone` on an OTP challenge and updates `User.phone` only after verification. Password change checks the current password.
 
+ADR-026 adds assigned permission keys to the admin's `GET /me` response. Super-admin capability is derived from role. Authorization uses current assignments on every request. The OpenAPI contract is updated; implementation is pending.
+
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 
 ## 6. User workflows

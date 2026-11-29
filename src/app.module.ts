@@ -8,6 +8,7 @@ import {
 } from './database/database.config.js';
 import { DeliveryModule } from './modules/delivery/delivery.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
+import { IdentityModule } from './modules/identity/identity.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { PaymentsModule } from './modules/payments/payments.module.js';
 
     DeliveryModule,
     PaymentsModule,
+    IdentityModule,
   ],
 })
 export class AppModule {}

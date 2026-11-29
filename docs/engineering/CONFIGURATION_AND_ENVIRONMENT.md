@@ -37,7 +37,12 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 |---|---|
 | `SMS_PROVIDER` | Adapter name. Empty means the sender fails closed |
 | `PAYMENT_PROVIDER` | Adapter name. Empty means payment initiation fails closed |
-| `STORAGE_PROVIDER` | `local` in development. Production value is unresolved |
+| `STORAGE_PROVIDER` | `local` in development; `s3` in production (ADR-026) |
+| `S3_BUCKET` | Production object-storage bucket name for images and audio |
+| `S3_REGION` | Region of the production S3 bucket |
+| `PUBLIC_WEB_ORIGIN` | Stable website origin used to form `VoiceMessage.public_url` and the printed QR payload |
+
+Production S3 credentials come from the deployment identity or secret store. The media delivery origin must yield stable URLs for `image_url` and `audio_url`; never store temporary upload URLs in those columns. The exact delivery origin and website origin are configured per deployment. Upload/QR implementation is pending.
 
 Do not put provider secrets in the repository. Document the variable name in this file when an ADR selects the vendor.
 

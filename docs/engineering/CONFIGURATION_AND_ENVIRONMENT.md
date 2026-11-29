@@ -13,6 +13,24 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 | `JWT_ACCESS_SECRET` | Access token signing |
 | `CORS_ORIGIN` | Comma-separated allowlist |
 
+## Database variables
+
+| Variable | Purpose |
+|---|---|
+| `DB_SSL` | `true` enables TLS. Off by default; required in production |
+| `DB_SSL_REJECT_UNAUTHORIZED` | Defaults to `true`. Turning it off requires an explicit exception |
+| `DB_SSL_CA` | Optional path to a CA certificate file read by `database.config.ts` |
+| `DB_POOL_MAX` | Maximum pool connections. Default 10 |
+| `DB_POOL_IDLE_TIMEOUT_MS` | Idle connection timeout. Default 30000 |
+| `DB_CONNECTION_TIMEOUT_MS` | Connection acquisition timeout. Default 10000 |
+
+- `src/database/database.config.ts` is the single source of truth for all of these. `AppModule`, the CLI DataSource, and migration tests all call it. There is no second `DATABASE_URL` path.
+- Joi validates the variables before the pool opens. A missing or invalid value exits non-zero; there is no localhost fallback.
+- `NODE_ENV=production` requires `DB_SSL=true` and refuses a `_test` database name.
+- The migration deployment job uses a dedicated role with schema privileges. The runtime application role does not need `CREATE` or `ALTER`.
+- Test runs require `NODE_ENV=test` and `DB_DATABASE` ending in `_test`. The shared config fails otherwise, before any connection is attempted.
+- Secrets come from the environment or the deployment secret store, never the repository. `.env.example` and `.env.test.example` contain no real secrets.
+
 ## Required before production OTP or payments
 
 | Variable | Purpose |

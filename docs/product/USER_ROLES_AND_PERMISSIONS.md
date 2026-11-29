@@ -56,7 +56,7 @@ Rules (`spec §12`):
 - There is no `events`, `gifts`, `delivery`, `categories`, `boxes`, or `settings` key. Event and gift orders are filters on the single orders table.
 - Delivery zones, periods, countries, and settings are seeded before launch, so they have no admin keys (ADR-021).
 
-Seed these 26 rows in a migration. Do not add keys without a new ADR.
+Insert these 26 rows in an idempotent data migration (ADR-025). Do not add keys without a new ADR.
 
 ## Route to key mapping
 

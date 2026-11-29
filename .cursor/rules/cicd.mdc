@@ -9,4 +9,6 @@ alwaysApply: false
 - Keep CI separate from CD. Follow `docs/engineering/CI_CD.md`.
 - Do not add a GitHub Actions, GitLab, or hosting workflow until an ADR names the provider.
 - Do not adopt `originals` or the scaffold `.github/workflows/ci.yml` as the pipeline.
-- Migrations run before traffic. Take a backup before a production migration.
+- Migrations run once, in a separate job before traffic, under a single-writer lock. Take and verify a backup first.
+- An applied migration is immutable. CI blocks edits, deletions, renumbering, reordering, duplicate timestamps, and drift.
+- The application never runs migrations on boot. A failed migration stops the deploy; roll back the application first.

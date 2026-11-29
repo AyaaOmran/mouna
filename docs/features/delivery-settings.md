@@ -26,7 +26,7 @@ Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_M
 
 ## 6. User workflows
 
-Checkout reads zones, countries, and availability. A seed prepares the data before launch.
+Checkout reads zones, countries, and availability. Before launch, a data migration inserts the `DeliverySetting` singleton and an idempotent reference seed upserts zones, periods, and countries (ADR-025).
 
 ## 7. Related entities
 

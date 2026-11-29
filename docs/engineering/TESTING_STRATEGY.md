@@ -10,7 +10,19 @@ Vitest is the only runner. Tests live beside the code as `*.spec.ts`. End-to-end
 | Integration | Transactions, locks, migrations, webhook idempotency, subscription expiry, pagination | PostgreSQL and Redis provided by the environment |
 | E2E | Register and login, regular checkout, shipping pay then confirm, subscription activation, review, permission denial | same |
 
-Do not require Docker. The Vitest scripts are `test: "vitest run"`, `test:watch: "vitest"`, `test:cov: "vitest run --coverage"`, and `test:e2e: "vitest run --config ./vitest.config.e2e.ts"`. The test script reads `DATABASE_URL` and `REDIS_URL`. If they are absent, integration tests fail with a clear message. They do not skip silently.
+Do not require Docker. The Vitest scripts are `test: "vitest run"`, `test:watch: "vitest"`, `test:cov: "vitest run --coverage"`, `test:e2e: "vitest run --config ./vitest.config.e2e.ts"`, and `test:migrations: "cross-env NODE_ENV=test vitest run test/database/migrations.spec.ts"`. Integration tests read the same `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_DATABASE` variables as the application, plus `REDIS_URL`. If they are absent, integration tests fail with a clear message; they do not skip silently.
+
+The shared config refuses to load unless `NODE_ENV=test` databases end in `_test`. This is a guard, not a convention. A test job never receives production credentials. Copy `.env.test.example` to `.env.test` for local test runs; `NODE_ENV=test` causes `.env.test` to load before `.env`.
+
+## Migrations in tests
+
+- `test/database/migrations.spec.ts` is the implemented migration infrastructure suite (14 tests). Run it with `npm run test:migrations`. It uses a disposable `_test` PostgreSQL database, never SQLite.
+- The suite exercises the real CLI: `migration:show`, `migration:create`, `migration:generate`, `migration:run`, `migration:revert`, and `migration:generate --check`. Temporary fixtures live in `test/temp/` (gitignored) and are removed after each test. **TypeORM entity fixtures must not live in dot-directories such as `.tmp/`** — `tsx` does not apply the project tsconfig's legacy decorators there.
+- The migration run must succeed from zero; a suite that only works on an already-migrated database does not prove the migration set.
+- A migration that changes data needs a test that seeds the pre-migration shape, runs the migration, and asserts the result.
+- `migration:generate ... --check` is a CI gate. The suite asserts it exits 1 without writing a file when a temporary entity has no matching table. It does not replace a test for triggers, functions, extensions, partial indexes, or hand-written SQL.
+- The suite also asserts `synchronize: false`, `migrationsRun: false`, single-extension globs, the compiled production DataSource path, and that a non-`_test` database is refused in test mode.
+- Truncate application tables between tests. Do not truncate `migrations`.
 
 ## Required cases before Verified
 
@@ -30,7 +42,7 @@ Each feature file lists its own cases. The payment and order features additional
 
 ## Data
 
-Seed permissions and settings through migrations. Each test creates its own grandma, product, and user. Truncate application tables between tests. Do not truncate `migrations`.
+Permissions and the singleton settings rows come from data migrations (ADR-025). Mutable reference data comes from the idempotent reference seed. Each test creates its own grandma, product, and user. Do not add sample data to a schema migration or share mutable fixtures between tests.
 
 ## Definition of done
 

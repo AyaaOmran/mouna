@@ -12,7 +12,8 @@ MONAT (مونة الجدّات) is a modular-monolith NestJS API. ESM, TypeScrip
 
 ## Invariants
 
-- `synchronize: false`. Schema changes are migrations only.
+- `synchronize: false`. Schema changes are migrations only. The application never runs migrations on boot.
+- An applied migration is immutable. Fix forward; do not edit, delete, renumber, or reorder it.
 - Integer primary keys. UUID only on `VoiceMessage` for public QR lookup.
 - Controllers validate and map DTOs. Services own business rules. Repositories stay inside the owning module.
 - Do not return password hashes, refresh-token hashes, or OTP hashes.

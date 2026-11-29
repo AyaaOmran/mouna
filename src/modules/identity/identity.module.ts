@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccountController } from './account/account.controller.js';
 import { AccountService } from './account/account.service.js';
@@ -18,9 +19,12 @@ import { SuperAdminController } from './super-admin/super-admin.controller.js';
 import { SuperAdminService } from './super-admin/super-admin.service.js';
 import { ActivityLog } from './entities/activity-log.entity.js';
 import { Notification } from './entities/notification.entity.js';
+import { PasswordService } from './auth/password.service.js';
+import { TokenService } from './auth/token.service.js';
 
 @Module({
   imports: [
+    JwtModule.register({}),
     TypeOrmModule.forFeature([
       User,
       Permission,
@@ -45,6 +49,8 @@ import { Notification } from './entities/notification.entity.js';
     AddressesService,
     CustomersService,
     SuperAdminService,
+    PasswordService,
+    TokenService,
   ],
 })
 export class IdentityModule {}

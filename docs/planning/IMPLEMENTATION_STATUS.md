@@ -1,6 +1,6 @@
 # Implementation status
 
-No feature is Implemented or Verified. No tests have been executed for these features.
+Most features in the table below remain Not Started. As of **29 November 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with delivery-module unit tests and delivery-availability E2E tests recorded in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). **Delivery availability is not Verified** until Q22 closes (product `lead_time_days` via `product_ids`). No feature row is **Verified**; the rest of the project is unchanged and not fully tested.
 
 | Feature | Status | Blocker |
 |---|---|---|
@@ -20,7 +20,7 @@ No feature is Implemented or Verified. No tests have been executed for these fea
 | Payments and refunds | Not Started | Live gateway unresolved. The port and fake adapter are in scope. |
 | Reviews | Not Started | |
 | Subscriptions | Not Started | |
-| Delivery reference data | Not Started | Seed values are prepared before launch. |
+| Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Not Started | |
 | Admin customers | Not Started | |

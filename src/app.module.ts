@@ -6,6 +6,8 @@ import {
   createDataSourceOptions,
   databaseJoiSchema,
 } from './database/database.config.js';
+import { DeliveryModule } from './modules/delivery/delivery.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
 
 @Module({
   imports: [
@@ -21,9 +23,15 @@ import {
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         ...createDataSourceOptions((key) => configService.get(key)),
+        // Nest registers entities via forFeature; omit filesystem globs so
+        // Vitest E2E does not dynamic-import raw src/**/*.entity.ts.
+        entities: [],
         autoLoadEntities: true,
       }),
     }),
+
+    DeliveryModule,
+    PaymentsModule,
   ],
 })
 export class AppModule {}

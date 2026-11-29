@@ -1,8 +1,10 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
@@ -12,6 +14,8 @@ import { User, UserRole, UserStatus } from '../entities/user.entity.js';
 import { AuthResponse } from './dto/auth-response.dto.js';
 import { OtpVerifyRequest } from './dto/otp-verify-request.dto.js';
 import { RegisterRequest } from './dto/register-request.dto.js';
+import { LoginRequest } from './dto/login-request.dto.js';
+import { RefreshTokenRequest } from './dto/refresh-token-request.dto.js';
 import { OtpService } from './otp.service.js';
 import { PasswordService } from './password.service.js';
 import { SMS_SENDER } from './sms-sender.provider.js';
@@ -156,6 +160,132 @@ export class AuthService {
           updated_at: user.updated_at.toISOString(),
         },
       };
+    });
+  }
+
+  async login(dto: LoginRequest): Promise<AuthResponse> {
+    const user = await this.userRepository.findOne({ where: { phone: dto.phone } });
+    const passwordMatches = user
+      ? await this.passwordService.verify(user.password_hash, dto.password)
+      : false;
+
+    if (!user || !passwordMatches) {
+      throw this.invalidCredentials();
+    }
+
+    if (user.status === UserStatus.DISABLED) {
+      throw new ForbiddenException({
+        code: 'ACCOUNT_DISABLED',
+        message: 'الحساب معطل',
+      });
+    }
+
+    return this.issueAuthForUser(user);
+  }
+
+  async refresh(dto: RefreshTokenRequest): Promise<AuthResponse> {
+    const tokenHash = this.tokenService.hashRefreshToken(dto.refresh_token);
+    const oldToken = await this.refreshRepository.findOne({
+      where: { token_hash: tokenHash },
+      relations: { user: true },
+    });
+
+    if (!oldToken || oldToken.expires_at <= new Date()) {
+      throw this.invalidRefreshToken();
+    }
+
+    if (oldToken.revoked_at) {
+      await this.refreshRepository.update(
+        { user_id: oldToken.user_id },
+        { revoked_at: new Date() },
+      );
+      throw this.invalidRefreshToken();
+    }
+
+    const user = oldToken.user
+      ?? await this.userRepository.findOne({ where: { id: oldToken.user_id } });
+
+    if (!user || user.status === UserStatus.DISABLED) {
+      throw this.invalidRefreshToken();
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const refreshRepository = manager.getRepository(RefreshToken);
+
+      const refreshToken = this.tokenService.generateRefreshToken();
+      const newToken = await refreshRepository.save(
+        refreshRepository.create({
+          user_id: user.id,
+          token_hash: this.tokenService.hashRefreshToken(refreshToken),
+          expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          revoked_at: null,
+          replaced_by_id: null,
+        }),
+      );
+
+      oldToken.revoked_at = new Date();
+      oldToken.replaced_by_id = newToken.id;
+      await refreshRepository.save(oldToken);
+
+      return this.buildAuthResponse(user, refreshToken);
+    });
+  }
+
+  async logout(dto: RefreshTokenRequest): Promise<void> {
+    const tokenHash = this.tokenService.hashRefreshToken(dto.refresh_token);
+    const token = await this.refreshRepository.findOne({ where: { token_hash: tokenHash } });
+
+    if (token && !token.revoked_at) {
+      token.revoked_at = new Date();
+      await this.refreshRepository.save(token);
+    }
+  }
+
+  private async issueAuthForUser(user: User): Promise<AuthResponse> {
+    const refreshToken = this.tokenService.generateRefreshToken();
+
+    await this.refreshRepository.save(
+      this.refreshRepository.create({
+        user_id: user.id,
+        token_hash: this.tokenService.hashRefreshToken(refreshToken),
+        expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        revoked_at: null,
+        replaced_by_id: null,
+      }),
+    );
+
+    return this.buildAuthResponse(user, refreshToken);
+  }
+
+  private buildAuthResponse(user: User, refreshToken: string): AuthResponse {
+    return {
+      access_token: this.tokenService.signAccessToken({ sub: user.id, role: user.role }),
+      refresh_token: refreshToken,
+      token_type: 'Bearer',
+      user: {
+        id: String(user.id),
+        role: user.role,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        phone: user.phone,
+        status: user.status,
+        created_at: user.created_at.toISOString(),
+        updated_at: user.updated_at.toISOString(),
+      },
+    };
+  }
+
+  private invalidCredentials(): UnauthorizedException {
+    return new UnauthorizedException({
+      code: 'UNAUTHORIZED',
+      message: 'بيانات الدخول غير صحيحة',
+    });
+  }
+
+  private invalidRefreshToken(): UnauthorizedException {
+    return new UnauthorizedException({
+      code: 'UNAUTHORIZED',
+      message: 'جلسة الدخول غير صالحة',
     });
   }
 

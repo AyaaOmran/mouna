@@ -57,6 +57,7 @@ import { UltraMsgSmsSender } from './auth/ultramsg-sms-sender.js';
     TokenService,
     OtpService,
     ConfiguredSmsSender,
+    UltraMsgSmsSender,
     smsSenderProvider,
   ],
 })

@@ -4,9 +4,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiExtension, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { fileTypeFromBuffer } from 'file-type';
 import { randomUUID } from 'node:crypto';
+import { MediaStorage } from '../../common/storage/media-storage.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-type ImageType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 function tooLarge(): HttpException { return new HttpException({ code: 'PAYLOAD_TOO_LARGE', message: 'حجم الملف كبير جداً' }, HttpStatus.PAYLOAD_TOO_LARGE); }
 
@@ -17,17 +17,12 @@ class ImageFileInterceptor extends FileInterceptor('file', { limits: { fileSize:
   }
 }
 
-// TODO(shared): replace with the approved StorageModule image port [PENDING-G5]
-export abstract class ProductImageStorage {
-  abstract putImage(name: string, content: Buffer, type: ImageType): Promise<string>;
-}
-
 class MediaUploadResponse { @ApiProperty({ format: 'uri' }) url!: string; }
 
 // TODO(dev1): register only after the permission guard is available [PENDING-G1]
 @ApiTags('Admin - Catalog') @ApiBearerAuth() @Controller('admin/uploads')
 export class AdminProductImagesUploadController {
-  constructor(@Inject(ProductImageStorage) private readonly storage: ProductImageStorage) {}
+  constructor(@Inject(MediaStorage) private readonly storage: MediaStorage) {}
 
   @Post('images') @ApiOperation({ operationId: 'adminUploadProductImage' }) @ApiExtension('x-required-permission', 'products.create_edit')
   @ApiConsumes('multipart/form-data') @ApiBody({ schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } })
@@ -41,6 +36,6 @@ export class AdminProductImagesUploadController {
       throw new HttpException({ code: 'UNSUPPORTED_MEDIA_TYPE', message: 'نوع الملف غير مدعوم' }, HttpStatus.UNSUPPORTED_MEDIA_TYPE);
     }
     const extension = type === 'image/jpeg' ? 'jpg' : type === 'image/png' ? 'png' : 'webp';
-    return { url: await this.storage.putImage(`${randomUUID()}.${extension}`, file.buffer, type) };
+    return { url: await this.storage.store(`images/${randomUUID()}.${extension}`, file.buffer, type) };
   }
 }

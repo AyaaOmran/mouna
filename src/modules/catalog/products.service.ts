@@ -6,6 +6,8 @@ import { ProductImage } from './entities/product-image.entity.js';
 import { Box } from './entities/box.entity.js';
 import { BoxItem } from './entities/box-item.entity.js';
 import { ProductRulesService, type ProductFulfillmentInput } from './product-rules.service.js';
+import { Category } from './entities/category.entity.js';
+import { VoiceMessage } from '../grandmas/entities/voice-message.entity.js';
 
 export type ProductInput = ProductFulfillmentInput & {
   grandma_id: number; category_id: number; season_id?: number | null; name: string; description?: string | null;
@@ -14,13 +16,6 @@ export type ProductInput = ProductFulfillmentInput & {
   box?: { voice_message_id?: number | null; items: Array<{ product_id?: number | null; item_name?: string | null; quantity: number }> } | null;
 };
 
-// TODO(shared): replace with owning-module reads for category shipping and voice ownership [PENDING-G9]
-export abstract class ProductReferences {
-  abstract categoryAllowsShipping(manager: EntityManager, categoryId: number): Promise<boolean>;
-  abstract voiceBelongsToGrandma(manager: EntityManager, voiceId: number, grandmaId: number): Promise<boolean>;
-}
-
-// TODO(dev1): replace with the transactional activity writer and authenticated actor [PENDING-G2]
 export type ProductAudit = (manager: EntityManager, entity: Product | ProductImage) => Promise<void>;
 
 @Injectable()
@@ -30,25 +25,36 @@ export class ProductsService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async save(input: ProductInput, references: ProductReferences, audit: ProductAudit, id?: number): Promise<Product> {
+  async save(input: ProductInput, audit: ProductAudit, id?: number): Promise<Product> {
     new ProductRulesService().validate(input);
+    if (id !== undefined) {
+      const current = await this.get(id);
+      if ((Number(current.price) !== input.price || Number(current.stock) !== input.stock) && input.fulfillment_type === 'ready') {
+        throw new UnprocessableEntityException({ code: 'FIELD_PERMISSION_REQUIRED', message: 'تغيير السعر أو المخزون يتطلب صلاحية إضافية' });
+      }
+      if (current.status !== input.status) {
+        throw new UnprocessableEntityException({ code: 'FIELD_PERMISSION_REQUIRED', message: 'تغيير حالة المنتج يتطلب صلاحية إضافية' });
+      }
+    }
     return this.dataSource.transaction(async (manager) => {
       const repository = manager.getRepository(Product);
       const product = id === undefined ? repository.create() : await repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!product) throw this.notFound();
-      if (input.channels.shipping && !await references.categoryAllowsShipping(manager, input.category_id)) throw this.invalid();
+      const category = await manager.getRepository(Category).findOneBy({ id: input.category_id });
+      if (!category) throw this.notFound();
+      if (input.channels.shipping && !category.allows_shipping) throw this.invalid();
       if (input.box) {
         if (!input.box.items.length) throw this.invalid();
-        if (input.box.voice_message_id != null && !await references.voiceBelongsToGrandma(manager, input.box.voice_message_id, input.grandma_id)) throw this.invalid();
+        if (input.box.voice_message_id != null) {
+          const voice = await manager.getRepository(VoiceMessage).findOneBy({ id: input.box.voice_message_id, grandma_id: input.grandma_id, status: 'active' });
+          if (!voice) throw this.invalid();
+        }
         for (const item of input.box.items) {
           if ((!item.product_id && !item.item_name?.trim()) || !Number.isFinite(item.quantity) || item.quantity <= 0) throw this.invalid();
           if (item.product_id != null) {
             const child = await repository.findOneBy({ id: item.product_id });
             if (!child) throw this.notFound();
             if (input.channels.shipping && !child.channel_shipping) throw this.invalid();
-          } else if (input.channels.shipping) {
-            // TODO(shared): establish how free-text box contents prove shipping eligibility [PENDING-U7]
-            throw this.invalid();
           }
         }
       }

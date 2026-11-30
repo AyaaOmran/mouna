@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDataSourceOptions } from '../src/database/database.config.js';
@@ -50,15 +51,19 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A conf
 
   it('validates shipping and atomically replaces box contents', async () => {
     const input: ProductInput = { name: 'صندوق', grandma_id: grandma.id, category_id: category.id, price: 10, sale_unit: 'صندوق', status: 'active', fulfillment_type: 'ready', stock: 2, allow_scheduling: false, channels: { regular: true, shipping: true, event: false }, box: { items: [{ product_id: product.id, quantity: 1 }] } };
-    const references = { categoryAllowsShipping: async () => true, voiceBelongsToGrandma: async () => true };
-    await expect(service.save(input, references, async () => {})).rejects.toMatchObject({ status: 422 });
+    await expect(service.save(input, async () => {})).rejects.toMatchObject({ status: 422 });
     input.channels.shipping = false;
-    const saved = await service.save(input, references, async () => {});
+    const freeTextShipping = await service.save({ ...input, name: 'ØµÙ†Ø¯ÙˆÙ‚ Ø´Ø­Ù† Ù…ÙˆÙ†Ø©', channels: { ...input.channels, shipping: true }, box: { items: [{ item_name: 'Ù…ÙˆÙ†Ø©', quantity: 1 }] } }, async () => {});
+    expect(freeTextShipping.channel_shipping).toBe(true);
+    await db.getRepository(BoxItem).delete({ box_id: freeTextShipping.id });
+    await db.getRepository(Box).delete({ product_id: freeTextShipping.id });
+    await db.getRepository(Product).delete(freeTextShipping.id);
+    const saved = await service.save(input, async () => {});
     try {
-      await expect(service.save({ ...input, name: 'تعديل', box: { items: [{ item_name: 'مونة', quantity: 2 }] } }, references, async () => { throw new Error('audit failed'); }, saved.id)).rejects.toThrow('audit failed');
+      await expect(service.save({ ...input, name: 'تعديل', box: { items: [{ item_name: 'مونة', quantity: 2 }] } }, async () => { throw new Error('audit failed'); }, saved.id)).rejects.toThrow('audit failed');
       expect((await db.getRepository(Product).findOneByOrFail({ id: saved.id })).name).toBe('صندوق');
       expect((await db.getRepository(BoxItem).findBy({ box_id: saved.id }))[0].product_id).toBe(product.id);
-      const updated = await service.save({ ...input, name: 'صندوق جديد', box: { items: [{ item_name: 'مونة', quantity: 2 }] } }, references, async () => {}, saved.id);
+      const updated = await service.save({ ...input, name: 'صندوق جديد', box: { items: [{ item_name: 'مونة', quantity: 2 }] } }, async () => {}, saved.id);
       expect(updated.name).toBe('صندوق جديد');
       const view = await service.view(saved.id);
       expect(view).toMatchObject({ is_box: true, availability: 'available', channels: { shipping: false }, box: { items: [{ item_name: 'مونة', quantity: 2 }] } });
@@ -72,11 +77,16 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A conf
 
   it('refuses category shipping and a box voice owned by another grandma', async () => {
     const input: ProductInput = { name: 'صندوق شحن', grandma_id: grandma.id, category_id: category.id, price: 10, sale_unit: 'صندوق', status: 'active', fulfillment_type: 'ready', stock: 1, allow_scheduling: false, channels: { regular: true, shipping: true, event: false } };
-    const references = { categoryAllowsShipping: async () => false, voiceBelongsToGrandma: async () => false };
-    await expect(service.save(input, references, async () => {})).rejects.toMatchObject({ status: 422 });
+    await db.getRepository(Category).update({ id: category.id }, { allows_shipping: false });
+    await expect(service.save(input, async () => {})).rejects.toMatchObject({ status: 422 });
     input.channels.shipping = false;
-    input.box = { voice_message_id: 12345, items: [{ item_name: 'مونة', quantity: 1 }] };
-    await expect(service.save(input, references, async () => {})).rejects.toMatchObject({ status: 422 });
+    const otherGrandma = await db.getRepository(Grandma).save({ name: 'جدة ثانية', status: 'active' });
+    const voice = await db.getRepository(VoiceMessage).save({ uuid: randomUUID(), grandma_id: otherGrandma.id, audio_url: 'https://example.test/a.mp3', status: 'active' });
+    input.box = { voice_message_id: voice.id, items: [{ item_name: 'مونة', quantity: 1 }] };
+    await expect(service.save(input, async () => {})).rejects.toMatchObject({ status: 422 });
     expect(await db.getRepository(Product).countBy({ name: 'صندوق شحن' })).toBe(0);
+    await db.getRepository(VoiceMessage).delete(voice.id);
+    await db.getRepository(Grandma).delete(otherGrandma.id);
+    await db.getRepository(Category).update({ id: category.id }, { allows_shipping: true });
   });
 });

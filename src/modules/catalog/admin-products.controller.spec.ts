@@ -2,7 +2,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminProductsController, ProductActivityWriter } from './admin-products.controller.js';
-import { ProductsService, ProductReferences } from './products.service.js';
+import { ProductsService } from './products.service.js';
 
 describe('AdminProductsController contract', () => {
   it('declares exactly the six documented admin operations and permission keys', async () => {
@@ -10,7 +10,6 @@ describe('AdminProductsController contract', () => {
       controllers: [AdminProductsController],
       providers: [
         { provide: ProductsService, useValue: { list: vi.fn(), view: vi.fn() } },
-        { provide: ProductReferences, useValue: {} },
         { provide: ProductActivityWriter, useValue: {} },
       ],
     }).compile();

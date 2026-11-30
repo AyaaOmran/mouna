@@ -20,8 +20,8 @@ The standalone Claude audit report was not supplied. Findings that the OpenAPI f
 
 | Id | Decision | Recorded in |
 |---|---|---|
-| Q3 | Amazon S3 object storage for production images and audio through the storage port; local disk remains development-only. Upload implementation is pending. | ADR-026, `swagger.yaml` |
-| Q8 | Product images: JPEG, PNG, WebP up to 5 MiB each. Grandma audio: MP3, M4A up to 20 MiB each. Validate actual file type and size. Upload implementation is pending. | ADR-026, `swagger.yaml` |
+| Q3 | Amazon S3 object storage for production images and audio through the storage port; local disk remains development-only. Shared storage and product image upload are implemented; voice upload integration remains pending. | ADR-026, `swagger.yaml` |
+| Q8 | Product images: JPEG, PNG, WebP up to 5 MiB each. Grandma audio: MP3, M4A up to 20 MiB each. Validate actual file type and size. Image upload is implemented; voice upload integration remains pending. | ADR-026, `swagger.yaml` |
 | Q9 | Dashboard home blocks are capped, not paginated: latest 10 orders and the next 7 days of deliveries capped at 20. There is no payment-deadline list. | ADR-022, ADR-020, `dashboard.md` |
 | Q10 | Arabic is the only product language. There is no customer language preference and no job locale. | ADR-017, `BUSINESS_LOGIC.md` |
 | Q12 | Cash on delivery is not marked paid automatically at `delivered`; an admin marks it when cash is collected. | `BUSINESS_LOGIC.md`, ADR-013 |

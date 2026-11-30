@@ -6,7 +6,7 @@ import type { Request } from 'express';
 import type { EntityManager } from 'typeorm';
 import type { Product } from './entities/product.entity.js';
 import type { ProductImage } from './entities/product-image.entity.js';
-import { ProductsService, ProductReferences } from './products.service.js';
+import { ProductsService } from './products.service.js';
 
 class ChannelsDto {
   @ApiProperty() @IsBoolean() regular!: boolean;
@@ -93,7 +93,7 @@ export abstract class ProductActivityWriter {
 // TODO(dev1): register only after the global permission guard and field permissions exist [PENDING-G1]
 @ApiTags('Admin - Catalog') @ApiBearerAuth() @Controller('admin/products')
 export class AdminProductsController {
-  constructor(private readonly products: ProductsService, @Inject(ProductReferences) private readonly references: ProductReferences, @Inject(ProductActivityWriter) private readonly activity: ProductActivityWriter) {}
+  constructor(private readonly products: ProductsService, @Inject(ProductActivityWriter) private readonly activity: ProductActivityWriter) {}
 
   @Get() @ApiOperation({ operationId: 'adminListProducts' }) @ApiExtension('x-required-permission', 'products.view') @ApiOkResponse({ type: ProductPageResponse })
   async list(@Query() query: ProductQuery) {
@@ -107,13 +107,13 @@ export class AdminProductsController {
 
   @Post() @ApiOperation({ operationId: 'adminCreateProduct' }) @ApiExtension('x-required-permission', 'products.create_edit') @ApiCreatedResponse({ type: ProductResponse })
   async create(@Body() input: ProductDto, @Req() request: Request) {
-    const product = await this.products.save(input, this.references, (manager, entity) => this.activity.record(manager, request, entity));
+    const product = await this.products.save(input, (manager, entity) => this.activity.record(manager, request, entity));
     return this.products.view(product.id);
   }
 
   @Put(':productId') @ApiOperation({ operationId: 'adminUpdateProduct' }) @ApiExtension('x-required-permission', 'products.create_edit') @ApiOkResponse({ type: ProductResponse })
   async update(@Param() params: IdParam, @Body() input: ProductDto, @Req() request: Request) {
-    const product = await this.products.save(input, this.references, (manager, entity) => this.activity.record(manager, request, entity), params.productId);
+    const product = await this.products.save(input, (manager, entity) => this.activity.record(manager, request, entity), params.productId);
     return this.products.view(product.id);
   }
 

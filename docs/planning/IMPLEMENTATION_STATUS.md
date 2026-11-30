@@ -9,8 +9,8 @@ No feature is Implemented or Verified. Products and boxes has executed tests but
 | Addresses | Not Started | |
 | Notifications | Not Started | Arabic text only; no locale preference. |
 | Public catalog | Not Started | |
-| Grandmas | Not Started | Production file storage unresolved. |
-| Products and boxes | In Progress | Protected routes await Developer 1's guard and activity writer; storage and reference integrations remain pending. |
+| Grandmas | Not Started | Voice upload integration remains pending; the shared local/S3 media adapter is available. |
+| Products and boxes | In Progress | Protected routes await Developer 1's guard and activity writer; Category and Grandma module interfaces await integration. |
 | Categories and seasons | Not Started | |
 | Cart boundary | Not Started | |
 | Orders and scheduling | Not Started | |

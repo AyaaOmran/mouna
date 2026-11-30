@@ -1,7 +1,7 @@
 import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('delivery_periods')
-@Check('"start_time" < "end_time"')
+@Check('CHK_delivery_periods_time_order', '"start_time" < "end_time"')
 export class DeliveryPeriod {
   @PrimaryGeneratedColumn()
   id!: number;

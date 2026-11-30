@@ -76,11 +76,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Implemented (database layer only).
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Forward migration `1796002000007-CreateReviewsTable` (`reviews` with `PK_reviews`, `UQ_reviews_order_id`, `FK_reviews_order`, `CHK_reviews_rating`). `Review` entity in `src/modules/reviews/entities/review.entity.ts`. Database integration tests in `test/reviews-database.integration.spec.ts`. No HTTP API, service, module registration in `AppModule`, or commit yet. Status remains below **Verified** until feature-level tests pass.
 
 ## 19. Known limitations
 

@@ -30,6 +30,8 @@ Preview, create, pay (electronic), admin approve or reject, fulfillment steps, c
 
 Order, OrderItem, OrderStatusHistory, Product, Address, DeliveryPeriod, DeliveryZone.
 
+`OrderItem` stores `product_name` as a snapshot of `products.name` at order creation (ADR-028, O1). `Order` stores `cancel_reason` only for rejection and cancellation reasons; there is no `reject_reason` (ADR-028, O2).
+
 ## 8. Related endpoints
 
 `POST /orders/preview`, `GET/POST /orders`, `GET /orders/{orderId}`, `POST /orders/{orderId}/cancel`, and the `/admin/orders` routes in the endpoint list.
@@ -74,11 +76,13 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+In Progress. The PostgreSQL database cluster (migration, entities, integration spec) is in place and the database integration suite has passed; HTTP APIs, order business logic, Socket.IO monitoring, and feature acceptance criteria are not implemented. The feature is not **Verified**.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Database layer: forward migration `1796002000004-CreateOrdersTables` creates `orders`, `order_items`, `order_shipping_details`, `order_event_details`, `order_gift_details`, and `order_status_histories` with the documented enums, foreign keys, CHECK constraints, and indexes. Matching entities are registered in `OrdersModule` via `TypeOrmModule.forFeature` only (`OrdersModule` is not imported in `AppModule` per G10). PostgreSQL integration tests live in `test/orders-database.integration.spec.ts`.
+
+Database verification (recorded in `IMPLEMENTATION_PROGRESS.md`): `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/orders-database.integration.spec.ts` — **10/10 passed** on `mouna_test` (30 Nov 2026), including isolated migration reversibility. No order HTTP endpoints, services, stock reservation logic, or E2E order flows have been implemented or executed.
 
 ## 19. Known limitations
 

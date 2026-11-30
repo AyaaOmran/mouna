@@ -84,7 +84,7 @@ In Progress.
 
 Category and season entities, migration, domain services, and unit tests are written. The migration was applied, reverted, and reapplied on the test database. Schema drift, constraint checks, and the migration infrastructure suite passed. Public category and season controllers are registered. Admin controllers are prepared but unregistered. Admin category input and responses include `allows_shipping`. The admin season list follows Swagger's array response. PostgreSQL-backed category and season integration tests cover public visibility, duplicate names, transactional rollback, missing IDs, and season filtering. The guard, audit writer, shared timezone provider, shared pagination, Arabic message catalog, and remaining feature integration tests remain pending.
 
-The category reference seed is an explicit step: `node --import tsx src/database/seeds/seed-categories.ts`. It inserts missing names and preserves existing rows.
+The category reference seed is an explicit step: `npm run db:seed:categories` (development), `npm run db:test:seed:categories` (test), or `npm run db:seed:categories:prod` (production dist). It inserts missing names and preserves existing rows.
 
 HTTP validation and response mapping for the prepared admin controllers are exercised against PostgreSQL in a test-only application with fake audit and date providers. The real guard, writer, and shared timezone integration tests remain pending.
 

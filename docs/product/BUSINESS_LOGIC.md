@@ -75,7 +75,8 @@ Cash on delivery becomes `paid` only when an admin marks it paid through the exi
 - Regular or scheduled: the customer can cancel in `pending` or `confirmed`.
 - Shipping or event: the customer can cancel in `pending` only.
 - `preparing` and later statuses are admin-only.
-- Rejection is allowed from `pending` only, requires a reason, and sets `cancelled` with `cancel_reason`. There is no `rejected` status.
+- Rejection is allowed from `pending` only, requires a reason, and sets `cancelled` with `cancel_reason`. There is no `rejected` status and no `reject_reason` column (ADR-028, O2).
+- `cancel_reason` is the single stored reason when an order becomes `cancelled`: admin rejection, required admin cancellation, or optional customer cancellation.
 - Refund rows are admin-recorded. The admin must enter both the amount and a non-empty reason. A refund has `order_id` or `subscription_id`, never both, and never neither.
 
 Subscription cancellation: the customer creates a request. Admin approval sets the subscription to `cancelled`, cancels remaining `scheduled` deliveries, and requires the admin to enter the refund amount and a non-empty reason in the same action. Rejection leaves the subscription `active`. There is no automatic proration.
@@ -83,6 +84,10 @@ Subscription cancellation: the customer creates a request. Admin approval sets t
 ## Reviews
 
 One review per `delivered` order (ADR-018). The customer submits `POST /orders/{orderId}/review` with a rating from 1 to 5 and an optional comment of at most 2000 characters. The review is published immediately. There is no moderation, edit, or delete route. Subscription deliveries are not reviewable because they are not orders.
+
+## Subscription plans
+
+Every `SubscriptionPlan` links to exactly one catalog box product (`subscription_plans.box_id` → `boxes.product_id`, ADR-027). The plan's `price` is set on the plan and does not follow the box product's catalog price. What the customer receives each delivery is defined by that box's `box_items`; the plan does not define its own line items.
 
 ## Subscription dates
 

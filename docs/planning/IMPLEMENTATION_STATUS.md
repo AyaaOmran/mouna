@@ -7,20 +7,20 @@ Products and boxes is also **In Progress**: its implementation and available tes
 |---|---|---|
 | Authentication and OTP | Not Started | Live SMS vendor unresolved. The port can still be built. |
 | Account profile | Not Started | |
-| Addresses | Not Started | |
+| Addresses | In Progress | Database table, entity, and integration tests; API not implemented |
 | Notifications | Not Started | Arabic text only; no locale preference. |
-| Public catalog | Not Started | |
+| Public catalog | Not Started | Catalog database integration tests exist; feature routes and verification remain Not Started. |
 | Grandmas | Not Started | Voice upload integration remains pending; the shared local/S3 media adapter is available. |
 | Products and boxes | In Progress | Protected routes await Developer 1's guard and activity writer; Category and Grandma module interfaces await integration. |
-| Categories and seasons | Not Started | |
+| Categories and seasons | In Progress | Category reference seed wired and integration-tested; catalog HTTP/API and G1–G4 integrations not Verified. Q7 open. |
 | Cart boundary | Not Started | |
-| Orders and scheduling | Not Started | |
+| Orders and scheduling | In Progress | DB cluster migration `1796002000004`, entities, and integration spec; PostgreSQL suite **10/10 passed** 30 Nov 2026 (`orders-database.integration.spec.ts`, including reversibility on disposable DB). HTTP/API not started; feature not **Verified** |
 | Shipping orders | Not Started | |
 | Event orders | Not Started | |
 | Gifts | Not Started | |
-| Payments and refunds | Not Started | Live gateway unresolved. The port and fake adapter are in scope. |
-| Reviews | Not Started | |
-| Subscriptions | Not Started | |
+| Payments and refunds | In Progress | DB cluster (`payment_transactions`, `refunds`) implemented; APIs, gateway port, and fake adapter not started |
+| Reviews | Implemented | Database table, entity, and integration tests; HTTP API and business rules not started |
+| Subscriptions | In Progress | P1 `subscription_plans` plus P2 `subscriptions` cluster (migration `1796002000005`, entities, DB integration spec). PostgreSQL suite **15/15 passed** 30 Nov 2026 (`subscriptions-database.integration.spec.ts`, including reversibility on disposable DB). APIs and G10 `AppModule` registration pending; feature not **Verified** |
 | Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Not Started | |
@@ -36,6 +36,8 @@ Status values allowed later: In Progress, Blocked, Implemented, Verified.
 
 28 November 2026: the package was synchronized with the Arabic v2 spec (ADRs 017–022). Statuses remain Not Started; no code or test was added.
 
-29 November 2026: migration architecture audit completed as documentation only (ADRs 023-025). `src/database/data-source.ts` remains empty, `package.json` has no migration scripts, and no migration or seed exists. Statuses remain Not Started.
+29 November 2026: migration architecture audit completed as documentation only (ADRs 023-025). `src/database/data-source.ts` remains empty, `package.json` has no migration scripts, and no migration or seed exists. Statuses remain Not Started. *(Superseded 30 November 2026 by migration infrastructure and reference/category seed scripts below.)*
 
-29 November 2026: migration infrastructure implemented under ADRs 023-025. `database.config.ts` and `data-source.ts` are populated, 11 npm scripts are wired, `tsx@4.23.15` is installed, and 14 migration infrastructure tests pass on disposable PostgreSQL. `app.enableShutdownHooks()` is wired. No application migration or feature was added. Feature statuses remain Not Started.
+29 November 2026: migration infrastructure implemented under ADRs 023-025. `database.config.ts` and `data-source.ts` are populated, 11 npm scripts are wired, `tsx@4.23.15` is installed, and 14 migration infrastructure tests pass on disposable PostgreSQL. `app.enableShutdownHooks()` is wired. No application migration or feature was added. Feature statuses remain Not Started. *(Superseded: additional migration, reference-seed, and category-seed scripts exist; see IMPLEMENTATION_PROGRESS.)*
+
+30 November 2026: Category reference seed npm scripts (`db:seed:categories`, `db:test:seed:categories`, `db:seed:categories:prod`) and PostgreSQL integration tests are wired. This does **not** mark the Public catalog feature or full Categories and seasons API Verified. Q7 remains open.

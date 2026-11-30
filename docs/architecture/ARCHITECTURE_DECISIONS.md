@@ -281,3 +281,31 @@ Rules:
 **Decision:** `GET /me` will return the assigned permission keys for an admin. A super admin has all admin capabilities by role. Authorization checks current assignments on every request, so permission changes take effect on the next request; the dashboard refetches `/me` on entry and after a `403`. Production images and audio use Amazon S3 through the storage port; local disk is a development adapter. Product images allow JPEG/PNG/WebP up to 5 MiB; grandma voice recordings allow MP3/M4A up to 20 MiB. Server-side upload validation checks size and file content and creates the storage name. A box product keeps its optional `voice_message_id` to select a recording; the QR encodes a public voice-page URL containing `VoiceMessage.uuid`. The backend generates that URL and a printable QR image on demand. The QR image is not stored in the database. The voice recording is not related to an order.
 
 **Consequences:** The OpenAPI contract now defines `/me` permissions, separate admin image/audio uploads, a public voice URL, and a printable QR download. Implement them before the frontend integrates them. Configure stable media delivery and the public website origin at deployment. No schema migration is required for these decisions. Feature status remains below Verified until implementation and required tests pass.
+
+## ADR-027 Subscription plan box link and contents
+
+**Status:** Accepted, 30 November 2026. Closes ERD review item **A-02** and roadmap item **U12**.
+
+**Context:** ERD v2 `SubscriptionPlan.box_id` could be read as referencing `Box` or `Product`. Swagger allowed a null `box_id` and left plan contents open (A-02). Developer 2 and Developer 3 share `SubscriptionsModule` composition (G10).
+
+**Decision:**
+
+- `subscription_plans.box_id` is mandatory and references `boxes.product_id`.
+- `subscription_plans.price` is independent of the linked box product's catalog price; subscription `subtotal` still snapshots the plan price at checkout.
+- Plan contents come from the linked box's `box_items`; there is no separate plan-contents table.
+- `SubscriptionsModule` registration and import boundaries between plan and subscription features are an engineering coordination decision per [MODULES.md](MODULES.md). They do not block the `subscription_plans` schema or migrations.
+
+**Consequences:** Update [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md), [swagger.yaml](../api/swagger.yaml) (`SubscriptionPlan`, `SubscriptionPlanInput`), feature and business docs, and the Developer 2 roadmap. Implementation and migrations follow in a later change.
+
+## ADR-028 Order item product name snapshot and single cancel reason
+
+**Status:** Accepted, 30 November 2026. Closes product decisions **O1** and **O2** for the Orders database cluster.
+
+**Context:** ERD v2 lists `OrderItem` without `product_name` and lists both `reject_reason` and `cancel_reason` on `Order`. The API already exposes `product_name` on `OrderItem` and records rejection through `cancel_reason` (ADR-020), but the database delta and `Order` response still mirrored the ERD's `reject_reason`.
+
+**Decision:**
+
+- **O1:** Persist `order_items.product_name` as `varchar(200) NOT NULL`, matching `products.name`. Copy the catalog name when the order row is created. Later renames do not change stored line items.
+- **O2:** Do not create or expose `reject_reason`. `orders.cancel_reason` is the only column for the reason associated with rejection or cancellation. Admin rejection (`POST /admin/orders/{orderId}/reject`) and admin cancellation write it. Customer cancellation may leave it null when the reason is omitted.
+
+**Consequences:** Update [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md), [swagger.yaml](../api/swagger.yaml) (`OrderItem`, `Order`), [orders.md](../features/orders.md), and [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md). Record O1 and O2 in [OPEN_QUESTIONS.md](../planning/OPEN_QUESTIONS.md). The Orders migration cluster adds `product_name` and omits `reject_reason`.

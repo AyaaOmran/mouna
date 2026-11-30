@@ -4280,14 +4280,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/Category'
         - type: object
-          required: []
-          properties: {}
+          required:
+            - allows_shipping
+          properties:
+            allows_shipping:
+              type: boolean
     CategoryInput:
       type: object
       additionalProperties: false
       required:
         - name
         - status
+        - allows_shipping
       properties:
         name:
           type: string
@@ -4295,6 +4299,8 @@ components:
           maxLength: 100
         status:
           $ref: '#/components/schemas/CategoryStatus'
+        allows_shipping:
+          type: boolean
     Season:
       type: object
       required:

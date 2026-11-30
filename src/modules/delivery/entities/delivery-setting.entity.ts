@@ -11,10 +11,6 @@ export class DeliverySetting {
   @Column({ name: 'min_preparation_hours', type: 'integer' })
   minPreparationHours!: number;
 
-  @UpdateDateColumn({
-    name: 'updated_at',
-    type: 'timestamptz',
-    default: () => 'CURRENT_TIMESTAMP',
-  })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt!: Date;
 }

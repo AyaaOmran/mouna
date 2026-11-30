@@ -2,8 +2,8 @@ import { Check, Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm'
 
 /** Singleton preparation configuration; seed uses `id = 1`. */
 @Entity('delivery_settings')
-@Check('"min_preparation_hours" >= 0')
-@Check('id = 1')
+@Check('CHK_delivery_settings_min_preparation_hours_nonneg', '"min_preparation_hours" >= 0')
+@Check('CHK_delivery_settings_singleton_id', 'id = 1')
 export class DeliverySetting {
   @PrimaryColumn({ type: 'integer' })
   id!: number;

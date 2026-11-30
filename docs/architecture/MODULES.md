@@ -23,6 +23,8 @@ Each module owns its tables and its admin and customer controllers. A separate "
 
 `Identity`, `Catalog`, `Grandmas`, and `Delivery` do not import `Orders`. `Orders` and `Subscriptions` may import catalog and delivery services. `Payments` receives order and subscription services through narrow methods (`markPaid`, `expire`) so payments do not become the owner of order rules. If that import cycle appears, move the status transition into the owning service and call it from the payment webhook handler.
 
+`SubscriptionsModule` owns both plan and subscription tables per the table above. Which developer lands `AppModule` registration and shared imports is an engineering coordination matter (roadmap **G10**). It does not block creating the `subscription_plans` schema or migrations (ADR-027).
+
 ## Controllers
 
 Public and admin controllers live beside the feature. Routes and Swagger decorators match [swagger.yaml](../api/swagger.yaml).

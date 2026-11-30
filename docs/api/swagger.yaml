@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.1.0
+  version: 3.3.0
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.1.0.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.0.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -34,14 +34,15 @@ info:
 
     **Resolved by the ADRs and applied here:** token format and lifetime, OTP length, payment ordering and ownership,
     cash-paid timing, rating scale, the 26 function keys (grandmas, products, categories, orders,
-    subscriptions, events, delivery, gifts, customers, reports), pagination, and localization. Arrays in
+    subscriptions, events, delivery, gifts, customers, reports), pagination, localization, and subscription plan
+    box linkage and contents (ADR-027, closes A-02). Arrays in
     `x-required-permission` mean that any one listed section is sufficient for the scoped read-only view.
 
     **Open questions that still affect this contract** (not resolved by ERD v2, so not decided here):
     - Payment gateway provider and its handoff data (redirect URL, client secret) and webhook signature scheme (M-05).
     - Partial refunds vs the single `refunded` value (C-04).
     - Cancellation deadline parameters (M-08). Cancellable stages follow ADR-006.
-    - Plan contents (A-02), box contents (A-03), and `delivery_date` meaning per order type (A-05).
+    - Box contents (A-03) and `delivery_date` meaning per order type (A-05).
     - The public website origin used to build voice-message page URLs is deployment configuration.
 x-background-jobs:
   description: |
@@ -5450,6 +5451,8 @@ components:
           $ref: '#/components/schemas/Id'
         product_name:
           type: string
+          maxLength: 200
+          description: Product name snapshot at order time (ADR-028, O1). Independent of later catalog renames.
         quantity:
           type: number
           format: double
@@ -5764,12 +5767,11 @@ components:
               type: string
               nullable: true
               description: Admin only.
-            reject_reason:
-              type: string
-              nullable: true
             cancel_reason:
               type: string
               nullable: true
+              maxLength: 1000
+              description: Reason when the order becomes `cancelled` (admin rejection, admin cancellation, or optional customer cancellation). There is no separate `reject_reason` (ADR-028, O2).
             can_cancel:
               type: boolean
               readOnly: true
@@ -5903,6 +5905,7 @@ components:
       required:
         - id
         - grandma
+        - box
         - plan_type
         - name
         - price
@@ -5921,8 +5924,7 @@ components:
         box:
           allOf:
             - $ref: '#/components/schemas/Product'
-          nullable: true
-          description: The plan's box product (`box_id`). Whether plans have their own contents is still open (A-02).
+          description: The linked catalog box product (`box_id` → `boxes.product_id`, ADR-027). Plan delivery contents are the box's `box.items`; there is no separate plan-contents table.
         plan_type:
           $ref: '#/components/schemas/PlanType'
         name:
@@ -5934,7 +5936,7 @@ components:
         price:
           allOf:
             - $ref: '#/components/schemas/Money'
-          description: Boxes only, excluding delivery fees (ERD v2).
+          description: Plan subscription price, excluding per-delivery zone fees (ERD v2). Independent of the linked box product's catalog price (ADR-027).
         duration_days:
           type: integer
           minimum: 1
@@ -5958,7 +5960,6 @@ components:
             box:
               allOf:
                 - $ref: '#/components/schemas/AdminProduct'
-              nullable: true
     SubscriptionPlanPage:
       type: object
       required:
@@ -5988,6 +5989,7 @@ components:
       additionalProperties: false
       required:
         - grandma_id
+        - box_id
         - plan_type
         - name
         - price
@@ -6002,10 +6004,8 @@ components:
             - $ref: '#/components/schemas/Id'
           nullable: true
         box_id:
-          allOf:
-            - $ref: '#/components/schemas/Id'
-          nullable: true
-          description: A box product of the same grandma.
+          $ref: '#/components/schemas/Id'
+          description: The catalog box product (`boxes.product_id`) for this grandma. Plan contents follow that box's items (ADR-027).
         plan_type:
           $ref: '#/components/schemas/PlanType'
         name:

@@ -25,12 +25,12 @@ export class SystemSetting {
   @Column({ type: 'varchar', length: 3, default: 'SYP' })
   currency!: string;
 
-  // Subscription payment deadline only (orders have no deadline).
-  @Column({ type: 'integer' })
-  payment_deadline_minutes!: number;
+  // Subscription payment deadline only (orders have no deadline). Null until the platform owner approves a launch value.
+  @Column({ type: 'integer', nullable: true })
+  payment_deadline_minutes!: number | null;
 
-  @Column({ type: 'numeric', precision: 5, scale: 2 })
-  commission_rate!: string;
+  @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true })
+  commission_rate!: string | null;
 
   @UpdateDateColumn({ type: 'timestamptz' })
   updated_at!: Date;

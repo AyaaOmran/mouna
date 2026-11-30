@@ -3,7 +3,7 @@ import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import { PaymentMethodType } from '../enums/payment-method-type.enum.js';
 
 @Entity('payment_methods')
-@Check(`"type" IN ('cash_on_delivery', 'electronic')`)
+@Check('CHK_payment_methods_type', `"type" IN ('cash_on_delivery', 'electronic')`)
 export class PaymentMethod {
   @PrimaryGeneratedColumn()
   id!: number;

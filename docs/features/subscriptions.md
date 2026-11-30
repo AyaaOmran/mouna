@@ -18,7 +18,7 @@ Public reads active plans. Customer manages own subscriptions. Admin with `subsc
 
 ## 5. Business rules
 
-Payment in full before activation. Fee is zone fee times delivery count. Subtotal snapshots the plan price. Weekly dates add 7 days. Seasonal dates add three calendar months, meaning one delivery per season. Admins may edit a delivery date. Approval of cancellation cancels remaining scheduled deliveries and records the refund amount and reason entered by the admin. Completion follows STATE_MACHINES.
+Payment in full before activation. Fee is zone fee times delivery count. Subtotal snapshots the plan price. Each plan requires a linked box product (`box_id` → `boxes.product_id`); delivery contents come from that box's items, not a separate plan-contents table. Plan `price` is independent of the box product's catalog price. Weekly dates add 7 days. Seasonal dates add three calendar months, meaning one delivery per season. Admins may edit a delivery date. Approval of cancellation cancels remaining scheduled deliveries and records the refund amount and reason entered by the admin. Completion follows STATE_MACHINES.
 
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 
@@ -74,11 +74,15 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+In Progress.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+P1 database layer: migration `1796002000003-CreateSubscriptionPlansTable`, `SubscriptionPlan` entity, `SubscriptionsModule` entity registration (no `AppModule` import per G10). Integration tests in `test/subscription-plans-database.integration.spec.ts` — **10/10 passed** on `mouna_test` (30 Nov 2026, recorded in `IMPLEMENTATION_PROGRESS.md`).
+
+P2 database layer: migration `1796002000005-CreateSubscriptionsTables` creates `subscriptions`, `subscription_deliveries`, and `subscription_cancellation_requests` with the documented enums, foreign keys, CHECK constraints, and indexes. Matching entities (`Subscription`, `SubscriptionDelivery`, `SubscriptionCancellationRequest`) are registered alongside `SubscriptionPlan` in `SubscriptionsModule` (`TypeOrmModule.forFeature` only; not imported in `AppModule` per G10). PostgreSQL integration tests in `test/subscriptions-database.integration.spec.ts` — **15/15 passed** on `mouna_test` (30 Nov 2026), including isolated migration reversibility.
+
+No subscription HTTP APIs, activation/cancellation business logic, background jobs, or feature E2E tests. The feature is not **Verified**.
 
 ## 19. Known limitations
 

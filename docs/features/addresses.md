@@ -74,11 +74,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+In Progress.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Database layer (Step 1): permission and `SystemSetting` seed migrations, corrective migration clearing unapproved launch numerics to `NULL`, `addresses` migration with partial indexes, `Address` entity, and Identity module registration. Address HTTP and service logic remain stubs. PostgreSQL integration tests cover schema, seeds, constraints, and migration rollback when a test database is available.
 
 ## 19. Known limitations
 

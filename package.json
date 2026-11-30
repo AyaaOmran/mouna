@@ -35,7 +35,10 @@
     "db:migration:run:prod": "cross-env NODE_ENV=production node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "db:seed:reference": "node --import tsx src/database/seeds/run-reference-seed.ts",
     "db:test:seed:reference": "cross-env NODE_ENV=test node --import tsx src/database/seeds/run-reference-seed.ts",
-    "db:seed:reference:prod": "cross-env NODE_ENV=production node dist/database/seeds/run-reference-seed.js"
+    "db:seed:reference:prod": "cross-env NODE_ENV=production node dist/database/seeds/run-reference-seed.js",
+    "db:seed:categories": "node --import tsx src/database/seeds/seed-categories.ts",
+    "db:test:seed:categories": "cross-env NODE_ENV=test node --import tsx src/database/seeds/seed-categories.ts",
+    "db:seed:categories:prod": "cross-env NODE_ENV=production node dist/database/seeds/seed-categories.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1181.0",

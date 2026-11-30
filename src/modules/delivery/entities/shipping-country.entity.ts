@@ -1,7 +1,7 @@
 import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('shipping_countries')
-@Check('"fee" >= 0')
+@Check('CHK_shipping_countries_fee_nonneg', '"fee" >= 0')
 export class ShippingCountry {
   @PrimaryGeneratedColumn()
   id!: number;

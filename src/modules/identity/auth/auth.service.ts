@@ -41,7 +41,9 @@ export class AuthService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async register(dto: RegisterRequest): Promise<{ phone: string; expires_at: string }> {
+  async register(
+    dto: RegisterRequest,
+  ): Promise<{ phone: string; expires_at: string }> {
     if (dto.password !== dto.confirm_password) {
       throw new BadRequestException({
         code: 'PASSWORD_MISMATCH',
@@ -49,7 +51,9 @@ export class AuthService {
       });
     }
 
-    const existingUser = await this.userRepository.findOne({ where: { phone: dto.phone } });
+    const existingUser = await this.userRepository.findOne({
+      where: { phone: dto.phone },
+    });
     if (existingUser) {
       throw new ConflictException({
         code: 'CONFLICT',
@@ -166,7 +170,9 @@ export class AuthService {
   }
 
   async login(dto: LoginRequest): Promise<AuthResponse> {
-    const user = await this.userRepository.findOne({ where: { phone: dto.phone } });
+    const user = await this.userRepository.findOne({
+      where: { phone: dto.phone },
+    });
     const passwordMatches = user
       ? await this.passwordService.verify(user.password_hash, dto.password)
       : false;
@@ -204,8 +210,9 @@ export class AuthService {
       throw this.invalidRefreshToken();
     }
 
-    const user = oldToken.user
-      ?? await this.userRepository.findOne({ where: { id: oldToken.user_id } });
+    const user =
+      oldToken.user ??
+      (await this.userRepository.findOne({ where: { id: oldToken.user_id } }));
 
     if (!user || user.status === UserStatus.DISABLED) {
       throw this.invalidRefreshToken();
@@ -233,9 +240,14 @@ export class AuthService {
     });
   }
 
-  async logout(dto: RefreshTokenRequest, authenticatedUserId: number): Promise<void> {
+  async logout(
+    dto: RefreshTokenRequest,
+    authenticatedUserId: number,
+  ): Promise<void> {
     const tokenHash = this.tokenService.hashRefreshToken(dto.refresh_token);
-    const token = await this.refreshRepository.findOne({ where: { token_hash: tokenHash } });
+    const token = await this.refreshRepository.findOne({
+      where: { token_hash: tokenHash },
+    });
 
     if (token && token.user_id === authenticatedUserId && !token.revoked_at) {
       token.revoked_at = new Date();
@@ -261,7 +273,10 @@ export class AuthService {
 
   private buildAuthResponse(user: User, refreshToken: string): AuthResponse {
     return {
-      access_token: this.tokenService.signAccessToken({ sub: user.id, role: user.role }),
+      access_token: this.tokenService.signAccessToken({
+        sub: user.id,
+        role: user.role,
+      }),
       refresh_token: refreshToken,
       token_type: 'Bearer',
       user: {
@@ -291,9 +306,13 @@ export class AuthService {
     });
   }
 
-  async forgotPassword(dto: PhoneRequest): Promise<{ phone: string; expires_at: string }> {
+  async forgotPassword(
+    dto: PhoneRequest,
+  ): Promise<{ phone: string; expires_at: string }> {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-    const user = await this.userRepository.findOne({ where: { phone: dto.phone } });
+    const user = await this.userRepository.findOne({
+      where: { phone: dto.phone },
+    });
 
     if (user) {
       await this.otpRepository.delete({
@@ -321,7 +340,9 @@ export class AuthService {
     return { phone: dto.phone, expires_at: expiresAt.toISOString() };
   }
 
-  async verifyPasswordResetOtp(dto: OtpVerifyRequest): Promise<{ reset_token: string }> {
+  async verifyPasswordResetOtp(
+    dto: OtpVerifyRequest,
+  ): Promise<{ reset_token: string }> {
     const challenge = await this.otpRepository.findOne({
       where: {
         phone: dto.phone,
@@ -388,9 +409,11 @@ export class AuthService {
       },
     });
 
-    if (!resetChallenge
-      || resetChallenge.expires_at <= new Date()
-      || !resetChallenge.user_id) {
+    if (
+      !resetChallenge ||
+      resetChallenge.expires_at <= new Date() ||
+      !resetChallenge.user_id
+    ) {
       throw new BadRequestException({
         code: 'BAD_REQUEST',
         message: 'رمز إعادة تعيين كلمة المرور غير صالح',

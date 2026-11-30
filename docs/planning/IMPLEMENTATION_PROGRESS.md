@@ -59,3 +59,11 @@
 - Blockers: CI provider and deployment host are still unselected, so the production migration job cannot be wired. Node 26 / PostgreSQL 19 verification is pending; local runtime was Node 22.14.0 / PostgreSQL 18.6.
 - Tests executed: build, lint, full Vitest suite, migration suite, and individual CLI commands. No feature is Verified.
 - CI fix: the in-process DataSource import test now sets synthetic `DB_*` values and restores the original environment, so `npm test` passes without a local `.env`. Dotenv notices are silenced. `.gitignore` now ignores all `.env.*` files except the two committed examples. DB-backed cases remain skippable unless `MONAT_REQUIRE_DB=1` is set.
+
+## 2026-11-30 — Authentication: login throttle boundary
+
+- Authority: `docs/features/authentication.md` §10; `docs/engineering/SECURITY.md` Abuse (5 requests per phone per 10 minutes); `@nestjs/throttler` 6.8 `ThrottlerStorageService` (`totalHits > limit`).
+- Scope: Redis throttler storage blocks on the request after the limit. The 5th login stays under the limit; the 6th returns 429. Restored `AuthService.logout` to `(dto, authenticatedUserId)` so the controller user id is the ownership check. No contract or schema change.
+- Contract/schema: none.
+- Verification: `npm test -- src/common/throttler-redis.storage.spec.ts` — 2 passed. `$env:AUTH_E2E_THROTTLE="1"; $env:NODE_ENV="test"; npm run test:e2e -- auth` — 19 passed.
+- Remaining: Authentication stays Not Started in `IMPLEMENTATION_STATUS.md` because the SMS vendor is still unresolved.

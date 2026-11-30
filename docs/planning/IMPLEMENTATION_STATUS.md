@@ -1,6 +1,6 @@
 # Implementation status
 
-No feature is Implemented or Verified. No tests have been executed for these features.
+No feature is Implemented or Verified. Products and boxes has executed tests but retains open integrations.
 
 | Feature | Status | Blocker |
 |---|---|---|
@@ -10,7 +10,7 @@ No feature is Implemented or Verified. No tests have been executed for these fea
 | Notifications | Not Started | Arabic text only; no locale preference. |
 | Public catalog | Not Started | |
 | Grandmas | Not Started | Production file storage unresolved. |
-| Products and boxes | Not Started | Cooked-food category identification is an open question. |
+| Products and boxes | In Progress | Protected routes await Developer 1's guard and activity writer; storage and reference integrations remain pending. |
 | Categories and seasons | Not Started | |
 | Cart boundary | Not Started | |
 | Orders and scheduling | Not Started | |

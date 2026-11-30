@@ -74,12 +74,12 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+In Progress. The four entities and reversible migration are implemented; product and box service logic and unregistered admin controllers are prepared.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Schema migration apply, rollback, reapply, and drift checks passed against a `_test` PostgreSQL database. Product and box transaction tests, upload validation, Swagger metadata, and the current application smoke test passed. Protected admin routes await Developer 1's guard and activity writer. Shared media storage, category/voice read integration, and shipping eligibility for free-text box contents remain open.
 
 ## 19. Known limitations
 
-ADR-026 selects Amazon S3 for production images and local disk for development. JPEG/PNG/WebP images have a 5 MiB cap. The upload contract is documented; implementation is pending. A box product may select one fixed voice message reused across orders; its QR is generated from that message's UUID, not stored on the box.
+ADR-026 selects Amazon S3 for production images and local disk for development. JPEG/PNG/WebP images have a 5 MiB cap. An unregistered upload controller validates content and size through a temporary storage port; production storage remains pending. A box product may select one fixed voice message reused across orders; its QR is generated from that message's UUID, not stored on the box.

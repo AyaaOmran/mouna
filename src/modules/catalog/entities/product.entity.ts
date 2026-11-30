@@ -5,7 +5,7 @@ import { Grandma } from '../../grandmas/entities/grandma.entity.js';
 
 @Entity('products')
 @Index('idx_products_grandma_category_status', ['grandma_id', 'category_id', 'status'])
-@Check('chk_product_made_to_order', `"fulfillment_type" != 'made_to_order' OR ("lead_time_days" > 0 AND "allow_scheduling" = true)`)
+@Check('chk_product_made_to_order', `"fulfillment_type" != 'made_to_order' OR ("lead_time_days" IS NOT NULL AND "lead_time_days" > 0 AND "allow_scheduling" = true)`)
 export class Product {
   @PrimaryGeneratedColumn({ primaryKeyConstraintName: 'PK_products' }) id!: number;
   @Column({ type: 'integer' }) grandma_id!: number;

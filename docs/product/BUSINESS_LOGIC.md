@@ -18,8 +18,8 @@ The customer address book allows at most **5 active saved addresses** per custom
 
 - Public lists return `active` products and `active` grandmas only. Draft and hidden products, and pending or unavailable grandmas, are admin-only.
 - Availability shown to customers is computed: in stock, made to order, or unavailable. It is not a stored status.
-- Grandma `avg_rating` is the average of the ratings of her **delivered orders** (ADR-018). Customers do not rate a grandma directly.
-- Product `rating_avg` is the average of the ratings of delivered orders that contain the product. The product card shows it and the `rating` sort uses it (`spec §3.2`).
+- Grandma ratings are not exposed or calculated for the UI (ADR-029).
+- Product `rating_avg` is the average of submitted reviews for that product only (ADR-029). The product card shows it and the `rating` sort uses it (`spec §3.2`).
 - Review comments are stored but not exposed as a public list. The product page has no reviews list in the spec (`spec §3.4`).
 - Season status is computed from start and end dates: upcoming, active, ended.
 - Made to order requires `lead_time_days > 0` and `allow_scheduling = true`.
@@ -83,11 +83,11 @@ Subscription cancellation: the customer creates a request. Admin approval sets t
 
 ## Reviews
 
-One review per `delivered` order (ADR-018). The customer submits `POST /orders/{orderId}/review` with a rating from 1 to 5 and an optional comment of at most 2000 characters. The review is published immediately. There is no moderation, edit, or delete route. Subscription deliveries are not reviewable because they are not orders.
+A customer may review any subset of products in an owned delivered order: one or more unreviewed order items per submission, with an independent integer rating 1–5 and optional comment (maximum 2000 characters) for each. Reviewing every product is not required. Other unreviewed items may be submitted later within the same window. Each order item can be reviewed once; duplicate items in one batch or previously reviewed items return 409 REVIEW_ALREADY_EXISTS. Batches are atomic. The server derives product_id from the order item and verifies ownership and membership in the specified order.
 
-## Subscription plans
+The review window is 7 × 24 hours from the first transition to delivered, using its OrderStatusHistory timestamp. Submission is allowed while server time is strictly before that timestamp plus 7 days; at or after the deadline it returns 409 REVIEW_WINDOW_EXPIRED. Before delivery it returns 409 ORDER_NOT_DELIVERED. A foreign/missing order or item returns 404. Deadline and eligibility are computed, not stored.
 
-Every `SubscriptionPlan` links to exactly one catalog box product (`subscription_plans.box_id` → `boxes.product_id`, ADR-027). The plan's `price` is set on the plan and does not follow the box product's catalog price. What the customer receives each delivery is defined by that box's `box_items`; the plan does not define its own line items.
+Reviews publish immediately without moderation. No edit/delete or public comment-list endpoint is provided. Subscription deliveries are not reviewable. Product rating_avg is computed from reviews submitted for that product only. Grandma ratings are removed from all responses and UI.
 
 ## Subscription dates
 

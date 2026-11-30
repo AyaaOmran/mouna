@@ -319,3 +319,12 @@
 - Documentation: updated the feature record, `DEV2-PENDING.md`, and implementation status. No Swagger or database contract changes were needed.
 - Verification: `npm.cmd run build` passed; `npm.cmd run lint` passed with two existing warnings in `SeedPermissions`; `npm.cmd test -- --maxWorkers=2` passed (28 passed, 8 skipped, 2 TODO); `npm.cmd test -- test/products.integration.spec.ts --maxWorkers=1` passed (3 tests) against `mouna_test`; `npm.cmd run test:e2e` passed (1 test) with the test database environment; `git diff --check` passed. The local upload-through-storage path and adapter tests passed (5 tests). Three pending migrations were applied to `mouna_test` so the PostgreSQL integration spec could run. No migration changes were made in this follow-up.
 - Status: implementation and available verification are complete. Feature remains In Progress pending Developer 1's security integration and G9 Category/Grandma owning-module interfaces.
+
+## 2026-12-01 — Optional item reviews and seven-day window (ADR-029)
+
+- Authority: user decision, ADR-029, reviews feature and updated Swagger.
+- Scope: documentation/contract only; optional subset per delivered order with separate stars/comment per item, seven-day deadline from delivery, no grandma rating display.
+- Contract/schema: item-review batch route, Review item/product references, item review/can_review and order review_deadline. Existing applied order-review migration remains immutable; conversion/backfill pending Q29.
+- Permissions: confirmed MyProfile.permissions references PermissionKey; all 26 official keys remain present. Customer review ownership requires no new admin key.
+- Verification: npm.cmd run api:lint -- docs/api/swagger.yaml --format=stylish passed with 49 warnings and no errors. Permission-key comparison found 26 unique official keys, no missing keys, and the correct MyProfile reference. git diff --check passed. No application feature tests executed for this documentation change.
+- Remaining: implement the forward migration, entity, ownership/deadline checks, response mapping and required tests. No feature marked Verified.

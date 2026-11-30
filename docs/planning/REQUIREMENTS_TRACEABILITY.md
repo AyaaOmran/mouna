@@ -18,7 +18,7 @@ This matrix links the product to the design. It does not show that any row is im
 | Events | events | spec §8, ADR-020 | OrderEventDetail | order routes | Orders | API | api rule | No gift, paid guard |
 | Gifts | gifts | spec §7 | OrderGiftDetail | order body | Orders | API | api rule | Recipient zone fee |
 | Payments | payments | ADR-005, ADR-020 | PaymentTransaction, Refund | `/payments` | Payments | Security, jobs | security, jobs | Webhook idempotency, retry after failure |
-| Reviews | reviews | ADR-018 | Review | `POST /orders/{orderId}/review` | Reviews | API | api rule | One per order |
+| Reviews | reviews | ADR-029 | Review | `POST /orders/{orderId}/reviews` | Reviews | API | api rule | Optional subset, once per item, seven-day window; no grandma rating |
 | Subscriptions | subscriptions | ADR-006, ADR-007 | Subscription, SubscriptionDelivery | `/subscriptions` | Subscriptions | Jobs, database | jobs rule | Dates and refund |
 | Delivery reference data | delivery-settings | spec §9, §22, §26, ADR-021 | DeliveryZone, DeliveryPeriod, ShippingCountry, DeliverySetting | public reference GETs | Delivery | API | api rule | Nearest-date rule |
 | Dashboard | dashboard | spec §14, ADR-022 | read models | `/admin/dashboard` | Reports | API | api rule | Five cards, three keys |

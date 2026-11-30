@@ -1,5 +1,10 @@
 # MONAT Developer 2 roadmap
 
+## 1 December 2026 review-contract amendment (ADR-029)
+
+The current contract is optional per-product/order-item reviews: submit any nonempty subset through POST /orders/{orderId}/reviews, once per item, before the first delivered timestamp plus 7 days. Each item has independent stars and an optional comment. Remaining items can be reviewed later within that window. Grandma ratings are removed. Earlier order-level review and grandma-aggregate descriptions in this historical document are superseded. Existing database code still requires a forward migration and implementation changes; this amendment does not claim feature verification.
+
+
 **Status:** Approved  
 **Baseline:** `develop` at `0ea343a`, 2026-11-30.  
 **Audience:** Terra, implementing one feature at a time. Developer 2 owns only the work below. Work on independent deliverables even while a protected route or cross-module integration waits. [DERIVED — `docs/product/FEATURE_CATALOG.md § Feature catalog`, dependency order applied to the Developer 2 split.]

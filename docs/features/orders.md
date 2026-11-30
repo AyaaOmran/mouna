@@ -87,3 +87,7 @@ Database verification (recorded in `IMPLEMENTATION_PROGRESS.md`): `npx cross-env
 ## 19. Known limitations
 
 No production-capacity calendar. Staff move scheduled orders to preparing manually. No idempotency key on order creation.
+
+## 1 December 2026 review-contract amendment (ADR-029)
+
+The current contract is optional per-product/order-item reviews: submit any nonempty subset through POST /orders/{orderId}/reviews, once per item, before the first delivered timestamp plus 7 days. Each item has independent stars and an optional comment. Remaining items can be reviewed later within that window. Grandma ratings are removed. Earlier order-level review and grandma-aggregate descriptions in this historical document are superseded. Existing database code still requires a forward migration and implementation changes; this amendment does not claim feature verification.

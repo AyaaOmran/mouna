@@ -60,19 +60,19 @@ The ERD v2 is the base. These deltas are applied by migration.
 
 ### Review
 
-Replace the per-order-item review with one review per delivered order (ADR-018).
+The target model is per-product/order-item reviews (ADR-029), replacing the applied order-level model through a new forward migration.
 
 | Column | Type | Notes |
 |---|---|---|
 | id | integer PK | |
-| order_id | integer FK | Unique, not null |
+| order_item_id | integer FK | Unique, not null; references OrderItem |
+| product_id | integer FK | Not null; derived from OrderItem, never trusted from request |
 | rating | integer | 1–5 |
 | comment | text | Nullable, maximum 2000 characters |
 | published_at | timestamptz | Set at creation |
-| created_at | timestamptz | |
-| updated_at | timestamptz | |
+| created_at, updated_at | timestamptz | Audit timestamps |
 
-`order_item_id` and `product_id` are removed from `Review`.
+Index product_id for aggregates. Replace the unique order_id constraint; do not edit applied migrations. Eligibility expires 7 days after the first delivered status-history entry and is computed, not a stored flag. Existing order-level rows require an explicit backfill/retention decision before migration; never copy a general order rating to all products silently.
 
 ### OrderShippingDetail
 

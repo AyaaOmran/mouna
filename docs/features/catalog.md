@@ -20,7 +20,7 @@ None.
 
 Only active products and active grandmas. Availability, ratings, and season status are computed. Shipping and event products appear on the general list only when `channel_regular` is also true. Voice lookup uses uuid and returns audio only when status is active.
 
-Grandma `avg_rating` is the average of her delivered orders' ratings. Product `rating_avg` is the average of delivered orders containing the product. Review comments are not listed publicly.
+Grandma ratings are removed. Product `rating_avg` is computed from submitted reviews for that product only (ADR-029). Review comments are not listed publicly.
 
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 

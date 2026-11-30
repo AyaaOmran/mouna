@@ -19,7 +19,7 @@ Products and boxes is also **In Progress**: its implementation and available tes
 | Event orders | Not Started | |
 | Gifts | Not Started | |
 | Payments and refunds | In Progress | DB cluster (`payment_transactions`, `refunds`) implemented; APIs, gateway port, and fake adapter not started |
-| Reviews | Implemented | Database table, entity, and integration tests; HTTP API and business rules not started |
+| Reviews | In Progress | ADR-029 contract updated; existing order-level database/entity needs a forward migration and item-level implementation. New behavior not Verified. |
 | Subscriptions | In Progress | P1 `subscription_plans` plus P2 `subscriptions` cluster (migration `1796002000005`, entities, DB integration spec). PostgreSQL suite **15/15 passed** 30 Nov 2026 (`subscriptions-database.integration.spec.ts`, including reversibility on disposable DB). APIs and G10 `AppModule` registration pending; feature not **Verified** |
 | Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |

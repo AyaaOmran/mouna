@@ -21,7 +21,7 @@ info:
       envelope with a stable machine-readable `code`.
     - **Validation:** field-level failures return `422` with `error.details[]` (field + code + message).
       Business-rule conflicts (state transitions, uniqueness, still-referenced records) return `409`.
-    - **Computed values** are read-only and never stored: `can_cancel`, `cancel_deadline`, grandma `avg_rating`,
+    - **Computed values** are read-only and never stored: `can_cancel`, `cancel_deadline`, `review_deadline`, item `can_review`,
       product `availability`, season `status`, delivered and remaining deliveries.
     - **Authorization:** bearer token plus role. Admin operations declare `x-required-permission` with one of the 26 function keys
       (spec §12, ADR-019). A Super Admin passes every admin check. Customer resources are scoped to the token owner.
@@ -682,7 +682,7 @@ paths:
       tags:
         - Catalog
       summary: Grandma page
-      description: Story, bio, recipes, active voice messages and computed rating (§3.3). Products come from `GET /products?grandma_id=`.
+      description: Story, bio, recipes and active voice messages (§3.3). Products come from `GET /products?grandma_id=`.
       operationId: getGrandma
       security: []
       responses:
@@ -3240,28 +3240,38 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /orders/{orderId}/review:
+  /orders/{orderId}/reviews:
     parameters:
       - $ref: '#/components/parameters/OrderId'
     post:
       tags:
         - Reviews
-      summary: Review a delivered order
-      description: One review per delivered order (ADR-018). Rating 1-5, optional comment. Published immediately, no moderation, edit or delete route (spec §30, §37).
-      operationId: createOrderReview
+      summary: Review selected products in a delivered order
+      description: |
+        Submit one or more selected unreviewed order items; reviewing all products is optional.
+        Remaining items may be submitted later within the same window. Each item can be reviewed once.
+        The caller must own the delivered order, and every submitted item must belong to it.
+        The window ends exactly 7 x 24 hours after the first delivered status-history timestamp.
+        Server time must be strictly before review_deadline. Each rating is 1-5 with an optional comment.
+        The batch commits atomically. Published immediately; no moderation, edit or delete route (ADR-029).
+        Returns 409 ORDER_NOT_DELIVERED before delivery, REVIEW_WINDOW_EXPIRED at/after the deadline,
+        or REVIEW_ALREADY_EXISTS for repeated items in the batch or items already reviewed. Foreign/missing resources return 404.
+      operationId: createOrderItemReviews
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReviewInput'
+              $ref: '#/components/schemas/OrderReviewsInput'
       responses:
         '201':
           description: Published.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Review'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Review'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -4425,12 +4435,6 @@ components:
           $ref: '#/components/schemas/GrandmaStatus'
         is_grandma_of_month:
           type: boolean
-        avg_rating:
-          type: number
-          format: double
-          nullable: true
-          readOnly: true
-          description: Computed from her products' reviews (§3.3). Not stored.
     GrandmaPage:
       type: object
       required:
@@ -4750,7 +4754,7 @@ components:
           format: double
           nullable: true
           readOnly: true
-          description: Derived from delivered orders that contain this product (ADR-018). Not stored.
+          description: Average of submitted reviews for this product only (ADR-029). Not stored.
         images:
           type: array
           items:
@@ -5475,6 +5479,15 @@ components:
         - quantity
         - unit_price
       properties:
+        review:
+          allOf:
+            - $ref: '#/components/schemas/Review'
+          nullable: true
+          description: Existing review for this order item, or null if not yet reviewed.
+        can_review:
+          type: boolean
+          readOnly: true
+          description: True only for an unreviewed item in a delivered order before review_deadline (ADR-029).
         id:
           $ref: '#/components/schemas/Id'
         product_id:
@@ -5851,10 +5864,12 @@ components:
                   allOf:
                     - $ref: '#/components/schemas/TimeOfDay'
                   nullable: true
-            review:
-              allOf:
-                - $ref: '#/components/schemas/Review'
+            review_deadline:
+              type: string
+              format: date-time
               nullable: true
+              readOnly: true
+              description: First delivered status timestamp plus 7 days; null before delivery. Used with item can_review for the My Orders rating button.
     AdminOrder:
       allOf:
         - $ref: '#/components/schemas/Order'
@@ -5893,14 +5908,17 @@ components:
       type: object
       required:
         - id
-        - order_id
+        - order_item_id
+        - product_id
         - rating
         - published_at
         - created_at
       properties:
         id:
           $ref: '#/components/schemas/Id'
-        order_id:
+        order_item_id:
+          $ref: '#/components/schemas/Id'
+        product_id:
           $ref: '#/components/schemas/Id'
         rating:
           type: integer
@@ -5917,19 +5935,32 @@ components:
           $ref: '#/components/schemas/Timestamp'
         updated_at:
           $ref: '#/components/schemas/Timestamp'
-    ReviewInput:
+    OrderReviewsInput:
       type: object
       additionalProperties: false
       required:
-        - rating
+        - reviews
       properties:
-        rating:
-          type: integer
-          minimum: 1
-          maximum: 5
-        comment:
-          type: string
-          maxLength: 2000
+        reviews:
+          type: array
+          minItems: 1
+          description: Any nonempty subset of eligible order items; all products need not be reviewed. Repeated order_item_id values are rejected.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - order_item_id
+              - rating
+            properties:
+              order_item_id:
+                $ref: '#/components/schemas/Id'
+              rating:
+                type: integer
+                minimum: 1
+                maximum: 5
+              comment:
+                type: string
+                maxLength: 2000
     SubscriptionPlan:
       type: object
       required:

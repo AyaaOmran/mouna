@@ -143,7 +143,7 @@ ADR-022 adds the deterministic sort tie-breaker, the unpaginated allow-list, the
 
 **Consequences:** Remove the English columns through a migration; delete the locale interceptor branch and the English catalog; delete the two-locale tests; remove the language field from settings, the public settings payload, the admin settings screen, and the OpenAPI schemas. `LOCALIZATION.md` links are removed from every document.
 
-## ADR-018 One review per delivered order
+## ADR-018 One review per delivered order — Superseded by ADR-029
 
 **Status:** Accepted, 28 November 2026. Supersedes the rating clause of ADR-007 and the per-order-item review rule.
 
@@ -309,3 +309,15 @@ Rules:
 - **O2:** Do not create or expose `reject_reason`. `orders.cancel_reason` is the only column for the reason associated with rejection or cancellation. Admin rejection (`POST /admin/orders/{orderId}/reject`) and admin cancellation write it. Customer cancellation may leave it null when the reason is omitted.
 
 **Consequences:** Update [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md), [swagger.yaml](../api/swagger.yaml) (`OrderItem`, `Order`), [orders.md](../features/orders.md), and [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md). Record O1 and O2 in [OPEN_QUESTIONS.md](../planning/OPEN_QUESTIONS.md). The Orders migration cluster adds `product_name` and omits `reject_reason`.
+
+## ADR-029 Optional product reviews within seven days of delivery
+
+**Status:** Accepted, 1 December 2026. Supersedes ADR-018 and its grandma-rating aggregation rule.
+
+**Decision:** A customer may review any subset of products in an owned delivered order: one or more unreviewed order items per submission, with an independent integer rating 1–5 and optional comment (maximum 2000 characters) for each. Reviewing every product is not required. Other unreviewed items may be submitted later within the same window. Each order item can be reviewed once; duplicate items in one batch or previously reviewed items return 409 REVIEW_ALREADY_EXISTS. Batches are atomic. The server derives product_id from the order item and verifies ownership and membership in the specified order.
+
+The review window is 7 × 24 hours from the first transition to delivered, using its OrderStatusHistory timestamp. Submission is allowed while server time is strictly before that timestamp plus 7 days; at or after the deadline it returns 409 REVIEW_WINDOW_EXPIRED. Before delivery it returns 409 ORDER_NOT_DELIVERED. A foreign/missing order or item returns 404. Deadline and eligibility are computed, not stored.
+
+Reviews publish immediately without moderation. No edit/delete or public comment-list endpoint is provided. Subscription deliveries are not reviewable. Product rating_avg is computed from reviews submitted for that product only. Grandma ratings are removed from all responses and UI.
+
+**Consequences:** POST /orders/{orderId}/reviews accepts a subset batch. Customer order detail returns item review/can_review and order review_deadline. Remove Order.review and Grandma.avg_rating. A new forward migration must replace unique order_id with unique order_item_id plus product_id, preserving applied migration history. Existing order-level review data needs an explicit backfill decision before implementation. No new permission key is required. Contract/documentation only in this change; the new behavior is not implemented or Verified.

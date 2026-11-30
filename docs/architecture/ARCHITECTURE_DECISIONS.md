@@ -273,3 +273,11 @@ Rules:
 **Decision:** Schema migrations hold DDL and required backfills, not sample data. The 26 permission keys and the singleton `SystemSetting` and `DeliverySetting` rows are inserted by idempotent data migrations. Mutable reference data (`PaymentMethod`, `DeliveryZone`, `DeliveryPeriod`, `ShippingCountry`) uses an idempotent reference seed after migrations. Development sample data uses a separate development seed. Test commands require `NODE_ENV=test` and a database name ending `_test`. Seeds never run from application boot.
 
 **Consequences:** The `_test` guard is implemented in `database.config.ts` and verified by the migration suite. `DATABASE_DESIGN.md`, testing, and CI/CD reflect the split. Reference and development seed scripts remain future work.
+
+## ADR-026 Admin permissions, media storage, and box voice QR
+
+**Status:** Accepted, 30 November 2026. Product decision: one fixed voice recording per box product, reused across orders.
+
+**Decision:** `GET /me` will return the assigned permission keys for an admin. A super admin has all admin capabilities by role. Authorization checks current assignments on every request, so permission changes take effect on the next request; the dashboard refetches `/me` on entry and after a `403`. Production images and audio use Amazon S3 through the storage port; local disk is a development adapter. Product images allow JPEG/PNG/WebP up to 5 MiB; grandma voice recordings allow MP3/M4A up to 20 MiB. Server-side upload validation checks size and file content and creates the storage name. A box product keeps its optional `voice_message_id` to select a recording; the QR encodes a public voice-page URL containing `VoiceMessage.uuid`. The backend generates that URL and a printable QR image on demand. The QR image is not stored in the database. The voice recording is not related to an order.
+
+**Consequences:** The OpenAPI contract now defines `/me` permissions, separate admin image/audio uploads, a public voice URL, and a printable QR download. Implement them before the frontend integrates them. Configure stable media delivery and the public website origin at deployment. No schema migration is required for these decisions. Feature status remains below Verified until implementation and required tests pass.

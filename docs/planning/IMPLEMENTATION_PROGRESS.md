@@ -1,5 +1,106 @@
 # Implementation progress
 
+## 2026-11-30 — Categories and seasons: handoff test rerun
+
+- Scope: Reran application verification after the documentation handoff review, using the configured PostgreSQL `_test` database.
+- Verification: `npm.cmd run build` passed. With `NODE_ENV=test` and `MONAT_REQUIRE_DB=1`, `npm.cmd test` passed 41 tests with 10 TODO, and `npm.cmd run test:e2e` passed 11 tests with 3 TODO.
+- Remaining: G1, G2, G3, G4 and U3 are open. TODO tests have not passed; the feature remains In Progress.
+
+## 2026-11-30 — Categories and seasons: public season timezone
+
+- Authority: user selected `Asia/Damascus`; `docs/features/categories-and-seasons.md § 5`; `docs/api/swagger.yaml § /seasons`.
+- Scope: Added a module-local `StoreDate` provider using `STORE_TIMEZONE` and the approved Damascus default. Registered the public season controller. Invalid timezone settings fail on provider initialization. The shared date provider remains pending under U3.
+- Verification: `npm.cmd run build` and `npm.cmd run lint` passed; lint reported two existing warnings. With `NODE_ENV=test` and `MONAT_REQUIRE_DB=1`, `npm.cmd test` passed 41 tests with 10 TODO, and `npm.cmd run test:e2e` passed 11 tests with 3 TODO. E2E also passed with `STORE_TIMEZONE=UTC`, exercising the configuration override. Tests include Damascus date boundaries and the registered public route against PostgreSQL.
+- Remaining: G1, G2, G3, G4 and U3 remain open. Admin controllers stay unregistered until guard and activity writer integration. TODO tests are not counted as passed.
+
+## 2026-11-30 — Categories and seasons: independent close-phase review
+
+- Authority: `docs/features/categories-and-seasons.md § 3–4, 10, 15–16`; `docs/engineering/SECURITY.md § Authorization, Input and data, Feature review`; `docs/planning/plans/DEV2-ROADMAP.plan.md § 8`.
+- Scope: Reviewed the feature security and acceptance criteria and corrected the documented category and season read permission to match Swagger and the user's decision. Admin controllers remain unregistered; the timezone-dependent public season controller remains unregistered.
+- Verification: `npm.cmd run build` passed; `npm.cmd run lint` passed with two existing migration warnings; `npm.cmd run api:lint` passed with 52 warnings. With `NODE_ENV=test` and `MONAT_REQUIRE_DB=1`, `npm.cmd test` passed 38 tests with 10 TODO, and `npm.cmd run test:e2e` passed 10 tests with 3 TODO. `npm.cmd run db:test:migration:check` reported no schema changes. The migration was already applied, reverted, and reapplied during P1; the seeded test database was not reverted again.
+- Pending review: `git grep -n 'TODO(dev' -- src` had no matches because the catalog files are untracked. `rg` confirmed all open catalog markers correspond to G1, G2, G3, G4 or U3; resolved U2 and U7 have no remaining markers.
+- Remaining: G1, G2, G3, G4 and U3, including real authorization, audit, timezone and Arabic validation. Seed identity remains based on editable names. P5 and feature verification remain incomplete.
+
+## 2026-11-30 — Categories and seasons: application E2E smoke test
+
+- Authority: `docs/features/categories-and-seasons.md § 15–16`; `docs/api/swagger.yaml § /categories`; `docs/planning/plans/DEV2-ROADMAP.plan.md § 15`.
+- Scope: Replaced the outdated root-route smoke test with a test of the documented public category route through `AppModule`. Test-only TypeORM options use Nest's registered entity classes instead of loading source globs twice. No application routes or database configuration changed.
+- Verification: `npm.cmd run test:e2e` with `NODE_ENV=test` and `MONAT_REQUIRE_DB=1` passed 10 tests with 3 TODO. `npm.cmd test` under the same test-database configuration passed 38 tests with 10 TODO. `npm.cmd run lint` passed with two existing warnings.
+- Remaining: G1, G2, G3, G4 and U3 remain open. The dependency-specific TODO tests are not counted as passed, and the feature remains In Progress.
+
+## 2026-11-30 — Categories and seasons: name validation
+
+- Authority: `docs/api/swagger.yaml § CategoryInput, SeasonInput`; `docs/features/categories-and-seasons.md § 9`.
+- Scope: Preserve the incoming `name` value before validation so implicit conversion cannot turn numeric names into valid strings. Added PostgreSQL-backed HTTP assertions for category and season inputs.
+- Verification: `npx.cmd vitest run --config vitest.config.e2e.ts test/catalog.e2e-spec.ts` with the test database passed 9 tests with 3 TODO. `npm.cmd run build` and `npm.cmd run lint` passed; lint reported two existing warnings.
+- Remaining: G1, G2, G3, G4 and U3. The existing full E2E root-route failure remains unresolved.
+
+## 2026-11-30 — Categories and seasons: independent HTTP checks
+
+- Authority: `docs/features/categories-and-seasons.md § 9, 15–16`; `docs/api/swagger.yaml § /categories, /seasons, /admin/categories, /admin/seasons`; user direction to continue independent work.
+- Scope: Test-only registration of prepared controllers using fake audit and date providers. PostgreSQL-backed HTTP tests cover category and season writes, read shapes, validation, duplicate conflicts, missing IDs, and public season pagination. Production registrations are unchanged.
+- Verification: `npx.cmd vitest run --config vitest.config.e2e.ts test/catalog.e2e-spec.ts` with the configured test database passed 9 tests with 3 TODO. `npm.cmd run lint` passed with two pre-existing warnings.
+- Remaining: G1, G2, G3, G4 and U3. The full E2E suite's existing root-route test remains failing as recorded below. The seed uses editable names as its identity.
+
+## 2026-11-30 — Categories and seasons: initial shipping flags
+
+- Authority: user decision; `docs/features/categories-and-seasons.md § 5`; `docs/database/DATABASE_MIGRATIONS.md § Seeding`.
+- Scope: Explicit category reference seed creates active `طبخات` with `allows_shipping=false`, and `مونة` and `صناديق` with `allows_shipping=true`. Existing names and their admin-edited values are preserved. No application boot seed or previously applied migration was changed.
+- Verification: `npm.cmd run build` and `npm.cmd run lint` passed; lint reported two existing warnings. PostgreSQL-backed `npx.cmd vitest run --config vitest.config.e2e.ts test/catalog.e2e-spec.ts` passed 7 tests with 3 TODO. `node --import tsx src/database/seeds/seed-categories.ts` ran twice on `mouna_test`; the three expected rows and values were verified.
+- Remaining: Seed identity uses mutable category names; renaming an initial category and rerunning the seed can recreate its old name. Product-side shipping validation, timezone, shared integrations and full E2E remain pending.
+
+## 2026-11-30 — Categories and seasons: independent P4 checks
+
+- Authority: `docs/features/categories-and-seasons.md § 9–10, 16`; user instruction to continue independent work.
+- Scope: PostgreSQL-backed tests for public visibility, duplicate create and update, audit callback rollback, missing category, and season status filtering and pagination. Three dependency-specific E2E cases remain TODO.
+- Verification: `npx.cmd vitest run --config vitest.config.e2e.ts test/catalog.e2e-spec.ts` with the test database configured passed 6 tests with 3 TODO. `npm.cmd test` with `MONAT_REQUIRE_DB=1` passed 38 tests with 10 TODO. `npm.cmd run lint` passed with two existing warnings. `npm.cmd run test:e2e` with `NODE_OPTIONS=--import=tsx` failed because the existing `test/app.e2e-spec.ts` expects `GET /` to return 200 while `AppModule` does not register `AppController` and returns 404; catalog tests passed in that run. Without the loader, the existing AppModule E2E setup also failed to import TypeScript entity paths.
+- Remaining: Initial category seeds need `allows_shipping` decisions for pantry and boxes. G1, G2, G3, G4 and U3 remain open; full E2E is not passing. P3 and P4 remain incomplete.
+
+## 2026-11-30 — Categories and seasons: admin season contract correction
+
+- Authority: user direction to follow Swagger; `docs/api/swagger.yaml § /admin/seasons`.
+- Scope: Changed the prepared admin season list to return `SeasonAdmin[]` without pagination parameters. The controller remains unregistered pending G1, G2 and U3.
+- Verification: `npm.cmd run build`, `npm.cmd run lint` and `npm.cmd run api:lint` passed. Lint reported two existing warnings and API lint reported 52 warnings. A concurrent full test run timed out in one database configuration test; an isolated PostgreSQL-backed `npm.cmd test` run passed 38 tests with 10 TODO.
+- Remaining: G1, G2, G3, G4 and U3. The mismatch between Swagger and ADR-022 remains documented; the user directed implementation to follow Swagger.
+
+## 2026-11-30 — Categories and seasons: admin season list
+
+- Authority: user decision to paginate; `docs/planning/plans/DEV2-ROADMAP.plan.md § 12, U2`; `docs/architecture/ARCHITECTURE_DECISIONS.md § ADR-022`.
+- Scope: Prepared the unregistered admin season list with `page`, `limit`, validation, permission metadata and pagination tests. Swagger remains unchanged for this route and U2 remains open.
+- Verification: `npm.cmd run build`, `npm.cmd run lint` and `npm.cmd run api:lint` passed; lint reported two existing warnings and API lint reported 52 warnings. A concurrent `npm.cmd test` run timed out in one database configuration test; an isolated rerun with `MONAT_REQUIRE_DB=1` passed 39 tests with 11 TODO.
+- Remaining: G1, G2, G3, G4, U2 and U3. P3 is not complete while the admin season response differs from Swagger and the shared integrations are absent.
+
+## 2026-11-30 — Categories and seasons: approved shipping field
+
+- Authority: user approval; `docs/api/swagger.yaml § CategoryAdmin, CategoryInput`; `docs/features/categories-and-seasons.md § 3–5`.
+- Scope: OpenAPI 3.1.0 requires `allows_shipping` in admin category inputs and responses. Prepared unregistered admin category and season create/update controllers, local audit ports, validation and controller tests. Admin season list awaits U2.
+- Verification: `npm.cmd run build` passed, `npm.cmd run lint` passed with two pre-existing warnings, and `npm.cmd run api:lint` passed with 52 warnings. `npm.cmd test` with `MONAT_REQUIRE_DB=1` passed 37 tests with 11 TODO tests.
+- Remaining: G1, G2, G3, G4, U2, U3. U7 is done for A. Category and season admin controllers remain unregistered, as does the public season controller.
+
+## 2026-11-30 — Categories and seasons: P3 partial HTTP
+
+- Authority: `docs/api/swagger.yaml § /categories, /seasons, /admin/categories, CategoryInput`; `docs/planning/plans/DEV2-ROADMAP.plan.md § 8`.
+- Scope: Registered public category read controller, prepared public season and admin category read controllers, and controller tests. The latter controllers are unregistered until their dependencies land. Category writes and admin season controllers remain outstanding.
+- Verification: `npm.cmd run build` passed; `npm.cmd run api:lint` passed with 52 existing warnings; `npm.cmd test` passed 28 tests with 5 database tests skipped and 8 pending TODO tests.
+- Remaining: G1, G2, G3, G4, U3 and U7. Swagger `CategoryInput` does not accept `allows_shipping`, while the approved database column is required. No default was chosen. Public seasons need a store-local date source and admin routes need the permission guard.
+
+## 2026-11-30 — Categories and seasons: P2 domain
+
+- Authority: `docs/features/categories-and-seasons.md § 5, 9, 13, 16`; `docs/product/BUSINESS_LOGIC.md § Catalog rules`; `docs/planning/plans/DEV2-ROADMAP.plan.md § 8`.
+- Scope: Catalog module, category and season services, transactional audit callback contracts, computed season status, paginated filtering, and unit tests. HTTP registration remains for P3.
+- Verification: `npm.cmd run build` passed. `npm.cmd run lint` passed with two existing warnings in `SeedPermissions`. `npm.cmd test` with `MONAT_REQUIRE_DB=1` passed 30 tests, with 4 pending TODO tests.
+- Remaining: pending G2, G3, G4 and U3 in `DEV2-PENDING.md`. The selected id-ascending order is temporary until the documented ordering is settled. Seed data and HTTP remain outstanding.
+
+## 2026-11-30 — Categories and seasons: P1 schema
+
+- Authority: `docs/features/categories-and-seasons.md § 5, 9`; user-approved `Category.allows_shipping`; `docs/database/DATABASE_DESIGN.md § Types and integrity`.
+- Scope: Category and Season entities and a reversible migration. Seed data and later phases remain outstanding.
+- Contract/schema: `1795980000000-CreateCategoriesAndSeasons.ts`; Swagger and database documentation remain unchanged at the user's direction.
+- Verification: `npm.cmd run build` passed. `npm.cmd run test:migrations` passed 9 configuration tests and skipped 5 database tests. `npm.cmd run db:test:migration:run` failed because DB_HOST, DB_USERNAME, DB_PASSWORD and DB_DATABASE are not configured. Revert, reapply, drift and schema assertions were not run.
+- Follow-up: PostgreSQL was running and `mouna_test` was available. `npm.cmd run db:test:migration:run`, `npm.cmd run db:test:migration:check`, `npx.cmd cross-env NODE_ENV=test node --import tsx ./node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts`, and subsequent run and check passed. Transactional SQL assertions passed for category name uniqueness, season date ordering, and absence of a season status column.
+- `npm.cmd run test:migrations` with `MONAT_REQUIRE_DB=1` initially failed with 13 passed and one failure in `passes create and generate arguments through npm scripts`. The Windows test helper passed a path containing spaces without shell quoting. After correcting it, the same command passed all 14 tests, including database-backed tests.
+- Remaining: seed data, domain, HTTP and feature tests. The admin season pagination contract discrepancy remains unresolved in Swagger.
+
 ## 2026-11-27 — Architecture package
 
 - Completed: inspection of the concept, ERD v2, endpoint list, OpenAPI contract, Nest scaffold, and the original `nestjs-universe` skill. The separate Claude audit file was not in the workspace. OpenAPI already records the earlier open-item ids.
@@ -67,3 +168,46 @@
 - Contract/schema: none.
 - Verification: `npm test -- src/common/throttler-redis.storage.spec.ts` — 2 passed. `$env:AUTH_E2E_THROTTLE="1"; $env:NODE_ENV="test"; npm run test:e2e -- auth` — 19 passed.
 - Remaining: Authentication stays Not Started in `IMPLEMENTATION_STATUS.md` because the SMS vendor is still unresolved.
+
+## 2026-11-29 — Delivery availability HTTP (Stage 6 step 3)
+
+- Sources: `delivery-settings.md`, ADR-021, `swagger.yaml` `GET /delivery/availability`.
+- Implemented: public `GET /api/v1/delivery/availability`, query DTO, service loading `DeliveryPeriod` / `DeliverySetting`, pure calculator call.
+- Limitation: `product_ids` validated only; `maxLeadTimeDays` fixed at 0 until Catalog (Q22).
+- Tests executed: `npx vitest run src/modules/delivery` — 31 passed (6 files). `npm run build` — exit 0. E2E not run in this step.
+
+## 2026-11-29 — Delivery availability E2E (Stage 6 step 4)
+
+- Added `test/delivery-availability.e2e-spec.ts` (9 cases). Database gate: `NODE_ENV=test`, `DB_DATABASE=mouna_test`.
+- Setup: `applyReferenceSeed` only; no TRUNCATE. Relies on applied migrations for `delivery_settings` singleton.
+- Tests executed: `npx vitest run --config ./vitest.config.e2e.ts test/delivery-availability.e2e-spec.ts` — 9 passed. `npm run build` — exit 0.
+
+## 2026-11-29 — Delivery availability documentation & review (Stage 6 step 5)
+
+- Reviewed calculator, window resolver, HTTP layer, and tests against ADR-021 and approved window/timezone rules.
+- Updated `delivery-settings.md`, `IMPLEMENTATION_STATUS.md`, and Q22. Feature **Implemented**, not **Verified**, until product lead time integration.
+- Documented contract note: `swagger.yaml` operation description still cites product `lead_time_days`; runtime uses `maxLeadTimeDays = 0` (no Swagger change in Stage 6).
+- Tests executed (step 5 re-run): `npx vitest run src/modules/delivery` — 31 passed; `npx vitest run --config ./vitest.config.e2e.ts test/delivery-availability.e2e-spec.ts` — 9 passed on `mouna_test`; `npm run build` — exit 0.
+
+## 2026-11-30 — Products and boxes: schema and prepared admin operations
+
+- Authority: `docs/features/products-and-boxes.md` §§5, 9–16; `docs/product/BUSINESS_LOGIC.md` § Catalog rules; `docs/api/swagger.yaml` § /admin/products and /admin/uploads/images.
+- Scope: Product, image, box and item schema; product and box writes; transactional image metadata; six unregistered admin operations; unregistered image upload validation. Developer 1 guard/activity, shared storage and owning-module read adapters remain open.
+- Contract/schema: Existing Swagger v3.0.0 unchanged. `1796001000000-CreateProductsAndBoxes` and forward fix `1796001000001-FixProductLeadTimeCheck`.
+- Verification: `npm run build` passed; `npm run lint` passed with two existing SeedPermissions warnings; `npm test -- --maxWorkers=2` passed 31 tests and 2 TODO; `npm run test:e2e` passed 1 test after replacing the stale root-route test; `npm run api:lint` passed with 52 existing warnings. Fix migration apply, drift, revert, and reapply passed on `mouna_grandmas_test`.
+- Remaining at initial implementation: G1, G2, G3, G4, G5, G9 and U7. Feature remains In Progress. Protected routes are not registered.
+- Follow-up (2026-11-30): product saves now query `categories.allows_shipping` and require the selected voice row to be active and owned by the product grandma, inside the write transaction. The temporary reference port was removed. At that point shipping boxes with free-text contents were still rejected; the later follow-up below resolves U7 and changes this behavior.
+- Product updates currently fail closed when price/stock or status change; the real permission context is pending G1. This is not a substitute for the two documented field permissions.
+- Per user instruction, no tests were run for this follow-up. Earlier verification above predates it.
+- Remaining at initial implementation: G1, G2, G3, G4, G5, G9, U7. G9 switches these local reads to owning-module interfaces after integration.
+
+## 2026-11-30 — Products and boxes follow-up: storage and shipping
+
+- Completed: added the shared `StorageModule` port and configured local filesystem and production S3 adapters. Local media is served beneath `/media`; persisted URLs use `MEDIA_DELIVERY_ORIGIN`. Production configuration now selects S3 and requires the bucket, region, and stable delivery URL.
+- Completed: connected product image upload to the shared storage port. Upload validation still checks actual JPEG/PNG/WebP content and the 5 MiB cap before storage.
+- Completed: applied the documented free-text box rule: descriptive text is eligible when the box category and shipping channel permit it; linked products must still each allow shipping.
+- Clarified: a box selects one `VoiceMessage`; its stable recording and UUID-based QR URL are reused across units. No image/audio/QR copy is stored per box unit or order.
+- Pending integration: G9 remains open because Category and Grandma owning modules/interfaces are not present on this branch. The direct transaction-scoped entity reads remain until those branches are integrated. Developer 1's route guard, permission context, and activity writer work also remains open.
+- Documentation: updated the feature record, `DEV2-PENDING.md`, and implementation status. No Swagger or database contract changes were needed.
+- Verification: `npm.cmd run build` passed; `npm.cmd run lint` passed with two existing warnings in `SeedPermissions`; `npm.cmd test -- --maxWorkers=2` passed (28 passed, 8 skipped, 2 TODO); `npm.cmd test -- test/products.integration.spec.ts --maxWorkers=1` passed (3 tests) against `mouna_test`; `npm.cmd run test:e2e` passed (1 test) with the test database environment; `git diff --check` passed. The local upload-through-storage path and adapter tests passed (5 tests). Three pending migrations were applied to `mouna_test` so the PostgreSQL integration spec could run. No migration changes were made in this follow-up.
+- Status: implementation and available verification are complete. Feature remains In Progress pending Developer 1's security integration and G9 Category/Grandma owning-module interfaces.

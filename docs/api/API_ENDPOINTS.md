@@ -1,8 +1,10 @@
 # API endpoints
 
-The working contract is [swagger.yaml](swagger.yaml), OpenAPI 3.0.3, contract version 3.0.0. It is the source for every path, method, request schema, response schema, and permission key that the agent implements.
+The working contract is [swagger.yaml](swagger.yaml), OpenAPI 3.0.3, contract version 3.1.0. It is the source for every path, method, request schema, response schema, and permission key that the agent implements.
 
 Version 3.0.0 removes the delivery-admin, holiday, slot, and shipping-company paths; the per-order-item review route; the order payment deadline; and the `awaiting_payment`, `shipped`, `in_transit`, and `rejected` statuses. It adds `POST /orders/{orderId}/review` and `OrderShippingDetail.shipping_company_name`.
+
+Version 3.1.0 documents assigned admin permission keys on `GET /me`; `POST /admin/uploads/images` and `/admin/uploads/audio` returning stable media URLs; `VoiceMessage.public_url`; and `GET /admin/voice-messages/{voiceMessageId}/qr` returning a printable PNG. These additions are contract-only until the owning modules implement and test them (ADR-026).
 
 The files under `originals/` (`openapi.yaml` 2.0.0, the endpoint list, and `API_CONTRACT_DELTAS.md`) are history. Do not edit them and do not implement from them.
 

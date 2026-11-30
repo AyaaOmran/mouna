@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.0.0
+  version: 3.1.0
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform, This is contract version 3.0.0.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.1.0.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -42,7 +42,7 @@ info:
     - Partial refunds vs the single `refunded` value (C-04).
     - Cancellation deadline parameters (M-08). Cancellable stages follow ADR-006.
     - Plan contents (A-02), box contents (A-03), and `delivery_date` meaning per order type (A-05).
-    - File upload mechanism for images and audio (URLs are accepted).
+    - The public website origin used to build voice-message page URLs is deployment configuration.
 x-background-jobs:
   description: |
     Asynchronous work required by the requirements. It runs outside the request cycle and is listed here so client
@@ -313,6 +313,10 @@ paths:
       tags:
         - Account
       summary: Get my profile
+      description: |
+        Admin profiles include the assigned permission keys. Super Admin has all admin capabilities by role.
+        Authorization reads current assignments on each request; a permission change applies to the next request.
+        Clients should refresh this profile on dashboard entry and after a 403 (ADR-026).
       operationId: getMyProfile
       responses:
         '200':
@@ -320,7 +324,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/MyProfile'
         '401':
           $ref: '#/components/responses/Unauthorized'
     patch:
@@ -1963,6 +1967,126 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+  /admin/voice-messages/{voiceMessageId}/qr:
+    parameters:
+      - name: voiceMessageId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      tags:
+        - Admin - Grandmas
+      summary: Download a printable QR image for a voice message
+      description: |
+        Encodes VoiceMessage.public_url, which contains the immutable UUID rather than the audio URL.
+        The same QR may be printed for every physical unit of a box product linked to this message.
+        The image is generated on demand and is not stored in the database (ADR-026).
+      operationId: adminDownloadVoiceMessageQr
+      x-required-permission: grandmas.view
+      responses:
+        '200':
+          description: Printable PNG QR image.
+          headers:
+            Content-Disposition:
+              description: Attachment filename for printing.
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/uploads/images:
+    post:
+      tags:
+        - Admin - Catalog
+      summary: Upload a product image
+      description: |
+        Stores the image in Amazon S3 in production and returns a stable URL for ProductImageInput.image_url.
+        Accepts JPEG, PNG, or WebP up to 5 MiB. The server checks actual file content and size and chooses the storage name (ADR-026).
+      operationId: adminUploadProductImage
+      x-required-permission: products.create_edit
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+            encoding:
+              file:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '201':
+          description: Image stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaUploadResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/UploadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedUploadType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/uploads/audio:
+    post:
+      tags:
+        - Admin - Grandmas
+      summary: Upload a grandma voice recording
+      description: |
+        Stores the recording in Amazon S3 in production and returns a stable URL for VoiceMessageInput.audio_url.
+        Accepts MP3 or M4A up to 20 MiB. The server checks actual file content and size and chooses the storage name (ADR-026).
+      operationId: adminUploadGrandmaAudio
+      x-required-permission: grandmas.create_edit
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+            encoding:
+              file:
+                contentType: audio/mpeg, audio/mp4
+      responses:
+        '201':
+          description: Audio stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaUploadResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/UploadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedUploadType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /admin/categories:
     get:
       tags:
@@ -3267,6 +3391,18 @@ components:
             error:
               code: FORBIDDEN
               message: Missing permission "orders".
+    UploadTooLarge:
+      description: Uploaded file exceeds the media-specific size limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnsupportedUploadType:
+      description: Uploaded file has an unsupported or mismatched media type.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     NotFound:
       description: Not found, or not visible to the caller (no existence disclosure).
       content:
@@ -3799,6 +3935,24 @@ components:
           $ref: '#/components/schemas/Timestamp'
         updated_at:
           $ref: '#/components/schemas/Timestamp'
+    MyProfile:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            permissions:
+              type: array
+              uniqueItems: true
+              description: |
+                Required for role `admin`: assigned permission keys from the official catalogue.
+                Omitted for `customer` and `super_admin`; super_admin bypasses permission-key checks by role.
+              items:
+                type: string
+              example:
+                - orders.view
+                - orders.accept_reject
+                - products.view
+                - products.manage_price_stock
     UserPage:
       type: object
       required:
@@ -4126,14 +4280,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/Category'
         - type: object
-          required: []
-          properties: {}
+          required:
+            - allows_shipping
+          properties:
+            allows_shipping:
+              type: boolean
     CategoryInput:
       type: object
       additionalProperties: false
       required:
         - name
         - status
+        - allows_shipping
       properties:
         name:
           type: string
@@ -4141,6 +4299,8 @@ components:
           maxLength: 100
         status:
           $ref: '#/components/schemas/CategoryStatus'
+        allows_shipping:
+          type: boolean
     Season:
       type: object
       required:
@@ -4378,6 +4538,7 @@ components:
         - uuid
         - grandma_id
         - audio_url
+        - public_url
         - status
       properties:
         id:
@@ -4392,6 +4553,11 @@ components:
         audio_url:
           type: string
           format: uri
+        public_url:
+          type: string
+          format: uri
+          readOnly: true
+          description: Stable public website voice page URL containing uuid; this URL is encoded in the printable QR image.
         title:
           type: string
           nullable: true
@@ -4407,6 +4573,7 @@ components:
       required:
         - uuid
         - audio_url
+        - public_url
         - grandma
       properties:
         uuid:
@@ -4415,6 +4582,11 @@ components:
         audio_url:
           type: string
           format: uri
+        public_url:
+          type: string
+          format: uri
+          readOnly: true
+          description: Public voice page URL containing uuid.
         title:
           type: string
           nullable: true
@@ -4436,6 +4608,15 @@ components:
           nullable: true
         status:
           $ref: '#/components/schemas/VoiceMessageStatus'
+    MediaUploadResult:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+          description: Stable media URL to submit as image_url or audio_url; never a temporary signed upload URL.
     ProductImage:
       type: object
       required:

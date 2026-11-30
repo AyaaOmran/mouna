@@ -24,7 +24,7 @@ The customer address book allows at most **5 active saved addresses** per custom
 - Season status is computed from start and end dates: upcoming, active, ended.
 - Made to order requires `lead_time_days > 0` and `allow_scheduling = true`.
 - `channel_shipping` is the single shipping-eligibility field. It cannot be set when the category is cooked food (`spec §9.2`).
-- A box can be marked shippable only when every content item is shippable.
+- A box is eligible for shipping when its own category permits shipping. Each referenced Product item must also permit shipping. Free-text items describe the box contents and inherit the box's shipping eligibility; they are not separate fulfillment targets.
 - Exactly one grandma can be grandma of the month.
 - Home banners and static pages are not database content.
 

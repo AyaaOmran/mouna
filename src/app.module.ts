@@ -16,6 +16,12 @@ import { IdentityModule } from './modules/identity/identity.module.js';
         PORT: Joi.number().default(3000),
         CORS_ORIGIN: Joi.string().default('http://localhost:5173'),
         JWT_ACCESS_SECRET: Joi.string().min(32).required(),
+        REDIS_URL: Joi.string().uri().required(),
+        SMS_PROVIDER: Joi.string().valid('console', 'ultramsg').required(),
+        ULTRAMSG_TOKEN: Joi.string().when('SMS_PROVIDER', {
+          is: 'ultramsg',
+          then: Joi.required(),
+        }),
       }),
     }),
 

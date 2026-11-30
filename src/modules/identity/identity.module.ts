@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AccountController } from './account/account.controller.js';
@@ -25,6 +26,8 @@ import { OtpService } from './auth/otp.service.js';
 import { ConfiguredSmsSender } from './auth/configured-sms-sender.js';
 import { smsSenderProvider } from './auth/sms-sender.provider.js';
 import { UltraMsgSmsSender } from './auth/ultramsg-sms-sender.js';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 
 @Module({
   imports: [
@@ -48,6 +51,8 @@ import { UltraMsgSmsSender } from './auth/ultramsg-sms-sender.js';
     SuperAdminController,
   ],
   providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
     AuthService,
     AccountService,
     AddressesService,

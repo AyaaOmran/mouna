@@ -167,15 +167,19 @@ describe('AuthService login and sessions', () => {
 
   it('revokes a known logout token and silently succeeds for unknown tokens', async () => {
     const mocks = createSessionMocks();
-    const token = { id: 12, revoked_at: null };
+    const token = { id: 12, user_id: 7, revoked_at: null };
     mocks.refreshRepository.findOne.mockResolvedValue(token);
 
-    await expect(mocks.service.logout({ refresh_token: 'known-token' })).resolves.toBeUndefined();
+    await expect(mocks.service.logout({ refresh_token: 'known-token' }, 7)).resolves.toBeUndefined();
     expect(mocks.refreshRepository.save).toHaveBeenCalledWith(expect.objectContaining({
       revoked_at: expect.any(Date),
     }));
 
     mocks.refreshRepository.findOne.mockResolvedValue(null);
-    await expect(mocks.service.logout({ refresh_token: 'unknown-token' })).resolves.toBeUndefined();
+    await expect(mocks.service.logout({ refresh_token: 'unknown-token' }, 7)).resolves.toBeUndefined();
+
+    mocks.refreshRepository.findOne.mockResolvedValue({ id: 13, user_id: 8, revoked_at: null });
+    await expect(mocks.service.logout({ refresh_token: 'other-user-token' }, 7)).resolves.toBeUndefined();
+    expect(mocks.refreshRepository.save).toHaveBeenCalledTimes(1);
   });
 });

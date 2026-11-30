@@ -233,11 +233,11 @@ export class AuthService {
     });
   }
 
-  async logout(dto: RefreshTokenRequest): Promise<void> {
+  async logout(dto: RefreshTokenRequest, authenticatedUserId: number): Promise<void> {
     const tokenHash = this.tokenService.hashRefreshToken(dto.refresh_token);
     const token = await this.refreshRepository.findOne({ where: { token_hash: tokenHash } });
 
-    if (token && !token.revoked_at) {
+    if (token && token.user_id === authenticatedUserId && !token.revoked_at) {
       token.revoked_at = new Date();
       await this.refreshRepository.save(token);
     }

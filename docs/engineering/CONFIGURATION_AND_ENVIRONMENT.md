@@ -12,6 +12,7 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 | `REDIS_URL` | BullMQ and throttler |
 | `JWT_ACCESS_SECRET` | Access token signing |
 | `CORS_ORIGIN` | Comma-separated allowlist |
+| `STORE_TIMEZONE` | IANA timezone for catalog season dates; defaults to `Asia/Damascus` |
 
 ## Database variables
 

@@ -105,7 +105,10 @@ function runNpm(
   overrides: Record<string, string | undefined> = {},
 ): SpawnResult {
   const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  return spawnSync(npmCommand, args, {
+  const commandArgs = process.platform === 'win32'
+    ? args.map((arg) => /\s/.test(arg) ? `"${arg}"` : arg)
+    : args;
+  return spawnSync(npmCommand, commandArgs, {
     cwd: process.cwd(),
     encoding: 'utf8',
     env: cleanEnvironment(overrides),

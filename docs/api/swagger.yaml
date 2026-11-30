@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.0.0
+  version: 3.1.0
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform, This is contract version 3.0.0.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.1.0.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -4126,14 +4126,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/Category'
         - type: object
-          required: []
-          properties: {}
+          required:
+            - allows_shipping
+          properties:
+            allows_shipping:
+              type: boolean
     CategoryInput:
       type: object
       additionalProperties: false
       required:
         - name
         - status
+        - allows_shipping
       properties:
         name:
           type: string
@@ -4141,6 +4145,8 @@ components:
           maxLength: 100
         status:
           $ref: '#/components/schemas/CategoryStatus'
+        allows_shipping:
+          type: boolean
     Season:
       type: object
       required:

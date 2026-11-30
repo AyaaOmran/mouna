@@ -3713,6 +3713,36 @@ components:
       enum:
         - active
         - inactive
+    PermissionKey:
+      type: string
+      description: One of the official function-level permission keys (ADR-019).
+      enum:
+        - dashboard.view_stats
+        - dashboard.view_attention_orders
+        - dashboard.view_upcoming_deliveries
+        - orders.view
+        - orders.accept_reject
+        - orders.update_status
+        - orders.cancel
+        - orders.manage_payment_shipping
+        - products.view
+        - products.create_edit
+        - products.manage_price_stock
+        - products.manage_availability_publish
+        - grandmas.view
+        - grandmas.create_edit
+        - grandmas.change_status
+        - grandmas.set_of_month
+        - subscriptions.view
+        - subscriptions.manage_plans
+        - subscriptions.view_deliveries
+        - subscriptions.update_delivery_status
+        - customers.view
+        - customers.view_addresses
+        - customers.view_orders_subscriptions
+        - reports.orders_sales
+        - reports.subscriptions
+        - reports.grandma_dues
     NotificationStatus:
       type: string
       enum:
@@ -3947,7 +3977,7 @@ components:
                 Required for role `admin`: assigned permission keys from the official catalogue.
                 Omitted for `customer` and `super_admin`; super_admin bypasses permission-key checks by role.
               items:
-                type: string
+                $ref: '#/components/schemas/PermissionKey'
               example:
                 - orders.view
                 - orders.accept_reject

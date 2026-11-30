@@ -1,6 +1,7 @@
 # Implementation status
 
 Most features in the table below remain Not Started. As of **29 November 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with delivery-module unit tests and delivery-availability E2E tests recorded in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). **Delivery availability is not Verified** until Q22 closes (product `lead_time_days` via `product_ids`). No feature row is **Verified**; the rest of the project is unchanged and not fully tested.
+Products and boxes is also **In Progress**: its implementation and available tests are complete, with security and owning-module integrations still open.
 
 | Feature | Status | Blocker |
 |---|---|---|
@@ -9,8 +10,8 @@ Most features in the table below remain Not Started. As of **29 November 2026**,
 | Addresses | Not Started | |
 | Notifications | Not Started | Arabic text only; no locale preference. |
 | Public catalog | Not Started | |
-| Grandmas | Not Started | Production file storage unresolved. |
-| Products and boxes | Not Started | Cooked-food category identification is an open question. |
+| Grandmas | Not Started | Voice upload integration remains pending; the shared local/S3 media adapter is available. |
+| Products and boxes | In Progress | Protected routes await Developer 1's guard and activity writer; Category and Grandma module interfaces await integration. |
 | Categories and seasons | Not Started | |
 | Cart boundary | Not Started | |
 | Orders and scheduling | Not Started | |

@@ -37,12 +37,14 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 |---|---|
 | `SMS_PROVIDER` | Adapter name. Empty means the sender fails closed |
 | `PAYMENT_PROVIDER` | Adapter name. Empty means payment initiation fails closed |
-| `STORAGE_PROVIDER` | `local` in development; `s3` in production (ADR-026) |
+| `STORAGE_PROVIDER` | `local` by default outside production; `s3` is required in production (ADR-026) |
+| `LOCAL_MEDIA_DIRECTORY` | Local adapter root for uploaded media. Defaults to `var/media`. |
+| `MEDIA_DELIVERY_ORIGIN` | Stable base URL serving uploaded media; required for image uploads. |
 | `S3_BUCKET` | Production object-storage bucket name for images and audio |
 | `S3_REGION` | Region of the production S3 bucket |
 | `PUBLIC_WEB_ORIGIN` | Stable website origin used to form `VoiceMessage.public_url` and the printed QR payload |
 
-Production S3 credentials come from the deployment identity or secret store. The media delivery origin must yield stable URLs for `image_url` and `audio_url`; never store temporary upload URLs in those columns. The exact delivery origin and website origin are configured per deployment. Upload/QR implementation is pending.
+Production S3 credentials come from the deployment identity or secret store. Configure `S3_BUCKET` and `S3_REGION` when `STORAGE_PROVIDER=s3`. The media delivery origin must yield stable URLs for `image_url` and `audio_url`; never store temporary upload URLs in those columns. Local uploads are served beneath `/media`; configure the public media origin to match. The same storage module supports image and audio media, while each feature validates its own file types and size. The exact delivery origin and website origin are configured per deployment.
 
 Do not put provider secrets in the repository. Document the variable name in this file when an ADR selects the vendor.
 

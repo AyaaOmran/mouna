@@ -79,3 +79,26 @@
 - Updated `delivery-settings.md`, `IMPLEMENTATION_STATUS.md`, and Q22. Feature **Implemented**, not **Verified**, until product lead time integration.
 - Documented contract note: `swagger.yaml` operation description still cites product `lead_time_days`; runtime uses `maxLeadTimeDays = 0` (no Swagger change in Stage 6).
 - Tests executed (step 5 re-run): `npx vitest run src/modules/delivery` — 31 passed; `npx vitest run --config ./vitest.config.e2e.ts test/delivery-availability.e2e-spec.ts` — 9 passed on `mouna_test`; `npm run build` — exit 0.
+
+## 2026-11-30 — Products and boxes: schema and prepared admin operations
+
+- Authority: `docs/features/products-and-boxes.md` §§5, 9–16; `docs/product/BUSINESS_LOGIC.md` § Catalog rules; `docs/api/swagger.yaml` § /admin/products and /admin/uploads/images.
+- Scope: Product, image, box and item schema; product and box writes; transactional image metadata; six unregistered admin operations; unregistered image upload validation. Developer 1 guard/activity, shared storage and owning-module read adapters remain open.
+- Contract/schema: Existing Swagger v3.0.0 unchanged. `1796001000000-CreateProductsAndBoxes` and forward fix `1796001000001-FixProductLeadTimeCheck`.
+- Verification: `npm run build` passed; `npm run lint` passed with two existing SeedPermissions warnings; `npm test -- --maxWorkers=2` passed 31 tests and 2 TODO; `npm run test:e2e` passed 1 test after replacing the stale root-route test; `npm run api:lint` passed with 52 existing warnings. Fix migration apply, drift, revert, and reapply passed on `mouna_grandmas_test`.
+- Remaining at initial implementation: G1, G2, G3, G4, G5, G9 and U7. Feature remains In Progress. Protected routes are not registered.
+- Follow-up (2026-11-30): product saves now query `categories.allows_shipping` and require the selected voice row to be active and owned by the product grandma, inside the write transaction. The temporary reference port was removed. At that point shipping boxes with free-text contents were still rejected; the later follow-up below resolves U7 and changes this behavior.
+- Product updates currently fail closed when price/stock or status change; the real permission context is pending G1. This is not a substitute for the two documented field permissions.
+- Per user instruction, no tests were run for this follow-up. Earlier verification above predates it.
+- Remaining at initial implementation: G1, G2, G3, G4, G5, G9, U7. G9 switches these local reads to owning-module interfaces after integration.
+
+## 2026-11-30 — Products and boxes follow-up: storage and shipping
+
+- Completed: added the shared `StorageModule` port and configured local filesystem and production S3 adapters. Local media is served beneath `/media`; persisted URLs use `MEDIA_DELIVERY_ORIGIN`. Production configuration now selects S3 and requires the bucket, region, and stable delivery URL.
+- Completed: connected product image upload to the shared storage port. Upload validation still checks actual JPEG/PNG/WebP content and the 5 MiB cap before storage.
+- Completed: applied the documented free-text box rule: descriptive text is eligible when the box category and shipping channel permit it; linked products must still each allow shipping.
+- Clarified: a box selects one `VoiceMessage`; its stable recording and UUID-based QR URL are reused across units. No image/audio/QR copy is stored per box unit or order.
+- Pending integration: G9 remains open because Category and Grandma owning modules/interfaces are not present on this branch. The direct transaction-scoped entity reads remain until those branches are integrated. Developer 1's route guard, permission context, and activity writer work also remains open.
+- Documentation: updated the feature record, `DEV2-PENDING.md`, and implementation status. No Swagger or database contract changes were needed.
+- Verification: `npm.cmd run build` passed; `npm.cmd run lint` passed with two existing warnings in `SeedPermissions`; `npm.cmd test -- --maxWorkers=2` passed (28 passed, 8 skipped, 2 TODO); `npm.cmd test -- test/products.integration.spec.ts --maxWorkers=1` passed (3 tests) against `mouna_test`; `npm.cmd run test:e2e` passed (1 test) with the test database environment; `git diff --check` passed. The local upload-through-storage path and adapter tests passed (5 tests). Three pending migrations were applied to `mouna_test` so the PostgreSQL integration spec could run. No migration changes were made in this follow-up.
+- Status: implementation and available verification are complete. Feature remains In Progress pending Developer 1's security integration and G9 Category/Grandma owning-module interfaces.

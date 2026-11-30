@@ -5,6 +5,8 @@ import helmet from 'helmet';
 import {ValidationPipe,UnprocessableEntityException} from '@nestjs/common';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import type { ValidationError } from 'class-validator';
+import express from 'express';
+import { resolve } from 'node:path';
 import { AppModule } from './app.module.js';
 
 function formatValidationErrors(
@@ -40,6 +42,10 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const configService = app.get(ConfigService);
+
+  if (configService.get<string>('STORAGE_PROVIDER') === 'local') {
+    app.use('/media', express.static(resolve(configService.get<string>('LOCAL_MEDIA_DIRECTORY') ?? 'var/media'), { fallthrough: false, index: false }));
+  }
 
   // Global API Prefix
   app.setGlobalPrefix('api/v1');

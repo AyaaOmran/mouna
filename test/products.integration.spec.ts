@@ -69,4 +69,14 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A conf
       await db.getRepository(Product).delete(saved.id);
     }
   });
+
+  it('refuses category shipping and a box voice owned by another grandma', async () => {
+    const input: ProductInput = { name: 'صندوق شحن', grandma_id: grandma.id, category_id: category.id, price: 10, sale_unit: 'صندوق', status: 'active', fulfillment_type: 'ready', stock: 1, allow_scheduling: false, channels: { regular: true, shipping: true, event: false } };
+    const references = { categoryAllowsShipping: async () => false, voiceBelongsToGrandma: async () => false };
+    await expect(service.save(input, references, async () => {})).rejects.toMatchObject({ status: 422 });
+    input.channels.shipping = false;
+    input.box = { voice_message_id: 12345, items: [{ item_name: 'مونة', quantity: 1 }] };
+    await expect(service.save(input, references, async () => {})).rejects.toMatchObject({ status: 422 });
+    expect(await db.getRepository(Product).countBy({ name: 'صندوق شحن' })).toBe(0);
+  });
 });

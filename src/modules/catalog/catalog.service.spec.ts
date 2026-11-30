@@ -24,8 +24,6 @@ describe('CategoryService', () => {
     expect(audit).toHaveBeenCalledWith(manager, category);
   });
 
-  it.todo('uses the shared activity log writer [PENDING-G2]');
-  it.todo('uses the shared Arabic message catalog [PENDING-G4]');
 });
 
 describe('SeasonService', () => {
@@ -55,6 +53,4 @@ describe('SeasonService', () => {
     expect(result.meta).toEqual({ page: 1, limit: 20, total: 1, total_pages: 1 });
   });
 
-  it.todo('derives today using the shared store-date provider [PENDING-U3]');
-  it.todo('uses the shared pagination helper [PENDING-G3]');
 });

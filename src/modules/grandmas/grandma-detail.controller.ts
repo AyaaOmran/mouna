@@ -7,11 +7,12 @@ import type { VoiceMessage } from './entities/voice-message.entity.js';
 import { GrandmasService } from './grandmas.service.js';
 import { VoicePageUrl } from './voice-page-url.js';
 import { GrandmaDetailResponse, PublicVoiceResponse } from './grandmas.responses.js';
+import { Public } from '../../common/decorators/public.decorator.js';
 
 class GrandmaIdParam { @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) grandmaId!: number; }
 
 @ApiTags('Catalog')
-// TODO(dev1): add the public-route decorator from the global guard [PENDING-G1]
+@Public()
 @Controller()
 export class GrandmaDetailController {
   constructor(private readonly grandmas: GrandmasService, @Inject(VoicePageUrl) private readonly urls: VoicePageUrl) {}
@@ -28,7 +29,6 @@ export class GrandmaDetailController {
       this.grandmas.listVoices(grandma.id),
     ]);
     const { id, name, image_url, story, bio, status, is_grandma_of_month } = grandma;
-    // TODO(dev3): include the computed delivered-order rating [PENDING-G8]
     return {
       id, name, image_url, story, bio, status, is_grandma_of_month,
       recipes: recipes.map(({ id: recipeId, grandma_id, title, content, created_at, updated_at }) => ({ id: recipeId, grandma_id, title, content, created_at, updated_at })),

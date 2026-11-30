@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { CategoryService } from './category.service.js';
+import { Public } from '../../common/decorators/public.decorator.js';
 
 class CategoryResponse {
   @ApiProperty()
@@ -20,7 +21,7 @@ class CategoryResponse {
 }
 
 @ApiTags('Catalog')
-// TODO(dev1): apply the global authentication guard's public-route decorator [PENDING-G1]
+@Public()
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categories: CategoryService) {}

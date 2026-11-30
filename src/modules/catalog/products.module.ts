@@ -7,11 +7,24 @@ import { Box } from './entities/box.entity.js';
 import { BoxItem } from './entities/box-item.entity.js';
 import { ProductsService } from './products.service.js';
 import { ProductRulesService } from './product-rules.service.js';
+import { CatalogModule } from './catalog.module.js';
+import { GrandmasModule } from '../grandmas/grandmas.module.js';
+import { ActivityLogModule } from '../identity/activity-log.module.js';
+import { ActivityLogService, adminActor } from '../identity/activity-log.service.js';
+import { AdminProductsController, ProductActivityWriter } from './admin-products.controller.js';
+import { AdminProductImagesUploadController } from './admin-product-images-upload.controller.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, ProductImage, Box, BoxItem]), StorageModule],
-  // TODO(dev1): register AdminProductsController after guard and activity writer integration [PENDING-G1]
-  providers: [ProductsService, ProductRulesService],
+  imports: [TypeOrmModule.forFeature([Product, ProductImage, Box, BoxItem]), StorageModule, ActivityLogModule, CatalogModule, GrandmasModule],
+  controllers: [AdminProductsController, AdminProductImagesUploadController],
+  providers: [ProductsService, ProductRulesService, {
+    provide: ProductActivityWriter,
+    inject: [ActivityLogService],
+    useFactory: (activity: ActivityLogService): ProductActivityWriter => ({
+      record: (manager, request, entity, action) =>
+        activity.record(manager, adminActor(request).id, action, action.split('.')[0], entity.id),
+    }),
+  }],
   exports: [ProductsService],
 })
 export class ProductsModule {}

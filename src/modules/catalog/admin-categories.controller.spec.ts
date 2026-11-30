@@ -32,6 +32,4 @@ describe('AdminCategoriesController', () => {
     await expect(pipe.transform({ name: 'مونة', status: 'active' }, options)).rejects.toThrow();
   });
 
-  it.todo('enforces either permitted category read key [PENDING-G1]');
-  it.todo('writes through the shared transactional activity service [PENDING-G2]');
 });

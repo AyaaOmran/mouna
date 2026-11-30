@@ -32,6 +32,4 @@ describe('AdminProductsController contract', () => {
     } finally { await app.close(); }
   });
 
-  it.todo('registers only after Developer 1 permission guard and activity writer are available [PENDING-G1]');
-  it.todo('enforces price, stock, availability and publish field permissions [PENDING-G1]');
 });

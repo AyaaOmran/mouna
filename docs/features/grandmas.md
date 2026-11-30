@@ -74,15 +74,15 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Verified. Public and admin controllers are registered. The PostgreSQL E2E suite covers Grandma of the month, permissions, and voice and media workflows. Production audio delivery requires deployment configuration.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Grandma, recipe, and voice entities, services, and prepared controllers are present. On 1 December 2026 public controllers were marked `@Public()`, prepared admin handlers received route-level permission metadata, and the obsolete Grandma rating response field was removed under ADR-029. Admin routes now enforce the existing permission guard and the status-change permission. Mutations record activity in their transaction.
 
 ## 19. Known limitations
 
-ADR-026 selects Amazon S3 for production audio and local disk for development. MP3/M4A recordings have a 20 MiB cap. The upload and printable QR contracts are documented; implementation is pending. A voice message belongs to a grandma and may be selected by a box product; it does not belong to an order.
+ADR-026 selects Amazon S3 for production audio and local disk for development. MP3/M4A recordings have a 20 MiB cap. The protected audio upload controller uses the shared storage adapter, and the protected QR route uses the configured website origin. A voice message belongs to a grandma and may be selected by a box product; it does not belong to an order.
 
 ## 1 December 2026 review-contract amendment (ADR-029)
 

@@ -8,11 +8,15 @@ import { SeasonService } from './season.service.js';
 import { CategoriesController } from './categories.controller.js';
 import { SeasonsController, StoreDate } from './seasons.controller.js';
 import { StoreDateService } from './store-date.service.js';
+import { ActivityLogModule } from '../identity/activity-log.module.js';
+import { AdminCategoriesController, CategoryActivityWriter } from './admin-categories.controller.js';
+import { AdminSeasonsController, SeasonActivityWriter } from './admin-seasons.controller.js';
+import { CatalogCategoryActivityWriter, CatalogSeasonActivityWriter } from './catalog-activity-writers.js';
 
 @Module({
-  imports: [ConfigModule, TypeOrmModule.forFeature([Category, Season])],
-  controllers: [CategoriesController, SeasonsController],
-  providers: [CategoryService, SeasonService, { provide: StoreDate, useClass: StoreDateService }],
-  exports: [CategoryService, SeasonService],
+  imports: [ConfigModule, ActivityLogModule, TypeOrmModule.forFeature([Category, Season])],
+  controllers: [CategoriesController, SeasonsController, AdminCategoriesController, AdminSeasonsController],
+  providers: [CategoryService, SeasonService, { provide: StoreDate, useClass: StoreDateService }, { provide: CategoryActivityWriter, useClass: CatalogCategoryActivityWriter }, { provide: SeasonActivityWriter, useClass: CatalogSeasonActivityWriter }],
+  exports: [CategoryService, SeasonService, StoreDate],
 })
 export class CatalogModule {}

@@ -8,6 +8,17 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
 import { REQUIRE_PERMISSION_KEY } from '../decorators/require-permission.decorator.js';
 import { UserRole, UserStatus } from '../../modules/identity/entities/user.entity.js';
+import { CategoriesController } from '../../modules/catalog/categories.controller.js';
+import { SeasonsController } from '../../modules/catalog/seasons.controller.js';
+import { GrandmasController } from '../../modules/grandmas/grandmas.controller.js';
+import { GrandmaDetailController } from '../../modules/grandmas/grandma-detail.controller.js';
+import { AdminCategoriesController } from '../../modules/catalog/admin-categories.controller.js';
+import { AdminSeasonsController } from '../../modules/catalog/admin-seasons.controller.js';
+import { AdminGrandmasController } from '../../modules/grandmas/admin-grandmas.controller.js';
+import { AdminVoicesController } from '../../modules/grandmas/admin-voices.controller.js';
+import { AdminAudioController } from '../../modules/grandmas/admin-audio.controller.js';
+import { AdminProductsController } from '../../modules/catalog/admin-products.controller.js';
+import { AdminProductImagesUploadController } from '../../modules/catalog/admin-product-images-upload.controller.js';
 
 function context(request: Record<string, unknown>): ExecutionContext {
   return {
@@ -22,6 +33,22 @@ function context(request: Record<string, unknown>): ExecutionContext {
 }
 
 describe('JwtAuthGuard', () => {
+  it('allows registered catalog public controllers without a token using their real metadata', async () => {
+    const guard = new JwtAuthGuard(new Reflector(), {} as never, {} as never, {} as never);
+    for (const [controller, handler] of [
+      [CategoriesController, CategoriesController.prototype.list],
+      [SeasonsController, SeasonsController.prototype.list],
+      [GrandmasController, GrandmasController.prototype.list],
+      [GrandmaDetailController, GrandmaDetailController.prototype.detail],
+      [GrandmaDetailController, GrandmaDetailController.prototype.voice],
+    ] as const) {
+      const requestContext = {
+        getHandler: () => handler,
+        getClass: () => controller,
+      } as unknown as ExecutionContext;
+      await expect(guard.canActivate(requestContext)).resolves.toBe(true);
+    }
+  });
   function createGuard(overrides: {
     publicRoute?: boolean;
     verify?: () => unknown;
@@ -96,6 +123,59 @@ describe('JwtAuthGuard', () => {
 });
 
 describe('PermissionsGuard', () => {
+  it('enforces the permission keys declared on Grandma and Product admin handlers', async () => {
+    const handlers = [
+      [AdminGrandmasController, AdminGrandmasController.prototype.list, 'grandmas.view'],
+      [AdminGrandmasController, AdminGrandmasController.prototype.get, 'grandmas.view'],
+      [AdminGrandmasController, AdminGrandmasController.prototype.create, 'grandmas.create_edit'],
+      [AdminGrandmasController, AdminGrandmasController.prototype.update, 'grandmas.create_edit'],
+      [AdminGrandmasController, AdminGrandmasController.prototype.setOfMonth, 'grandmas.set_of_month'],
+      [AdminGrandmasController, AdminGrandmasController.prototype.recipes, 'grandmas.view'],
+      [AdminGrandmasController, AdminGrandmasController.prototype.createRecipe, 'grandmas.create_edit'],
+      [AdminGrandmasController, AdminGrandmasController.prototype.updateRecipe, 'grandmas.create_edit'],
+      [AdminGrandmasController, AdminGrandmasController.prototype.deleteRecipe, 'grandmas.create_edit'],
+      [AdminVoicesController, AdminVoicesController.prototype.list, 'grandmas.view'],
+      [AdminVoicesController, AdminVoicesController.prototype.create, 'grandmas.create_edit'],
+      [AdminVoicesController, AdminVoicesController.prototype.update, 'grandmas.create_edit'],
+      [AdminVoicesController, AdminVoicesController.prototype.qr, 'grandmas.view'],
+      [AdminAudioController, AdminAudioController.prototype.upload, 'grandmas.create_edit'],
+      [AdminProductsController, AdminProductsController.prototype.list, 'products.view'],
+      [AdminProductsController, AdminProductsController.prototype.get, 'products.view'],
+      [AdminProductsController, AdminProductsController.prototype.create, 'products.create_edit'],
+      [AdminProductsController, AdminProductsController.prototype.update, 'products.create_edit'],
+      [AdminProductsController, AdminProductsController.prototype.addImage, 'products.create_edit'],
+      [AdminProductsController, AdminProductsController.prototype.deleteImage, 'products.create_edit'],
+      [AdminProductImagesUploadController, AdminProductImagesUploadController.prototype.upload, 'products.create_edit'],
+    ] as const;
+    for (const [controller, handler, key] of handlers) {
+      const repository = { find: vi.fn().mockResolvedValue([{ permission: { key } }]) };
+      const guard = new PermissionsGuard(new Reflector(), repository as never);
+      const requestContext = {
+        getHandler: () => handler,
+        getClass: () => controller,
+        switchToHttp: () => ({ getRequest: () => ({ user: { id: 3, role: UserRole.ADMIN } }) }),
+      } as unknown as ExecutionContext;
+      await expect(guard.canActivate(requestContext)).resolves.toBe(true);
+      repository.find.mockResolvedValueOnce([]);
+      await expect(guard.canActivate(requestContext)).rejects.toBeInstanceOf(ForbiddenException);
+    }
+  });
+  it('enforces the actual category and season controller permission metadata', async () => {
+    const repository = { find: vi.fn().mockResolvedValue([{ permission: { key: 'products.create_edit' } }]) };
+    const guard = new PermissionsGuard(new Reflector(), repository as never);
+    for (const controller of [AdminCategoriesController, AdminSeasonsController]) {
+      for (const handler of [controller.prototype.list, controller.prototype.create, controller.prototype.update]) {
+        const requestContext = {
+          getHandler: () => handler,
+          getClass: () => controller,
+          switchToHttp: () => ({ getRequest: () => ({ user: { id: 3, role: UserRole.ADMIN } }) }),
+        } as unknown as ExecutionContext;
+        await expect(guard.canActivate(requestContext)).resolves.toBe(true);
+        repository.find.mockResolvedValueOnce([]);
+        await expect(guard.canActivate(requestContext)).rejects.toBeInstanceOf(ForbiddenException);
+      }
+    }
+  });
   function createGuard(options: {
     role?: string;
     roles?: string[];

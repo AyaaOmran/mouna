@@ -3,6 +3,10 @@ import { ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags 
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SeasonService } from './season.service.js';
+import { StoreDate } from '../../common/store-date.service.js';
+
+export { StoreDate };
+import { Public } from '../../common/decorators/public.decorator.js';
 
 class SeasonQuery {
   @ApiPropertyOptional({ enum: ['upcoming', 'active', 'ended'] })
@@ -46,12 +50,8 @@ class SeasonPage {
   @ApiProperty({ type: PageMeta }) meta!: PageMeta;
 }
 
-export abstract class StoreDate {
-  abstract today(): string;
-}
-
 @ApiTags('Catalog')
-// TODO(dev1): apply the global authentication guard's public-route decorator [PENDING-G1]
+@Public()
 @Controller('seasons')
 export class SeasonsController {
   constructor(

@@ -6,8 +6,8 @@ import { basename, join } from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AdminAudioController } from '../src/modules/grandmas/admin-audio.controller.js';
-import { GrandmaAudioStorage } from '../src/modules/grandmas/grandma-audio-storage.js';
-import { LocalGrandmaAudioStorage } from '../src/modules/grandmas/local-grandma-audio-storage.js';
+import { ConfigService } from '@nestjs/config';
+import { ConfiguredMediaStorage, MediaStorage } from '../src/common/storage/media-storage.js';
 
 describe('Grandma audio upload with local storage', () => {
   let app: INestApplication;
@@ -17,7 +17,7 @@ describe('Grandma audio upload with local storage', () => {
     directory = await mkdtemp(join(tmpdir(), 'monat-audio-e2e-'));
     const module = await Test.createTestingModule({
       controllers: [AdminAudioController],
-      providers: [{ provide: GrandmaAudioStorage, useValue: new LocalGrandmaAudioStorage(directory, 'https://media.example.test/audio/') }],
+      providers: [{ provide: MediaStorage, useValue: new ConfiguredMediaStorage(new ConfigService({ STORAGE_PROVIDER: 'local', LOCAL_MEDIA_DIRECTORY: directory, MEDIA_DELIVERY_ORIGIN: 'https://media.example.test/' })) }],
     }).compile();
     app = module.createNestApplication();
     app.setGlobalPrefix('api/v1');
@@ -37,10 +37,10 @@ describe('Grandma audio upload with local storage', () => {
     const name = basename(url.pathname);
     expect(url.origin).toBe('https://media.example.test');
     expect(url.pathname).toMatch(/^\/audio\/[0-9a-f-]+\.mp3$/);
-    expect(await readFile(join(directory, name))).toEqual(mp3);
+    expect(await readFile(join(directory, 'audio', name))).toEqual(mp3);
 
     await request(app.getHttpServer()).post('/api/v1/admin/uploads/audio')
       .attach('file', Buffer.from('not audio'), 'invalid.mp3').expect(415);
-    expect(await readdir(directory)).toEqual([name]);
+    expect(await readdir(join(directory, 'audio'))).toEqual([name]);
   });
 });

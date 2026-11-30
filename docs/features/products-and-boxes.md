@@ -74,12 +74,18 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-In Progress. The entities and reversible migration, product and box service logic, unregistered admin controllers, shared local/S3 storage adapter, and shipping rule are implemented. Admin routes remain unregistered until Developer 1's guard and activity writer are available. Category and Grandma read interfaces remain pending their owning-module integration.
+Implemented. Product, box and image admin routes are registered with route permissions and transactional activity logging for database mutations. Change checks for price, stock, availability and publishing run inside the product transaction.
 
 ## 18. Progress
 
-Schema migration apply, rollback, reapply, and drift checks passed against a `_test` PostgreSQL database. After the storage and shipping changes, build and lint passed; the full Vitest suite passed with the DB-backed spec separately run against `mouna_test`; product integration, upload/storage adapter, Swagger metadata, and AppModule smoke tests passed. Protected admin routes await Developer 1's guard and activity writer. Category and VoiceMessage reads remain local until their owning modules are integrated.
+Final local verification passed on 1 December 2026, including authenticated product field permissions, image upload, and PostgreSQL shipping and voice ownership rules. Q7 enforcement is deferred and live S3 delivery verification remains pending.
+
+1 December 2026: Product writes use manager-aware CategoryService and GrandmasService reads within the product transaction. PostgreSQL product integration tests passed.
+
+Product image upload uses shared media storage. Admin product creation requires price/stock permission because price is mandatory. Creating a product outside draft also requires publish permission.
+
+Schema migration apply, rollback, reapply, and drift checks passed against a `_test` PostgreSQL database. After the storage and shipping changes, build and lint passed; the full Vitest suite passed with the DB-backed spec separately run against `mouna_test`; product integration, upload/storage adapter, Swagger metadata, and AppModule smoke tests passed.
 
 ## 19. Known limitations
 
-ADR-026 selects Amazon S3 for production images and local disk for development. JPEG/PNG/WebP images have a 5 MiB cap. The unregistered upload controller validates content and size and writes through the shared configured local or S3 adapter. Local files are served under `/media`; production uses the configured stable media delivery origin. A box product may select one fixed voice message reused across orders; its recording and UUID-based QR URL are reused across units. No image, audio, or QR copy is stored per box unit or order.
+ADR-026 selects Amazon S3 for production images and local disk for development. JPEG/PNG/WebP images have a 5 MiB cap. The protected upload controller validates content and size and writes through the shared configured local or S3 adapter. Local files are served under `/media`; production uses the configured stable media delivery origin. A box product may select one fixed voice message reused across orders; its recording and UUID-based QR URL are reused across units. No image, audio, or QR copy is stored per box unit or order.

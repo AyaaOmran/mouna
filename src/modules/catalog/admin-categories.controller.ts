@@ -6,6 +6,7 @@ import type { Request } from 'express';
 import type { EntityManager } from 'typeorm';
 import { CategoryService } from './category.service.js';
 import type { Category } from './entities/category.entity.js';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 
 export class CategoryInputDto {
   @ApiProperty({ minLength: 1, maxLength: 100 })
@@ -41,12 +42,10 @@ class CategoryAdminResponse {
   @ApiProperty({ format: 'date-time' }) updated_at!: Date;
 }
 
-// TODO(dev1): adapt the shared transactional ActivityLog writer and authenticated actor interface [PENDING-G2]
 export abstract class CategoryActivityWriter {
   abstract record(manager: EntityManager, request: Request, category: Category): Promise<void>;
 }
 
-// TODO(dev1): register only after the permission guard and its OR decorator exist [PENDING-G1]
 @ApiTags('Admin - Catalog')
 @ApiBearerAuth()
 @Controller('admin/categories')
@@ -57,6 +56,7 @@ export class AdminCategoriesController {
   ) {}
 
   @Get()
+  @RequirePermission('products.view', 'products.create_edit')
   @ApiOperation({ operationId: 'adminListCategories' })
   @ApiExtension('x-required-permission', ['products.view', 'products.create_edit'])
   @ApiOkResponse({ type: CategoryAdminResponse, isArray: true })
@@ -65,6 +65,7 @@ export class AdminCategoriesController {
   }
 
   @Post()
+  @RequirePermission('products.create_edit')
   @ApiOperation({ operationId: 'adminCreateCategory' })
   @ApiExtension('x-required-permission', 'products.create_edit')
   @ApiCreatedResponse({ type: CategoryAdminResponse })
@@ -74,6 +75,7 @@ export class AdminCategoriesController {
   }
 
   @Put(':categoryId')
+  @RequirePermission('products.create_edit')
   @ApiOperation({ operationId: 'adminUpdateCategory' })
   @ApiExtension('x-required-permission', 'products.create_edit')
   @ApiOkResponse({ type: CategoryAdminResponse })

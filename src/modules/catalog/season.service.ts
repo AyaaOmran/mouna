@@ -1,3 +1,4 @@
+import { pageResult } from '../../common/pagination.js';
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -7,7 +8,6 @@ import { Season } from './entities/season.entity.js';
 type SeasonInput = Pick<Season, 'name' | 'start_date' | 'end_date'>;
 type SeasonStatus = 'upcoming' | 'active' | 'ended';
 
-// TODO(dev1): transactional ActivityLog writer accepting EntityManager, actor and entity details [PENDING-G2]
 export type SeasonAudit = (manager: EntityManager, season: Season) => Promise<void>;
 
 @Injectable()
@@ -17,7 +17,6 @@ export class SeasonService {
     private readonly dataSource: DataSource,
   ) {}
 
-  // TODO(shared): integrate the shared configured store-date provider [PENDING-U3]
   status(season: Season, today: string): SeasonStatus {
     if (today < season.start_date) return 'upcoming';
     if (today > season.end_date) return 'ended';
@@ -28,15 +27,13 @@ export class SeasonService {
     return this.seasons.find({ order: { id: 'ASC' } });
   }
 
-  // TODO(shared): shared pagination helper and metadata mapper [PENDING-G3]
   async list(page: number, limit: number, today: string, status?: SeasonStatus) {
     const query = this.seasons.createQueryBuilder('season');
     if (status === 'upcoming') query.where('season.start_date > :today', { today });
     if (status === 'active') query.where('season.start_date <= :today AND season.end_date >= :today', { today });
     if (status === 'ended') query.where('season.end_date < :today', { today });
     const [seasons, total] = await query.orderBy('season.id', 'ASC').skip((page - 1) * limit).take(limit).getManyAndCount();
-    return {
-      data: seasons.map((season) => ({
+    return pageResult(seasons.map((season) => ({
         id: season.id,
         name: season.name,
         start_date: season.start_date,
@@ -44,9 +41,7 @@ export class SeasonService {
         created_at: season.created_at,
         updated_at: season.updated_at,
         status: this.status(season, today),
-      })),
-      meta: { page, limit, total, total_pages: Math.ceil(total / limit) },
-    };
+      })), page, limit, total);
   }
 
   async create(input: SeasonInput, audit: SeasonAudit): Promise<Season> {
@@ -58,7 +53,6 @@ export class SeasonService {
   }
 
   private async save(input: SeasonInput, audit: SeasonAudit, id?: number): Promise<Season> {
-    // TODO(shared): replace local Arabic error messages with the shared catalog [PENDING-G4]
     if (input.end_date < input.start_date) {
       throw new UnprocessableEntityException({ code: 'VALIDATION_ERROR', message: 'تاريخ النهاية يجب ألا يسبق تاريخ البداية' });
     }

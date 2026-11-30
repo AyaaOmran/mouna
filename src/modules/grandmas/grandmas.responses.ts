@@ -8,7 +8,6 @@ export class GrandmaResponse {
   @ApiPropertyOptional({ type: String, nullable: true }) bio?: string | null;
   @ApiProperty({ enum: ['pending', 'active', 'unavailable'] }) status!: string;
   @ApiProperty() is_grandma_of_month!: boolean;
-  @ApiPropertyOptional({ nullable: true, readOnly: true, type: Number }) avg_rating?: number | null;
 }
 
 export class GrandmaAdminResponse extends GrandmaResponse {

@@ -1,3 +1,4 @@
+import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 import { Controller, HttpException, HttpStatus, Inject, PayloadTooLargeException, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -19,12 +20,11 @@ class ImageFileInterceptor extends FileInterceptor('file', { limits: { fileSize:
 
 class MediaUploadResponse { @ApiProperty({ format: 'uri' }) url!: string; }
 
-// TODO(dev1): register only after the permission guard is available [PENDING-G1]
 @ApiTags('Admin - Catalog') @ApiBearerAuth() @Controller('admin/uploads')
 export class AdminProductImagesUploadController {
   constructor(@Inject(MediaStorage) private readonly storage: MediaStorage) {}
 
-  @Post('images') @ApiOperation({ operationId: 'adminUploadProductImage' }) @ApiExtension('x-required-permission', 'products.create_edit')
+  @Post('images') @ApiOperation({ operationId: 'adminUploadProductImage' }) @RequirePermission('products.create_edit') @ApiExtension('x-required-permission', 'products.create_edit')
   @ApiConsumes('multipart/form-data') @ApiBody({ schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } })
   @ApiCreatedResponse({ type: MediaUploadResponse }) @UseInterceptors(ImageFileInterceptor)
   async upload(@UploadedFile() file?: { buffer: Buffer; size: number; mimetype: string }): Promise<MediaUploadResponse> {

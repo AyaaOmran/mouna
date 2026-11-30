@@ -7,6 +7,7 @@ import {
   databaseJoiSchema,
 } from './database/database.config.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
+import { GrandmasModule } from './modules/grandmas/grandmas.module.js';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { IdentityModule } from './modules/identity/identity.module.js';
     }),
 
     IdentityModule,
+    GrandmasModule,
   ],
 })
 export class AppModule {}

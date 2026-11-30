@@ -27,6 +27,7 @@ import {
   describeIsolatedReversibility,
   withIsolatedMigrationDatabase,
 } from './helpers/isolated-migration-database.js';
+import { uniqueTestPhone } from './helpers/unique-phone.js';
 
 const configured =
   process.env.NODE_ENV === 'test' &&
@@ -119,7 +120,7 @@ describeDatabase('Orders database layer', () => {
       role: UserRole.CUSTOMER,
       first_name: 'زبون',
       last_name: 'اختبار',
-      phone: `+9639${String(Date.now()).slice(-8)}`,
+      phone: uniqueTestPhone(),
       password_hash: 'hashed',
       status: UserStatus.ACTIVE,
     });
@@ -155,24 +156,26 @@ describeDatabase('Orders database layer', () => {
 
   afterAll(async () => {
     if (!db?.isInitialized) return;
-    await db.query(
-      `DELETE FROM order_status_histories WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1)`,
-      [customer.id],
-    );
-    await db.query(
-      `DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1)`,
-      [customer.id],
-    );
-    await db.query(`DELETE FROM orders WHERE customer_id = $1`, [customer.id]);
-    await db.getRepository(Address).delete({ user_id: customer.id });
-    await db.getRepository(User).delete(customer.id);
-    await db.getRepository(Product).delete(product.id);
-    await db.getRepository(Grandma).delete(grandma.id);
-    await db.getRepository(Category).delete(category.id);
-    await db.getRepository(DeliveryPeriod).delete(deliveryPeriod.id);
-    await db.getRepository(PaymentMethod).delete(paymentMethod.id);
-    await db.getRepository(ShippingCountry).delete(shippingCountry.id);
-    await db.getRepository(DeliveryZone).delete(zone.id);
+    if (customer?.id) {
+      await db.query(
+        `DELETE FROM order_status_histories WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1)`,
+        [customer.id],
+      );
+      await db.query(
+        `DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1)`,
+        [customer.id],
+      );
+      await db.query(`DELETE FROM orders WHERE customer_id = $1`, [customer.id]);
+      await db.getRepository(Address).delete({ user_id: customer.id });
+      await db.getRepository(User).delete(customer.id);
+    }
+    if (product?.id) await db.getRepository(Product).delete(product.id);
+    if (grandma?.id) await db.getRepository(Grandma).delete(grandma.id);
+    if (category?.id) await db.getRepository(Category).delete(category.id);
+    if (deliveryPeriod?.id) await db.getRepository(DeliveryPeriod).delete(deliveryPeriod.id);
+    if (paymentMethod?.id) await db.getRepository(PaymentMethod).delete(paymentMethod.id);
+    if (shippingCountry?.id) await db.getRepository(ShippingCountry).delete(shippingCountry.id);
+    if (zone?.id) await db.getRepository(DeliveryZone).delete(zone.id);
     await db.destroy();
   });
 
@@ -494,7 +497,7 @@ describeIsolatedReversibility('Orders migration reversibility (isolated database
         role: UserRole.CUSTOMER,
         first_name: 'زبون',
         last_name: 'عزل',
-        phone: `+9639${String(Date.now()).slice(-8)}`,
+        phone: uniqueTestPhone(),
         password_hash: 'hashed',
         status: UserStatus.ACTIVE,
       });

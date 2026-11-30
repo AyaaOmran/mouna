@@ -24,6 +24,7 @@ import {
   describeIsolatedReversibility,
   withIsolatedMigrationDatabase,
 } from './helpers/isolated-migration-database.js';
+import { uniqueTestPhone } from './helpers/unique-phone.js';
 
 const configured =
   process.env.NODE_ENV === 'test' &&
@@ -133,7 +134,7 @@ describeDatabase('Subscriptions database layer', () => {
       role: UserRole.CUSTOMER,
       first_name: 'مشترك',
       last_name: 'اختبار',
-      phone: `+9639${String(Date.now()).slice(-8)}`,
+      phone: uniqueTestPhone(),
       password_hash: 'hashed',
       status: UserStatus.ACTIVE,
     });
@@ -671,7 +672,7 @@ describeIsolatedReversibility('Subscriptions migration reversibility (isolated d
         role: UserRole.CUSTOMER,
         first_name: 'مشترك',
         last_name: 'عزل',
-        phone: `+9639${String(Date.now()).slice(-8)}`,
+        phone: uniqueTestPhone(),
         password_hash: 'hashed',
         status: UserStatus.ACTIVE,
       });

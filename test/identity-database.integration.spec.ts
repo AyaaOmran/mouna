@@ -22,6 +22,7 @@ import {
   describeIsolatedReversibility,
   withIsolatedMigrationDatabase,
 } from './helpers/isolated-migration-database.js';
+import { uniqueTestPhone } from './helpers/unique-phone.js';
 
 const configured =
   process.env.NODE_ENV === 'test' &&
@@ -61,7 +62,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
       role: UserRole.CUSTOMER,
       first_name: 'اختبار',
       last_name: 'عنوان',
-      phone: `+9639${String(Date.now()).slice(-8)}`,
+      phone: uniqueTestPhone(),
       password_hash: 'hashed',
       status: UserStatus.ACTIVE,
     });
@@ -69,9 +70,11 @@ describeDatabase('Identity database layer (Step 1)', () => {
 
   afterAll(async () => {
     if (!db?.isInitialized) return;
-    await db.getRepository(Address).delete({ user_id: user.id });
-    await db.getRepository(User).delete(user.id);
-    await db.getRepository(DeliveryZone).delete(zone.id);
+    if (user?.id) {
+      await db.getRepository(Address).delete({ user_id: user.id });
+      await db.getRepository(User).delete(user.id);
+    }
+    if (zone?.id) await db.getRepository(DeliveryZone).delete(zone.id);
     await db.destroy();
   });
 
@@ -285,7 +288,7 @@ describeIsolatedReversibility('Addresses migration reversibility (isolated datab
           role: UserRole.CUSTOMER,
           first_name: 'عنوان',
           last_name: 'عزل',
-          phone: `+9639${String(Date.now()).slice(-8)}`,
+          phone: uniqueTestPhone(),
           password_hash: 'hashed',
           status: UserStatus.ACTIVE,
         });

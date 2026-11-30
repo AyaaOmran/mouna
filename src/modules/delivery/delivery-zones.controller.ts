@@ -1,0 +1,20 @@
+import { Controller, Get } from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+
+import { DeliveryReferenceService } from './delivery-reference.service.js';
+import type { DeliveryZoneResponse } from './delivery-reference.responses.js';
+
+@ApiTags('Checkout Reference Data')
+@Controller('delivery-zones')
+export class DeliveryZonesController {
+  constructor(
+    private readonly deliveryReference: DeliveryReferenceService,
+  ) {}
+
+  @Get()
+  @ApiOperation({ operationId: 'listDeliveryZones', summary: 'List active service zones with fees' })
+  @ApiResponse({ status: 200, description: 'Zones.' })
+  listDeliveryZones(): Promise<DeliveryZoneResponse[]> {
+    return this.deliveryReference.listActiveDeliveryZones();
+  }
+}

@@ -30,6 +30,8 @@ Products and boxes is also **In Progress**: its implementation and available tes
 
 Status values allowed later: In Progress, Blocked, Implemented, Verified.
 
+30 November 2026: ADR-026 and the B1–B23 frontend handoff record accepted design decisions for `/me` permissions, Amazon S3 media storage with type/size limits, and a fixed box-product voice QR. Swagger now documents these additions, but backend endpoints and required tests are pending; feature statuses are unchanged.
+
 28 November 2026: Socket.IO order-status monitoring is an accepted design only (ADR-016); its package installation, gateway, and tests have not started. Feature statuses remain Not Started.
 
 28 November 2026: the package was synchronized with the Arabic v2 spec (ADRs 017–022). Statuses remain Not Started; no code or test was added.

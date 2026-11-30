@@ -8,6 +8,7 @@ Use this compact format as a new entry in [IMPLEMENTATION_PROGRESS.md](IMPLEMENT
 - Authority: `<feature doc section>`; `<business/ADR/API/database/security source>`.
 - Scope: <implemented behavior and explicitly excluded work>.
 - Contract/schema: <Swagger version/path, migration, or “none”>.
+- Shared docs: <ADR, feature file, API index, permission map, configuration, and open-question changes relevant to this feature>.
 - Verification: `<exact command>` — <passed/failed/not run and why>.
 - Remaining: <open question, limitation, or “none”>.
 ```

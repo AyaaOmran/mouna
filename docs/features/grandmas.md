@@ -82,4 +82,4 @@ No implementation work has been done. No tests have been executed.
 
 ## 19. Known limitations
 
-Storage vendor for audio is unresolved. Local disk is the development adapter.
+ADR-026 selects Amazon S3 for production audio and local disk for development. MP3/M4A recordings have a 20 MiB cap. The upload and printable QR contracts are documented; implementation is pending. A voice message belongs to a grandma and may be selected by a box product; it does not belong to an order.

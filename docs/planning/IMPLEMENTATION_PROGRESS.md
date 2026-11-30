@@ -160,3 +160,11 @@
 - Blockers: CI provider and deployment host are still unselected, so the production migration job cannot be wired. Node 26 / PostgreSQL 19 verification is pending; local runtime was Node 22.14.0 / PostgreSQL 18.6.
 - Tests executed: build, lint, full Vitest suite, migration suite, and individual CLI commands. No feature is Verified.
 - CI fix: the in-process DataSource import test now sets synthetic `DB_*` values and restores the original environment, so `npm test` passes without a local `.env`. Dotenv notices are silenced. `.gitignore` now ignores all `.env.*` files except the two committed examples. DB-backed cases remain skippable unless `MONAT_REQUIRE_DB=1` is set.
+
+## 2026-11-30 - Frontend B1–B23 handoff and media/QR decisions
+
+- Added `FRONTEND_QUESTIONS_B1_B23.md` with each answer labeled as existing contract, accepted design, or unresolved contract gap.
+- Accepted ADR-026: admin permission keys in future `/me` responses with current-permission authorization; production Amazon S3 storage, JPEG/PNG/WebP up to 5 MiB and MP3/M4A up to 20 MiB; one fixed voice message per box product and a backend-generated public URL and printable QR image without a QR database column.
+- Closed Q3 and Q8 as design decisions. Updated account, grandma, and product feature notes. Existing `swagger.yaml` changes in the workspace were preserved. Added ADR-026 OpenAPI paths and schemas for `/me.permissions`, image/audio uploads, `VoiceMessage.public_url`, and a PNG QR download.
+- Next: configure the stable media delivery URL and public website origin, then implement the documented contract in the owning modules with required tests. Other B1–B23 questions marked open in the handoff remain open.
+- Contract verification: `npm.cmd run api:lint -- docs/api/swagger.yaml` passed with 52 existing warnings and no errors. `npm run` through PowerShell was blocked by the machine's script execution policy, so the `.cmd` entry point was used. No feature tests were run or marked Verified.

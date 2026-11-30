@@ -52,6 +52,7 @@ Rules (`spec §12`):
 
 - An edit key requires the matching `*.view` key. The Super Admin assignment screen grants the view key automatically when an edit key is selected.
 - Every API and every dashboard button checks a specific key.
+- `GET /me` returns assigned permission keys for an admin. A Super Admin bypasses keys by role. Authorization reads the current assignments for every request, so a change applies to the next request (ADR-026).
 - Super Admin bypasses every key and is the only role for admin management and the activity log.
 - There is no `events`, `gifts`, `delivery`, `categories`, `boxes`, or `settings` key. Event and gift orders are filters on the single orders table.
 - Delivery zones, periods, countries, and settings are seeded before launch, so they have no admin keys (ADR-021).
@@ -75,7 +76,10 @@ Insert these 26 rows in an idempotent data migration (ADR-025). Do not add keys 
 | Product or box price and stock fields | `products.manage_price_stock` |
 | Product availability and publish fields | `products.manage_availability_publish` |
 | `GET /admin/grandmas*`, `/admin/grandmas/{id}/recipes`, `/admin/grandmas/{id}/voice-messages` | `grandmas.view` |
+| `GET /admin/voice-messages/{id}/qr` | `grandmas.view` |
 | Grandma, recipe, voice-message create or edit | `grandmas.create_edit` |
+| `POST /admin/uploads/audio` | `grandmas.create_edit` |
+| `POST /admin/uploads/images` | `products.create_edit` |
 | Grandma status change | `grandmas.change_status` |
 | Grandma of the month | `grandmas.set_of_month` |
 | `GET /admin/subscription-plans*`, `/admin/subscriptions*`, cancellation requests | `subscriptions.view` |

@@ -6,7 +6,6 @@ import { Category } from './entities/category.entity.js';
 
 type CategoryInput = Pick<Category, 'name' | 'status' | 'allows_shipping'>;
 
-// TODO(dev1): transactional ActivityLog writer accepting EntityManager, actor and entity details [PENDING-G2]
 export type CategoryAudit = (manager: EntityManager, category: Category) => Promise<void>;
 
 @Injectable()
@@ -24,6 +23,10 @@ export class CategoryService {
     return this.categories.find({ order: { id: 'ASC' } });
   }
 
+  findForProduct(manager: EntityManager, id: number): Promise<Category | null> {
+    return manager.getRepository(Category).findOneBy({ id });
+  }
+
   async create(input: CategoryInput, audit: CategoryAudit): Promise<Category> {
     return this.save(input, audit);
   }
@@ -33,7 +36,6 @@ export class CategoryService {
   }
 
   private async save(input: CategoryInput, audit: CategoryAudit, id?: number): Promise<Category> {
-    // TODO(shared): replace local Arabic error messages with the shared catalog [PENDING-G4]
     try {
       return await this.dataSource.transaction(async (manager) => {
         const repository = manager.getRepository(Category);

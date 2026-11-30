@@ -1,5 +1,64 @@
 # Implementation progress
 
+## 2026-12-01 — Q7 implementation reverted
+
+- Reverted the Q7 implementation at the user's request. Rolled back the Q7 migration on `mouna_test` and restored the previous category schema, seed, and update behavior. Current product writes enforce the stored `allows_shipping` flag. Permanent cooked-food enforcement remains pending.
+- Build passed. `npm.cmd run db:test:migration:check` reported no schema drift after the rollback. Swagger matches the branch version.
+
+## 2026-12-01 — Q7 cooked-food shipping decision
+
+- The seeded cooked-food category always disallows shipping, including after a rename. Other categories retain editable shipping eligibility.
+- Pending enforcement: identify the seeded category by a stable identity and reject attempts to enable shipping. The current implementation still reads the stored `allows_shipping` flag. This entry records the policy decision only.
+
+## 2026-12-01 — Final local DEV2 verification
+
+- Replaced the remaining integration TODOs with coverage for authenticated audio and image uploads, voice creation and QR permissions, missing admin products, and Season audit rollback. Removed placeholders already covered by the guard, HTTP, and database suites.
+- Build and lint passed. Lint reported warnings. With `NODE_ENV=test`, `DB_DATABASE=mouna_test`, and `MONAT_REQUIRE_DB=1`, the focused run passed 55 tests: `npm.cmd test -- test/products.integration.spec.ts test/catalog-activity.integration.spec.ts src/modules/catalog src/modules/grandmas src/common/guards/guards.spec.ts --maxWorkers=2`.
+- The four feature E2E suites passed 23 tests: `npm.cmd run test:e2e -- test/app.e2e-spec.ts test/catalog.e2e-spec.ts test/grandmas.e2e-spec.ts test/grandma-audio.e2e-spec.ts --maxWorkers=1`. Both runs completed without skips or TODOs.
+- Grandmas passed its required verification. Categories and seasons and Products and boxes remain Implemented while Q7 is open. Live S3 delivery still requires deployment configuration. Swagger matches the branch version.
+
+## 2026-12-01 — DEV2 contract and deployment follow-up
+
+- Restored the existing Swagger descriptions at the user's request. Runtime authorization follows ADR-019.
+- Documented the media object prefixes, runtime write access, and delivery origins required for production S3. Added commented production settings to `.env.example`.
+- Clarified Q7. Product writes enforce the approved category flag. A permanent restriction for the seeded cooked-food category still needs a policy decision and a stable identifier.
+- Test changes and runs are deferred to the final verification step. Live S3 verification also requires the deployment configuration.
+
+## 2026-12-01 — DEV2 admin route integration
+
+- Registered Grandma, recipe, voice, audio, Product and image admin controllers. Database mutations use the Identity activity writer in their transaction. Grandma status changes and Product price, stock, availability and publishing changes check field permissions after locking the saved row. Admin product creation requires the price/stock key because price is required, and non-draft creation also requires the publish key.
+- Shared pagination, Arabic catalog messages and the configured store-date provider across the affected features. Added Orders and Subscriptions schema modules to AppModule so TypeORM can resolve the existing payment relations at startup.
+- Verification on `mouna_test`: the AppModule, Catalog, Grandmas and Grandma audio E2E suites passed (23 passed, 2 TODO). The AppModule test covers HTTP 401/403, Category and Season audit writes, and denied and allowed Grandma and Product field edits. The focused Vitest run across both feature modules, guards, product integration and activity integration passed (54 passed, 13 TODO). Build and lint passed, with lint warnings.
+- The features are Implemented. Deployment media delivery verification and the existing Q7 cooked-food category decision remain open. The product-create Swagger description still names the retired `boxes_gifts` key. Runtime uses the approved product permission keys.
+
+## 2026-12-01 — Category and season activity integration
+
+- Added an Identity-owned transactional ActivityLog service and connected category/season mutations with the authenticated actor. Registered their admin controllers with the existing permission guard; Grandma and Product controllers remain unregistered pending their own integration.
+- Verification: `npm.cmd run build` and targeted catalog/guard tests passed. `npm.cmd run test:e2e -- test/catalog.e2e-spec.ts` passed on `mouna_test` (10 passed, 3 TODO). `npm.cmd test -- test/catalog-activity.integration.spec.ts --maxWorkers=1` passed on `mouna_test` (1 test), verifying activity commit and failed-log rollback. Real authenticated HTTP and season logging tests remain open.
+
+## 2026-12-01 — Grandma and Product route permission metadata
+
+- Added the existing `RequirePermission` decorator to 21 prepared Grandma, recipe, voice, audio-upload, product, and image-upload admin operations. Controllers remain unregistered while activity logging and field permissions are integrated.
+- Verification: `npm.cmd run build` passed; `npm.cmd test -- src/common/guards/guards.spec.ts src/modules/grandmas/admin-grandmas.controller.spec.ts src/modules/grandmas/admin-voices.controller.spec.ts src/modules/catalog/admin-products.controller.spec.ts --maxWorkers=2` passed (17 passed, 7 TODO). Guard tests exercise each handler's real metadata with allowed and denied admin permissions.
+
+## 2026-12-01 — DEV2 guard metadata
+
+- Applied existing `RequirePermission` metadata to prepared admin Category and Season operations, with OR permission for lists and `products.create_edit` for writes. Controllers remain unregistered pending transactional activity integration.
+- Verified real guard metadata for public Category, Season, Grandma and voice controllers, as well as prepared Category and Season admin operations. Verified Grandma response metadata excludes `avg_rating` under ADR-029.
+- Tests: `npm.cmd test -- src/common/guards/guards.spec.ts src/modules/catalog/categories.controller.spec.ts src/modules/grandmas/grandma-detail.controller.spec.ts --maxWorkers=2` passed (15 tests); `npm.cmd test -- src/common/guards/guards.spec.ts src/modules/catalog/admin-categories.controller.spec.ts src/modules/catalog/admin-seasons.controller.spec.ts --maxWorkers=2` passed (18 passed, 4 TODO). Admin HTTP registration and audit integration remain open.
+
+## 2026-12-01 — DEV2 storage and owning-module integration
+
+- Connected the prepared Grandma audio upload controller to shared `MediaStorage` and imported `StorageModule` into GrandmasModule. The protected upload route remains unregistered pending permission integration.
+- Product writes now use manager-aware reads exported by CategoryService and GrandmasService for category shipping and active voice ownership, preserving the product transaction.
+- Verification: `npm.cmd run build` passed; `npm.cmd run test:e2e -- test/grandma-audio.e2e-spec.ts` passed (1 test); `npm.cmd test -- test/products.integration.spec.ts --maxWorkers=1` passed against `mouna_test` (3 tests). Remaining feature work is recorded in DEV2-PENDING.md.
+
+## 2026-12-01 — Public catalog guard integration and Grandma rating cleanup
+
+- Applied the existing `@Public()` decorator to Category, Season, Grandma list/detail, and voice page controllers. Removed the obsolete Grandma rating response field and controller TODOs under ADR-029.
+- Verification: `npm.cmd run build` passed; `npm.cmd test -- src/modules/catalog/categories.controller.spec.ts src/modules/catalog/seasons.controller.spec.ts src/modules/grandmas/grandma-detail.controller.spec.ts src/common/guards/guards.spec.ts --maxWorkers=2` passed (14 passed, 3 TODO).
+- Remaining: admin permission and activity writer integration, shared helpers, audio storage, owning-module reads, and full feature verification. These features remain In Progress.
+
 ## 2026-11-30 — Database layer documentation alignment (pre-PR audit)
 
 - Authority: user documentation-only task on `feature/database-layer`; inspection of `src/database/migrations/`, order and subscription entities/modules, integration specs, and `IMPLEMENTATION_STATUS.md`.

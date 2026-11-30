@@ -19,5 +19,9 @@ describe('GrandmaDetailController', () => {
     await expect(controller.detail({ grandmaId: 1 })).rejects.toMatchObject({ status: 404 });
   });
 
-  it.todo('includes ratings from delivered orders [PENDING-G8]');
+  it('omits the superseded grandma rating from the public schema', async () => {
+    const { GrandmaResponse } = await import('./grandmas.responses.js');
+    const properties = Reflect.getMetadata('swagger/apiModelPropertiesArray', GrandmaResponse.prototype) as string[] | undefined;
+    expect(properties ?? []).not.toContain(':avg_rating');
+  });
 });

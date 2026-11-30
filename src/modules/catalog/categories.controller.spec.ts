@@ -24,5 +24,4 @@ describe('CategoriesController', () => {
     }]);
   });
 
-  it.todo('remains public when the global authentication guard is registered [PENDING-G1]');
 });

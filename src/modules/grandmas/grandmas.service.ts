@@ -1,3 +1,4 @@
+import { pageResult } from '../../common/pagination.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
@@ -6,6 +7,7 @@ import type { EntityManager } from 'typeorm';
 import { Grandma } from './entities/grandma.entity.js';
 import { Recipe } from './entities/recipe.entity.js';
 import { VoiceMessage } from './entities/voice-message.entity.js';
+import type { RequireFieldPermission } from '../identity/admin-field-permission.js';
 
 type GrandmaInput = Pick<Grandma, 'name' | 'status'> & Partial<Pick<Grandma, 'image_url' | 'story' | 'bio' | 'admin_phone' | 'order_hours_from' | 'order_hours_to'>>;
 type RecipeInput = Pick<Recipe, 'title'> & Partial<Pick<Recipe, 'content'>>;
@@ -17,7 +19,6 @@ type GrandmaListFilters = {
   is_grandma_of_month?: boolean;
 };
 
-// TODO(dev1): adapt the transactional ActivityLog writer and authenticated actor [PENDING-G2]
 export type GrandmaAudit = (manager: EntityManager, entity: Grandma | Recipe | VoiceMessage) => Promise<void>;
 
 @Injectable()
@@ -40,9 +41,8 @@ export class GrandmasService {
     if (filters.is_grandma_of_month !== undefined) {
       query.andWhere('grandma.is_grandma_of_month = :ofMonth', { ofMonth: filters.is_grandma_of_month });
     }
-    // TODO(shared): replace the local pagination mapper with the shared interface [PENDING-G3]
     const [data, total] = await query.orderBy('grandma.id', 'ASC').skip((page - 1) * limit).take(limit).getManyAndCount();
-    return { data, meta: { page, limit, total, total_pages: Math.ceil(total / limit) } };
+    return pageResult(data, page, limit, total);
   }
 
   async get(id: number): Promise<Grandma> {
@@ -60,12 +60,12 @@ export class GrandmasService {
     });
   }
 
-  // TODO(dev1): enforce grandmas.change_status with the shared permission interface [PENDING-G1]
-  async update(id: number, input: GrandmaInput, audit: GrandmaAudit): Promise<Grandma> {
+  async update(id: number, input: GrandmaInput, audit: GrandmaAudit, requireFieldPermission: RequireFieldPermission): Promise<Grandma> {
     return this.dataSource.transaction(async (manager) => {
       const repository = manager.getRepository(Grandma);
-      const grandma = await repository.findOneBy({ id });
+      const grandma = await repository.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!grandma) throw this.notFound();
+      if (grandma.status !== input.status) await requireFieldPermission(manager, 'grandmas.change_status');
       const saved = await repository.save(Object.assign(grandma, input));
       await audit(manager, saved);
       return saved;
@@ -127,7 +127,6 @@ export class GrandmasService {
     return this.voices.find({ where: { grandma_id: grandmaId }, order: { id: 'ASC' } });
   }
 
-  // TODO(shared): integrate the documented storage port for audio [PENDING-G5]
   async createVoice(grandmaId: number, input: VoiceInput, audit: GrandmaAudit): Promise<VoiceMessage> {
     return this.dataSource.transaction(async (manager) => {
       if (!await manager.getRepository(Grandma).existsBy({ id: grandmaId })) throw this.notFound();
@@ -163,8 +162,11 @@ export class GrandmasService {
     return voice;
   }
 
+  activeVoiceBelongsToGrandma(manager: EntityManager, voiceId: number, grandmaId: number): Promise<boolean> {
+    return manager.getRepository(VoiceMessage).existsBy({ id: voiceId, grandma_id: grandmaId, status: 'active' });
+  }
+
   private notFound(): NotFoundException {
-    // TODO(shared): replace local Arabic messages with the shared catalog [PENDING-G4]
     return new NotFoundException({ code: 'NOT_FOUND', message: 'العنصر غير موجود' });
   }
 }

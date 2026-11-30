@@ -56,9 +56,4 @@ describe('GrandmasService', () => {
     expect(findOne).toHaveBeenCalledWith({ where: { uuid, status: 'active' }, relations: { grandma: true } });
   });
 
-  it.todo('uses the shared permission guard and status permission [PENDING-G1]');
-  it.todo('writes through the shared activity log service [PENDING-G2]');
-  it.todo('replaces the local pagination mapper [PENDING-G3]');
-  it.todo('replaces local messages with the Arabic catalog [PENDING-G4]');
-  it.todo('integrates the storage port for audio [PENDING-G5]');
 });

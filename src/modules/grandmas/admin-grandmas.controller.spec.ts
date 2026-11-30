@@ -13,7 +13,7 @@ describe('AdminGrandmasController', () => {
     const create = vi.fn(async (_input, audit) => { await audit(manager, grandma); return grandma; });
     const controller = new AdminGrandmasController({ create } as unknown as GrandmasService, { record });
     expect(await controller.create({ name: 'جدة', status: 'active' }, request)).toMatchObject(grandma);
-    expect(record).toHaveBeenCalledWith(manager, request, grandma);
+    expect(record).toHaveBeenCalledWith(manager, request, grandma, 'grandma.create');
   });
 
   it('returns the documented status after deleting a recipe', () => {
@@ -21,7 +21,4 @@ describe('AdminGrandmasController', () => {
     expect(Reflect.getMetadata(HTTP_CODE_METADATA, method)).toBe(204);
   });
 
-  it.todo('registers only after the permission guard is available [PENDING-G1]');
-  it.todo('enforces the status-change permission [PENDING-G1]');
-  it.todo('uses the real audit writer [PENDING-G2]');
 });

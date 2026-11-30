@@ -29,9 +29,11 @@ import { smsSenderProvider } from './auth/sms-sender.provider.js';
 import { UltraMsgSmsSender } from './auth/ultramsg-sms-sender.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
+import { ActivityLogModule } from './activity-log.module.js';
 
 @Module({
   imports: [
+    ActivityLogModule,
     JwtModule.register({}),
     TypeOrmModule.forFeature([
       User,
@@ -67,5 +69,6 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
     UltraMsgSmsSender,
     smsSenderProvider,
   ],
+  exports: [ActivityLogModule],
 })
 export class IdentityModule {}

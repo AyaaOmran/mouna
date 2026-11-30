@@ -1,7 +1,7 @@
 # Implementation status
 
-Most features in the table below remain Not Started. As of **29 November 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with delivery-module unit tests and delivery-availability E2E tests recorded in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). **Delivery availability is not Verified** until Q22 closes (product `lead_time_days` via `product_ids`). No feature row is **Verified**; the rest of the project is unchanged and not fully tested.
-Products and boxes is also **In Progress**: its implementation and available tests are complete, with security and owning-module integrations still open.
+Most features in the table below remain Not Started. As of **29 November 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with delivery-module unit tests and delivery-availability E2E tests recorded in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). **Delivery availability is not Verified** until Q22 closes (product `lead_time_days` via `product_ids`).
+Grandmas is Verified. Categories and seasons and Products and boxes are Implemented, with Q7 enforcement deferred. The progress and pending files record local verification and production media follow-up.
 
 | Feature | Status | Blocker |
 |---|---|---|
@@ -10,9 +10,9 @@ Products and boxes is also **In Progress**: its implementation and available tes
 | Addresses | In Progress | Database table, entity, and integration tests; API not implemented |
 | Notifications | Not Started | Arabic text only; no locale preference. |
 | Public catalog | Not Started | Catalog database integration tests exist; feature routes and verification remain Not Started. |
-| Grandmas | Not Started | Voice upload integration remains pending; the shared local/S3 media adapter is available. |
-| Products and boxes | In Progress | Protected routes await Developer 1's guard and activity writer; Category and Grandma module interfaces await integration. |
-| Categories and seasons | In Progress | Category reference seed wired and integration-tested; catalog HTTP/API and G1–G4 integrations not Verified. Q7 open. |
+| Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |
+| Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
+| Categories and seasons | Implemented | Public and admin routes are registered. The permanent cooked-food shipping restriction is deferred. |
 | Cart boundary | Not Started | |
 | Orders and scheduling | In Progress | DB cluster migration `1796002000004`, entities, and integration spec; PostgreSQL suite **10/10 passed** 30 Nov 2026 (`orders-database.integration.spec.ts`, including reversibility on disposable DB). HTTP/API not started; feature not **Verified** |
 | Shipping orders | Not Started | |

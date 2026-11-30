@@ -78,20 +78,24 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-In Progress.
+Implemented.
 
 ## 18. Progress
 
-Category and season entities, migration, domain services, and unit tests are written. The migration was applied, reverted, and reapplied on the test database. Schema drift, constraint checks, and the migration infrastructure suite passed. Public category and season controllers are registered. Admin controllers are prepared but unregistered. Admin category input and responses include `allows_shipping`. The admin season list follows Swagger's array response. PostgreSQL-backed category and season integration tests cover public visibility, duplicate names, transactional rollback, missing IDs, and season filtering. The guard, audit writer, shared timezone provider, shared pagination, Arabic message catalog, and remaining feature integration tests remain pending.
+Final local verification passed on 1 December 2026, including authenticated routes and PostgreSQL rollback for both category and season activity. Q7 enforcement is deferred.
+
+1 December 2026: public category and season controllers use the existing global guard's `@Public()` decorator. Admin controllers are registered with permission decorators and the transaction-aware Identity activity writer. Category mutation and audit commit/rollback passed against PostgreSQL; authenticated HTTP tests cover protected list access and activity records for both category and season creation.
+
+Category and season entities, migration, domain services, and unit tests are written. The migration was applied, reverted, and reapplied on the test database. Schema drift, constraint checks, and the migration infrastructure suite passed. Public and admin category and season controllers are registered. Admin category input and responses include `allows_shipping`. The admin season list follows Swagger's array response. PostgreSQL-backed tests cover public visibility, duplicate names, transactional rollback, missing IDs, season filtering and category activity logging. The controllers and services use shared timezone, pagination, and Arabic message helpers.
 
 The category reference seed is an explicit step: `npm run db:seed:categories` (development), `npm run db:test:seed:categories` (test), or `npm run db:seed:categories:prod` (production dist). It inserts missing names and preserves existing rows.
 
-HTTP validation and response mapping for the prepared admin controllers are exercised against PostgreSQL in a test-only application with fake audit and date providers. The real guard, writer, and shared timezone integration tests remain pending.
+HTTP validation and response mapping for the prepared admin controllers are exercised against PostgreSQL in a test-only application with fake audit and date providers. AppModule tests also exercise the real guards and activity writer.
 
-The E2E suite also checks the public category route through `AppModule` against the test database. Dependency-specific tests remain TODO.
+The E2E suite also checks the public category route through `AppModule` against the test database.
 
 ## 19. Known limitations
 
-The concept examples are cooked food, pantry, and boxes. They are seed data, not hard-coded checks, except the cooked-food shipping ban which keys off the category used for cooked food. How that category is identified is an open question if the name is editable.
+The seeded cooked-food category starts with shipping disabled. Admins can still edit shipping eligibility. Permanent protection of the cooked-food flag is deferred under Q7.
 
-The seed uses category names to identify existing rows. If an initial category is renamed, rerunning the seed can insert the original name again. Product-side enforcement of shipping rules remains pending.
+The seed uses category names to identify existing rows. If an initial category is renamed, rerunning the seed can insert the original name again. Product writes enforce the stored `allows_shipping` value.

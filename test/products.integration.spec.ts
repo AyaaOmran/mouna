@@ -11,6 +11,10 @@ import { ProductImage } from '../src/modules/catalog/entities/product-image.enti
 import { Box } from '../src/modules/catalog/entities/box.entity.js';
 import { BoxItem } from '../src/modules/catalog/entities/box-item.entity.js';
 import { ProductsService, type ProductInput } from '../src/modules/catalog/products.service.js';
+import { CategoryService } from '../src/modules/catalog/category.service.js';
+import { GrandmasService } from '../src/modules/grandmas/grandmas.service.js';
+import { Recipe } from '../src/modules/grandmas/entities/recipe.entity.js';
+import { SeasonService } from '../src/modules/catalog/season.service.js';
 
 const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DATABASE?.endsWith('_test')) && Boolean(process.env.DB_HOST) && Boolean(process.env.DB_USERNAME) && process.env.DB_PASSWORD !== undefined;
 if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A configured test database is required');
@@ -23,12 +27,16 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A conf
   let grandma: Grandma;
 
   beforeAll(async () => {
-    db = new DataSource({ ...createDataSourceOptions(), entities: [Category, Season, Grandma, VoiceMessage, Product, ProductImage, Box, BoxItem] });
+    db = new DataSource({ ...createDataSourceOptions(), entities: [Category, Season, Grandma, Recipe, VoiceMessage, Product, ProductImage, Box, BoxItem] });
     await db.initialize();
     category = await db.getRepository(Category).save({ name: `products-test-${Date.now()}-${process.pid}`, status: 'active', allows_shipping: true });
     grandma = await db.getRepository(Grandma).save({ name: 'اختبار', status: 'active' });
     product = await db.getRepository(Product).save({ name: 'اختبار منتج', grandma_id: grandma.id, category_id: category.id, price: '5.00', sale_unit: 'قطعة', status: 'active', fulfillment_type: 'ready', stock: '1', allow_scheduling: false, channel_regular: true, channel_shipping: false, channel_event: false });
-    service = new ProductsService(db.getRepository(Product), db);
+    service = new ProductsService(
+      db.getRepository(Product), db, new CategoryService(db.getRepository(Category), db),
+      new GrandmasService(db.getRepository(Grandma), db.getRepository(Recipe), db.getRepository(VoiceMessage), db),
+      new SeasonService(db.getRepository(Season), db), { today: () => '2026-12-01' },
+    );
   });
 
   afterAll(async () => {

@@ -4,6 +4,7 @@ import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { GrandmasService } from './grandmas.service.js';
 import { GrandmaResponse, PageMetaResponse } from './grandmas.responses.js';
+import { Public } from '../../common/decorators/public.decorator.js';
 
 class GrandmaListQuery {
   @ApiPropertyOptional({ minimum: 1, default: 1 })
@@ -43,7 +44,7 @@ class GrandmaPage {
 }
 
 @ApiTags('Catalog')
-// TODO(dev1): apply the global authentication guard's public-route decorator [PENDING-G1]
+@Public()
 @Controller('grandmas')
 export class GrandmasController {
   constructor(private readonly grandmas: GrandmasService) {}
@@ -55,7 +56,6 @@ export class GrandmasController {
   async list(@Query() query: GrandmaListQuery): Promise<GrandmaPage> {
     const { page, limit, q, is_grandma_of_month } = query;
     const result = await this.grandmas.list(page, limit, { publicOnly: true, q, is_grandma_of_month });
-    // TODO(dev3): compute ratings from delivered orders using the agreed read interface [PENDING-G8]
     return {
       data: result.data.map(({ id, name, image_url, story, bio, status, is_grandma_of_month: flag }) => ({
         id, name, image_url, story, bio, status, is_grandma_of_month: flag,

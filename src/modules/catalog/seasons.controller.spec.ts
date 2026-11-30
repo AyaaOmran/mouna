@@ -10,5 +10,4 @@ describe('SeasonsController', () => {
     expect(list).toHaveBeenCalledWith(2, 10, '2026-12-01', 'active');
   });
 
-  it.todo('uses the shared configured store timezone provider when available [PENDING-U3]');
 });

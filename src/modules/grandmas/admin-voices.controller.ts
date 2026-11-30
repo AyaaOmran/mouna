@@ -1,3 +1,4 @@
+import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 import { Body, Controller, Get, Inject, Param, Post, Put, Req, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiExtension, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiProperty, ApiPropertyOptional, ApiTags, ApiUnauthorizedResponse, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
@@ -22,26 +23,24 @@ class VoiceInputDto {
 @ApiBearerAuth()
 @ApiUnauthorizedResponse()
 @ApiForbiddenResponse()
-// TODO(dev1): register only after permission guard and activity writer are available [PENDING-G1]
-// TODO(shared): connect the configured website URL and storage interfaces [PENDING-G5]
 @Controller('admin')
 export class AdminVoicesController {
   constructor(private readonly grandmas: GrandmasService, @Inject(GrandmaActivityWriter) private readonly activity: GrandmaActivityWriter, @Inject(VoicePageUrl) private readonly urls: VoicePageUrl) {}
 
-  @Get('grandmas/:grandmaId/voice-messages') @ApiOperation({ operationId: 'adminListVoiceMessages' }) @ApiExtension('x-required-permission', 'grandmas.view') @ApiOkResponse({ type: VoiceResponse, isArray: true }) @ApiNotFoundResponse()
+  @Get('grandmas/:grandmaId/voice-messages') @ApiOperation({ operationId: 'adminListVoiceMessages' }) @RequirePermission('grandmas.view') @ApiExtension('x-required-permission', 'grandmas.view') @ApiOkResponse({ type: VoiceResponse, isArray: true }) @ApiNotFoundResponse()
   async list(@Param() params: GrandmaIdParam) { return (await this.grandmas.listVoices(params.grandmaId)).map((voice) => this.response(voice)); }
 
-  @Post('grandmas/:grandmaId/voice-messages') @ApiOperation({ operationId: 'adminCreateVoiceMessage' }) @ApiExtension('x-required-permission', 'grandmas.create_edit') @ApiCreatedResponse({ type: VoiceResponse }) @ApiNotFoundResponse() @ApiUnprocessableEntityResponse()
+  @Post('grandmas/:grandmaId/voice-messages') @ApiOperation({ operationId: 'adminCreateVoiceMessage' }) @RequirePermission('grandmas.create_edit') @ApiExtension('x-required-permission', 'grandmas.create_edit') @ApiCreatedResponse({ type: VoiceResponse }) @ApiNotFoundResponse() @ApiUnprocessableEntityResponse()
   async create(@Param() params: GrandmaIdParam, @Body() input: VoiceInputDto, @Req() request: Request) {
-    return this.response(await this.grandmas.createVoice(params.grandmaId, input, (manager, entity) => this.activity.record(manager, request, entity)));
+    return this.response(await this.grandmas.createVoice(params.grandmaId, input, (manager, entity) => this.activity.record(manager, request, entity, 'voice_message.create')));
   }
 
-  @Put('voice-messages/:voiceMessageId') @ApiOperation({ operationId: 'adminUpdateVoiceMessage' }) @ApiExtension('x-required-permission', 'grandmas.create_edit') @ApiOkResponse({ type: VoiceResponse }) @ApiNotFoundResponse() @ApiUnprocessableEntityResponse()
+  @Put('voice-messages/:voiceMessageId') @ApiOperation({ operationId: 'adminUpdateVoiceMessage' }) @RequirePermission('grandmas.create_edit') @ApiExtension('x-required-permission', 'grandmas.create_edit') @ApiOkResponse({ type: VoiceResponse }) @ApiNotFoundResponse() @ApiUnprocessableEntityResponse()
   async update(@Param() params: VoiceIdParam, @Body() input: VoiceInputDto, @Req() request: Request) {
-    return this.response(await this.grandmas.updateVoice(params.voiceMessageId, input, (manager, entity) => this.activity.record(manager, request, entity)));
+    return this.response(await this.grandmas.updateVoice(params.voiceMessageId, input, (manager, entity) => this.activity.record(manager, request, entity, 'voice_message.update')));
   }
 
-  @Get('voice-messages/:voiceMessageId/qr') @ApiOperation({ operationId: 'adminDownloadVoiceMessageQr' }) @ApiExtension('x-required-permission', 'grandmas.view') @ApiProduces('image/png') @ApiOkResponse({ description: 'Printable PNG QR image.', schema: { type: 'string', format: 'binary' } }) @ApiNotFoundResponse()
+  @Get('voice-messages/:voiceMessageId/qr') @ApiOperation({ operationId: 'adminDownloadVoiceMessageQr' }) @RequirePermission('grandmas.view') @ApiExtension('x-required-permission', 'grandmas.view') @ApiProduces('image/png') @ApiOkResponse({ description: 'Printable PNG QR image.', schema: { type: 'string', format: 'binary' } }) @ApiNotFoundResponse()
   async qr(@Param() params: VoiceIdParam): Promise<StreamableFile> {
     const voice = await this.grandmas.getVoice(params.voiceMessageId);
     const png = await QRCode.toBuffer(this.urls.forUuid(voice.uuid), { type: 'png' });

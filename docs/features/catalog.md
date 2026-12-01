@@ -76,11 +76,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+In Progress. Public settings is implemented; public product list and detail remain in progress.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+The public settings endpoint reads the seeded singleton through Identity and returns platform name and currency. Internal public product filtering, basic sorting and detail reads are in progress. Product HTTP routes, popularity and rating integration remain pending. Tests for these changes have not been executed.
 
 ## 19. Known limitations
 

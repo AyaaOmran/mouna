@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiNotFoundResponse, ApiOperation, ApiParam, ApiTags, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, Max, Min } from 'class-validator';
 import { Public } from '../../common/decorators/public.decorator.js';
@@ -22,12 +22,15 @@ export class PublicProductsController {
 
   @Get()
   @ApiOperation({ operationId: 'listProducts' })
+  @ApiUnprocessableEntityResponse({ description: 'Invalid catalog filters or pagination.' })
   list(@Query() query: PublicProductsQuery) {
     return this.products.list(query);
   }
 
   @Get(':productId')
   @ApiOperation({ operationId: 'getProduct' })
+  @ApiParam({ name: 'productId', type: Number })
+  @ApiNotFoundResponse({ description: 'Product not found.' })
   detail(@Param() params: ProductIdParam) {
     return this.products.detail(params.productId);
   }

@@ -436,9 +436,9 @@ describeDatabase('CLI and migration execution on disposable PostgreSQL', () => {
         ],
         databaseEnv,
       );
-      expect(generated.status).toBe(1);
+      expect(generated.status).toBe(0);
       expect(generated.stdout + generated.stderr).toContain(
-        'cannot generate a migration',
+        'No changes in database schema were found',
       );
     } finally {
       rmSync(fixtureRoot, { recursive: true, force: true });

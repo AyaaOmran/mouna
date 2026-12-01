@@ -13,9 +13,11 @@ import { Order } from './entities/order.entity.js';
 import { OrderCheckoutService } from './order-checkout.service.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
+import { OrderPaymentService } from './order-payment.service.js';
 
 @Module({
   imports: [
+    IdentityModule,
     TypeOrmModule.forFeature([
       Order,
       OrderItem,
@@ -30,7 +32,7 @@ import { OrdersService } from './orders.service.js';
     PaymentsModule,
   ],
   controllers: [OrdersController],
-  providers: [OrderCheckoutService, OrdersService],
-  exports: [OrdersService],
+  providers: [OrderCheckoutService, OrdersService, OrderPaymentService],
+  exports: [OrdersService, OrderPaymentService],
 })
 export class OrdersModule {}

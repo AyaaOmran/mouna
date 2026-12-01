@@ -6,6 +6,7 @@ import { createDataSourceOptions } from '../src/database/database.config.js';
 import dataSource from '../src/database/data-source.js';
 import { CreateSubscriptionsTables1796002000005 } from '../src/database/migrations/1796002000005-CreateSubscriptionsTables.js';
 import { CreatePaymentTransactionsAndRefunds1796002000006 } from '../src/database/migrations/1796002000006-CreatePaymentTransactionsAndRefunds.js';
+import { LinkNotificationsToSubscriptionDeliveries1796002000009 } from '../src/database/migrations/1796002000009-LinkNotificationsToSubscriptionDeliveries.js';
 import { Box } from '../src/modules/catalog/entities/box.entity.js';
 import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
@@ -680,10 +681,14 @@ describeIsolatedReversibility('Subscriptions migration reversibility (isolated d
       const runner = isolatedDb.createQueryRunner();
       await runner.connect();
       const paymentsMigration = new CreatePaymentTransactionsAndRefunds1796002000006();
+      const reminderLinkMigration = new LinkNotificationsToSubscriptionDeliveries1796002000009();
       const migration = new CreateSubscriptionsTables1796002000005();
       let tablesRestored = true;
       let paymentsRolledBack = false;
+      let reminderLinkRolledBack = false;
       try {
+        await reminderLinkMigration.down(runner);
+        reminderLinkRolledBack = true;
         await paymentsMigration.down(runner);
         paymentsRolledBack = true;
         await migration.down(runner);
@@ -722,9 +727,61 @@ describeIsolatedReversibility('Subscriptions migration reversibility (isolated d
         if (paymentsRolledBack) {
           await paymentsMigration.up(runner);
         }
+        if (reminderLinkRolledBack) {
+          await reminderLinkMigration.up(runner);
+        }
         await runner.release();
       }
     },
     );
+  }, 120_000);
+});
+
+describeIsolatedReversibility('Subscription delivery reminder link migration reversibility (isolated database)', () => {
+  it('rolls migration 1796002000009 down and up without changing subscription delivery tables', async () => {
+    await withIsolatedMigrationDatabase('subscription-reminder-link', [], async (isolatedDb) => {
+      const runner = isolatedDb.createQueryRunner();
+      await runner.connect();
+      const migration = new LinkNotificationsToSubscriptionDeliveries1796002000009();
+      let restored = true;
+      const columnExists = async () => {
+        const result = await isolatedDb.query<Array<{ exists: boolean }>>(`
+          SELECT EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'notifications' AND column_name = 'subscription_delivery_id'
+          ) AS exists
+        `);
+        return result[0]!.exists;
+      };
+      const indexExists = async () => {
+        const result = await isolatedDb.query<Array<{ exists: boolean }>>(
+          `SELECT to_regclass('public.uq_subscription_delivery_reminder') IS NOT NULL AS exists`,
+        );
+        return result[0]!.exists;
+      };
+      try {
+        expect(await columnExists()).toBe(true);
+        expect(await indexExists()).toBe(true);
+        expect((await isolatedDb.query<Array<{ exists: boolean }>>(
+          `SELECT to_regclass('public.subscription_deliveries') IS NOT NULL AS exists`,
+        ))[0]!.exists).toBe(true);
+
+        await migration.down(runner);
+        restored = false;
+        expect(await columnExists()).toBe(false);
+        expect(await indexExists()).toBe(false);
+        expect((await isolatedDb.query<Array<{ exists: boolean }>>(
+          `SELECT to_regclass('public.subscription_deliveries') IS NOT NULL AS exists`,
+        ))[0]!.exists).toBe(true);
+
+        await migration.up(runner);
+        restored = true;
+        expect(await columnExists()).toBe(true);
+        expect(await indexExists()).toBe(true);
+      } finally {
+        if (!restored) await migration.up(runner);
+        await runner.release();
+      }
+    });
   }, 120_000);
 });

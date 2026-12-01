@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Public } from '../../common/decorators/public.decorator.js';
 
 import { DeliveryReferenceService } from './delivery-reference.service.js';
 import type { ShippingCountryResponse } from './delivery-reference.responses.js';
@@ -12,6 +13,7 @@ export class ShippingCountriesController {
   ) {}
 
   @Get()
+  @Public()
   @ApiOperation({
     operationId: 'listShippingCountries',
     summary: 'List supported shipping countries with predefined fees',

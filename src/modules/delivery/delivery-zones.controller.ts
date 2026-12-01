@@ -1,5 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Public } from '../../common/decorators/public.decorator.js';
 
 import { DeliveryReferenceService } from './delivery-reference.service.js';
 import type { DeliveryZoneResponse } from './delivery-reference.responses.js';
@@ -12,6 +13,7 @@ export class DeliveryZonesController {
   ) {}
 
   @Get()
+  @Public()
   @ApiOperation({ operationId: 'listDeliveryZones', summary: 'List active service zones with fees' })
   @ApiResponse({ status: 200, description: 'Zones.' })
   listDeliveryZones(): Promise<DeliveryZoneResponse[]> {

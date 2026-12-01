@@ -1,55 +1,125 @@
 # Implementation progress
 
-## 2026-12-01 — Addresses HTTP and transaction implementation
+## 2026-12-01 — Subscription delivery reminders
 
-- Authority: `docs/features/addresses.md §§5-16`; ADR-015; `docs/database/DATABASE_DESIGN.md` address-book limit; Swagger `/me/addresses` contract v3.3.1.
-- Scope: Implemented unpaginated active-address list/get/create/update/delete, DTO validation, owner 404 handling, active-zone 422 rejection, sixth-address 409, user-row pessimistic locking, one-default clearing, and direct order/subscription referenced-address replacement. Corrected `AccountController` to `/me` and `CustomersController` to `/admin/customers`; no admin routes or entity response leaks added.
-- Contract/schema: `GET/POST /me/addresses`, `GET/PUT/DELETE /me/addresses/{addressId}`; no entity/schema change or migration.
-- Shared docs: Updated address feature progress and implementation status. `ADDRESS_LIMIT_REACHED` remains the existing documented code and Arabic message.
-- Verification: `npm run build` passed; `npm run lint` passed with warnings and no errors; `npm test` passed 244 tests with 10 skipped; `npm run api:lint` passed. `npm run test:e2e` with `NODE_ENV=test` and `MONAT_REQUIRE_DB=1` was attempted but the environment lacks a configured `*_test` database/required variables, so it could not verify the full HTTP suite.
-- Remaining: Full authenticated PostgreSQL/HTTP suite and expanded address lifecycle integration coverage; feature remains In Progress, not Verified.
+- Implemented one in-app reminder per scheduled delivery of an active subscription, due at 09:00 Asia/Damascus the day before. A five-minute BullMQ sweep recovers missing jobs before delivery day. A nullable delivery foreign key and partial unique index deduplicate database inserts.
+- Migration `1796002000009` was applied to `mouna_test` and `mouna_dev` (the latter after a verified backup); its down/up was tested on an isolated database. The worker retries retained failed or completed jobs when a delivery remains eligible and has no notification.
+- Final verification: build and lint passed (lint warnings remain); sequential unit/integration passed 59 files and 266 tests; sequential PostgreSQL/Redis E2E passed 10 files and 77 tests, with one opt-in authentication throttling test skipped. Reminder coverage includes Damascus time boundaries, worker retries, sweep recovery and duplicate prevention.
 
-## 2026-12-01 — Stage 3 Orders batch 2 (customer cancel)
+## 2026-12-01 — Subscription management and mock payment integration
 
-- **HTTP:** Authenticated `POST /api/v1/orders/:orderId/cancel` with optional `OptionalReasonRequest`, ownership `NOT_FOUND`, non-`pending` `INVALID_STATE_TRANSITION`, pessimistic order lock, idempotent stock release via `inventory_held` + `ProductsService.restoreStockForOrder`, `cancel_reason`, and `cancelled` `OrderStatusHistory`.
-- **Sources:** `docs/features/orders.md`, `docs/product/BUSINESS_LOGIC.md` § inventory release, `docs/api/swagger.yaml` (`cancelMyOrder`), `docs/database/DATABASE_DESIGN.md` § stock transaction.
-- **Tests (executed):** `npx vitest run src/modules/orders/orders-cancel.service.spec.ts` — **9/9 passed**.
-- **Tests (not executed):** `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/orders-checkout.integration.spec.ts -t "cancels|rejects cancelling|concurrent cancellation"` — suite aborted: **A configured test database is required** (`DB_HOST` / credentials for `mouna_test` missing in this environment). PostgreSQL cancel/stock/concurrency behavior not verified here.
-- **Out of scope this batch:** admin fulfillment, payments POST, webhooks, Socket.IO not started. Stage 3 list/detail and customer cancel implemented; feature not **Verified** (PostgreSQL integration/E2E pending).
+- Implemented customer subscription list, detail and cancellation requests; admin subscription list/detail, cancellation review and refund recording; and delivery list/status updates. Writes use parent subscription locks and transactional activity logging. Payment and refund history is read through Payments.
+- Implemented payment initiation and signed webhook processing for orders and subscriptions. The development/test mock returns simulated success through the same verified webhook path; production and staging reject mock configuration. Subscription activation/delivery generation and order confirmation/history/notification occur in the payment transaction. A provider initiation failure after transaction creation leaves the pending payment for reconciliation rather than assuming it failed.
+- Configured a locally generated private mock secret and `PAYMENT_PROVIDER=mock` in the ignored development `.env`. Verified reference data tables in `mouna_dev` were empty, then ran `npm run db:seed:reference` to populate the existing documented delivery and payment reference data. No existing reference rows were overwritten.
+- Focused PostgreSQL/Redis HTTP tests passed 18/18. Full sequential E2E with Redis passed 9 files and 74 tests with one opt-in auth throttling test skipped. Full sequential unit/integration verification passed 59 files and 265 tests. Build and lint passed with existing warnings. Initial full E2E attempts had missing test environment variables; the rerun with the complete test configuration passed. The real provider, production S3 verification and delivery reminder integration remain pending.
 
-## 2026-12-01 — Stage 3 Orders batch 1 (customer list and detail)
+## 2026-12-01 — Customer subscription reads and cancellation requests in progress
 
-- **HTTP:** Authenticated `GET /api/v1/orders` and `GET /api/v1/orders/:orderId` with `customer_id` scoping, Swagger `status_group` filters, `OrderSummaryPage` / `Order` mapping, and foreign-order `NOT_FOUND`.
-- **Sources:** `docs/features/orders.md`, `docs/api/swagger.yaml` (`listMyOrders`, `getMyOrder`, `OrderSummaryPage`), ADR-022 sort tie-breaker (`created_at DESC`, `id DESC`).
-- **Tests (executed):** `npx vitest run src/modules/orders/orders-customer-read.service.spec.ts src/modules/orders/orders.service.spec.ts` — **11/11 passed**.
-- **Out of scope this batch:** cancel, admin order routes, payments, Socket.IO. Stage 3 not complete.
+- Added customer `GET /subscriptions`, `GET /subscriptions/{subscriptionId}`, and `POST /subscriptions/{subscriptionId}/cancellation-requests`. Reads filter by customer and detail includes deliveries, cancellation requests, payment transactions and refunds. Cancellation requests lock the owned subscription, require active status, and reject a second pending request.
+- Build passed. Focused HTTP tests are prepared but have not been run; the feature remains in progress. Payment initiation, verified webhook integration, and admin subscription operations remain pending.
 
-## 2026-12-01 — Stage 2 Orders preview and create
+## 2026-12-01 — Commission dashboard requirement
 
-- **HTTP:** Authenticated `POST /api/v1/orders/preview` and `POST /api/v1/orders` via `OrdersController` / `OrdersService` / `OrderCheckoutService`.
-- **Catalog:** `ProductsService.loadForCheckoutPreview` (read-only; no pessimistic locks); checkout snapshots include `grandma_name`.
-- **Delivery / payments:** `DeliveryReferenceService.findActiveDeliveryZone`, `findActiveShippingCountry`, `findDeliveryPeriod`; `PaymentMethodsService.findActiveById`.
-- **Checkout:** Shared validation and ROUND_HALF_UP pricing; nearest delivery slot via `DeliveryAvailabilityService.getAvailabilityForMaxLeadTime`; create reserves stock in one transaction with initial `pending` history; `prepare_start_date` persisted as `null` (no approved formula).
-- **Errors:** `PRICE_CHANGED` returns top-level `preview` (`HttpExceptionFilter` passthrough).
-- **Tests (executed):** `npx vitest run src/modules/orders src/modules/catalog/products.service.checkout.spec.ts` — **24/24 passed**. `npm run build` — exit 0. `npm run lint` — exit 0 (warnings only).
-- **Tests (not executed):** `test/orders-checkout.integration.spec.ts` — **2 skipped** (no `mouna_test` connection in this environment: missing `DB_HOST` / credentials). Order checkout E2E not run.
+- The user specified that the platform owner sets the commission and Super Admin must be able to update it through the dashboard. Existing Swagger and the Super Admin feature document describe settings as read-only, with no settings write route. The update contract, permission and audit behavior remain to be agreed; no API or database change was made.
 
-## 2026-12-01 — Stage 1.1 review findings closure
+## 2026-12-01 — Development database migration and deadline
 
-- **Catalog checkout:** `formatNumericQuantity` on stock persist; expanded `products.service.checkout.spec.ts` (line aggregation, `loadForCheckout` dedupe, invalid quantities, made-to-order restore skip, decimal persist).
-- **Identity:** strengthened `addresses.service.spec.ts` (`deleted_at: IsNull()`, `NOT_FOUND` + Arabic message).
-- **Delivery:** expanded `product-lead-time.resolver.spec.ts`; replaced stub E2E with persisted-product lead-time test in `test/delivery-availability.e2e-spec.ts`.
-- **Docs:** `delivery-settings.md`, `OPEN_QUESTIONS.md` (Q22 wording), `MODULES.md` (Delivery → Catalog read).
-- **Ambiguity (unchanged code):** `ProductLeadTimeResolver` does not filter by product `status` — no authoritative rule in `BUSINESS_LOGIC.md` / product feature docs. `products.stock` is unbounded PostgreSQL `numeric`, not `numeric(10,2)`; arithmetic uses max decimal places from operand strings (no `ROUND_HALF_UP` for stock).
-- **Tests (executed):** `npx vitest run src/modules/catalog/products.service.checkout.spec.ts src/modules/identity/addresses/addresses.service.spec.ts src/modules/delivery/product-lead-time.resolver.spec.ts src/modules/delivery/delivery-availability.service.spec.ts src/modules/delivery/delivery-availability.calculator.spec.ts` — **54/54 passed**. `npm run build` — exit 0. `npm run lint` — exit 0 (warnings only).
-- **Tests (not executed):** `npx vitest run --config ./vitest.config.e2e.ts test/delivery-availability.e2e-spec.ts` — suite failed to boot: missing `JWT_ACCESS_SECRET`, `REDIS_URL`, `SMS_PROVIDER` in the local test environment (`.env` / `.env.test` incomplete). Q22 **Verified** remains blocked.
+- With explicit user approval, backed up `mouna_dev` to a custom PostgreSQL archive in the local temporary directory and verified its archive listing. Applied the 12 existing pending migrations with `npm run db:migration:run`.
+- Set `system_settings.payment_deadline_minutes` to 30 where the singleton value was NULL, then read it back as 30. `commission_rate` remains NULL. No migration source was edited.
 
-## 2026-12-01 — Notifications HTTP and test implementation
+## 2026-12-01 — Mock payment gateway preparation
 
-- Added the Notifications module to `AppModule` and removed duplicate controller/provider registration.
-- Completed `.js` relative imports, list ordering/filter behavior, page-overflow handling, idempotent mark-read behavior, ownership 404 handling, and manager-aware creation.
-- Added Vitest service and controller validation coverage. Focused run passed 8/8 tests.
-- Database-backed and full authenticated HTTP verification remain pending; feature remains not Verified.
+- Added an explicitly selected mock gateway for development/test only, with a required private secret and HMAC callback verification. It produces simulated success. The default remains fail-closed without a provider; the mock cannot be enabled in staging or production.
+- The mock is a provider adapter only. Payment creation and webhook HTTP handlers and their activation integration are not implemented yet. Focused gateway tests passed 9/9, covering signed simulated success, rejection of invalid signatures and payloads, environment and secret restrictions, and fail-closed default behavior. Build and lint passed with existing warnings. Replace this adapter when a real provider is chosen.
+- Development deadline update: `mouna_dev` has no system settings row, its two numeric columns are still NOT NULL, and the settings seed and nullable-setting migrations have not been applied. The user's approved update to 30 minutes changed no rows; no migrations or other database changes were run.
+
+## 2026-12-01 — Customer payment status
+
+- Added `GET /payments/{paymentId}` with authenticated customer role and ownership filtering through the payment's order or subscription. Missing or foreign transactions return 404.
+- The focused PostgreSQL HTTP test passed for owned order and subscription payments, foreign-customer isolation, authentication, invalid and missing IDs, and response projection. Build and lint passed with existing warnings. Payment creation and webhook handling remain pending, and no provider is configured.
+
+## 2026-12-01 — Payment gateway preparation and development settings
+
+- Added the provider-neutral `PaymentGateway` interface and a fail-closed unconfigured implementation. It rejects initiation with `PAYMENT_PROVIDER_UNAVAILABLE` and rejects webhook verification. No payment endpoint or real provider was added.
+- The user approved setting the development deadline to 30 minutes. A guarded update in `mouna_dev` changed no rows because `system_settings` is empty. Inspection showed its numeric columns are still NOT NULL and the seed and nullable-setting migrations are pending, along with other migrations including the subscription tables. No migration or database row was changed. Do not populate the missing commission rate from an example.
+- Payment initiation, verified webhooks, and provider integration remain pending. The gateway module tests passed 2/2; build and lint passed with existing warnings.
+- Added an internal transactional paid-activation service that locks the subscription, verifies a successful transaction, respects the deadline, and generates weekly or three-calendar-month delivery dates. The webhook caller must lock the subscription before recording payment in the same transaction. Focused PostgreSQL/Redis tests passed 10/10, covering weekly and seasonal dates, idempotency, rollback, deadline boundaries and lock races. The service is not connected to a webhook.
+- Final verification with `NODE_ENV=test`, `DB_DATABASE=mouna_test`, `MONAT_REQUIRE_DB=1` and temporary Redis: `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --no-file-parallelism` passed 58 files and 258 tests. The same command with `--config ./vitest.config.e2e.ts` passed 9 files and 66 tests, with one opt-in auth throttling test skipped. Build and lint passed with existing warnings. An interrupted earlier E2E left a test-only audit trigger in `mouna_test`; it was removed before the successful rerun.
+
+## 2026-12-01 — Subscription expiry service in progress
+
+- Added a row-locking expiry service and a Payments-owned successful-payment reader. The method checks the deadline and status under the subscription lock and refuses to cancel when a successful payment is recorded.
+- Added `POST /subscriptions`, the payment queue expiry processor and recovery sweep. The route checks customer ownership, active plan and delivery zone, optional electronic payment method and configured deadline. It calculates the plan subtotal and delivery fees with integer cents, persists the snapshots, and schedules expiration after commit. If scheduling fails, the sweep retries.
+- Focused PostgreSQL/Redis E2E passed 2/2, including validation, ownership, pricing, missing settings, scheduler recovery, deadline boundary, successful-payment guard and concurrent expiry. The full unit/integration suite passed 57 files and 256 tests with `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --no-file-parallelism`; the full E2E suite passed 9 files and 58 tests with one opt-in auth throttling test skipped using the same options and `--config ./vitest.config.e2e.ts`. Both ran with `NODE_ENV=test`, `DB_DATABASE=mouna_test`, `MONAT_REQUIRE_DB=1` and temporary Redis. Build and lint passed with existing warnings. A prior parallel full-suite run hit a PostgreSQL cleanup deadlock in the orders database test; the sequential rerun passed.
+- Subsequent focused E2E passed 4/4 after adding a real Redis worker test that cancels an expired subscription and a transaction race test simulating a successful payment that holds the subscription lock first. The payment webhook itself is not implemented. Test settings and temporary Redis were restored.
+- BullMQ 6 rejects custom job IDs containing a colon, so expiry jobs use the deterministic `expire-subscription-<id>` format. Payment-webhook lock coordination and activation remain pending. The 30-minute decision has not been persisted in a development database; no database configuration was changed.
+- The local `.env` database name was corrected from nonexistent `mouna_devmention` to `mouna_dev`, which the user had previously selected. A read-only check confirmed `system_settings.payment_deadline_minutes` is still `NULL` there. No database rows were changed. Test runs explicitly used `mouna_test`.
+
+## 2026-12-01 — Subscription payment deadline selection
+
+- The user delegated the payment deadline choice. Selected 30 minutes for pending subscription payment. This is a starting configuration for the payment flow and can be revisited once the gateway's actual payment behavior is known.
+- This records a decision only. The database setting has not been changed or backfilled. The commission rate is a separate unresolved decision under Q23. Subscription checkout and expiry remain unimplemented.
+
+## 2026-12-01 — Plan image upload integration check
+
+- Tested the documented `POST /admin/uploads/images` with real authorization and local storage, then used the returned URL in plan create and update. An admin with both `products.create_edit` and `subscriptions.manage_plans` can complete the flow. An admin with only `subscriptions.manage_plans` receives 403 on upload. Invalid media is rejected and does not create a file.
+- Focused `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts test/subscription-plans.e2e-spec.ts` passed 2/2 using `mouna_test`, `MONAT_REQUIRE_DB=1`, temporary local media and Redis. `npm run build` and `npm run lint` passed with existing lint warnings. Temporary media and Redis were cleaned up.
+- Frontend integration and a plan-only admin upload interface remain pending. Production S3 delivery still requires deployment verification.
+
+## 2026-12-01 — Shared Arabic validation and fallback errors
+
+- Localized shared validation messages and default HTTP exception messages to Arabic while retaining field names, codes, status codes and response structure. Internal server errors return a generic message and omit supplied details. Existing explicitly Arabic messages remain intact.
+- `npm run build` and `npm run lint` passed with existing lint warnings. Focused validation tests passed 5/5 and focused plan E2E passed 2/2.
+- With `NODE_ENV=test`, `DB_DATABASE=mouna_test`, and `MONAT_REQUIRE_DB=1`, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run` passed 57 files and 256 tests. A prior `npm test` without explicit test DB settings failed collection for eight DB files because the test database guard rejected the configuration; no non-test DB work was run.
+- With the same test DB settings and temporary Redis, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts` passed 8 files and 56 tests; one opt-in auth throttling test was skipped. Redis was stopped afterward.
+- Plan image upload remains an integration item: the current upload route requires `products.create_edit` and the plan contract has no dedicated upload operation. Customer subscription flow remains outside Feature E.
+
+## 2026-12-01 — Subscription Plans contract validation review
+
+- Preserved JSON value types for plan name, price, duration and delivery count, and reject booleans and arrays for plan IDs while retaining numeric ID strings. Explicit null image URLs are rejected as required by the non-nullable input schema. Extremely large page numbers return an empty filtered page rather than a database overflow.
+- `npm run build` and `npm run lint` passed; lint reported 33 warnings. The focused PostgreSQL plan HTTP suite passed 2/2. With test DB settings, `MONAT_REQUIRE_DB=1`, and temporary Redis, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts` passed 8 files and 56 tests, with one opt-in auth throttling test skipped. Redis was stopped.
+- Shared global validation and fallback exception responses still include English messages. Arabic-only error closure requires shared error-handling work. The plan upload interface, frontend integration, and future customer subscription flow remain pending.
+
+## 2026-12-01 — Referenced box update
+
+- Product update now returns an Arabic 422 validation error when an admin tries to remove the box extension from a product referenced by a subscription plan. The existing plan foreign key already restricts that removal.
+- PostgreSQL `test/products.integration.spec.ts` passed 6/6. Focused `test/subscription-plans.e2e-spec.ts` passed 2/2 with test database configuration and temporary Redis, covering referenced removal rejection, unreferenced removal, and rollback on audit failure. `npm run build` and `npm run lint` passed; lint retained existing warnings. Redis was stopped.
+
+## 2026-12-01 — Unavailable Grandma and plan image decisions
+
+- The user chose to keep unavailable Grandmas and their active plans visible. The frontend should show «الجدة غير متوفرة مؤقتاً» on Grandma and plan pages. `GET /grandmas/{grandmaId}` exposes the status; a plan response provides the Grandma ID.
+- User clarification: new orders are blocked while the Grandma is unavailable, but unavailability alone does not block a new subscription to an active plan. Existing orders and subscriptions continue. These write flows and the frontend message are not implemented as part of Feature E.
+- The desired plan image experience is admin file selection followed by system upload. Swagger currently has no plan upload operation; the upload contract and frontend integration remain pending. No new HTTP contract was added.
+- Focused PostgreSQL HTTP test `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts test/subscription-plans.e2e-spec.ts` passed 2/2 with `NODE_ENV=test`, `DB_DATABASE=mouna_test`, test application configuration and temporary Redis. It checks that an unavailable Grandma and her active plan remain visible and that Grandma detail omits private fields. Redis was stopped afterward.
+
+## 2026-12-01 — Referenced box Grandma change
+
+- The user approved rejecting changes to a box's Grandma while a subscription plan references the box. The product update checks the reference through a Subscriptions-owned service inside its product lock and returns the existing 422 validation response with an Arabic message.
+- PostgreSQL `test/products.integration.spec.ts` passed 6/6, including referenced and unreferenced box edits and a concurrent plan creation race. Full DB-required E2E with temporary Redis passed 8 files and 56 tests, with one opt-in auth throttling test skipped. `npm run build` and `npm run lint` passed with existing lint warnings.
+- Plan visibility for unavailable Grandmas and approved image hosts remain open.
+
+## 2026-12-01 — Subscription Plans concurrency and verification
+
+- Plan writes now acquire a PostgreSQL share lock on the linked product while checking Box ownership, preventing a concurrent product edit from changing its Grandma during the plan transaction. A later product edit still requires a cross-module policy.
+- Extended `test/subscription-plans.e2e-spec.ts` with real database checks for preserved subscription price snapshots, audit-failure rollback, filters, same-Grandma validation, and lock contention.
+- Focused E2E passed 2/2. With `NODE_ENV=test`, `DB_DATABASE=mouna_test`, `MONAT_REQUIRE_DB=1`, application test settings, and temporary Redis, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts` passed 8 files and 56 tests, with one opt-in auth throttling test skipped. `npm run build` and `npm run lint` passed with existing lint warnings. Redis was stopped.
+- Deferred decisions: handling an existing plan when its Box changes Grandma, visibility when a Grandma becomes unavailable, and an approved remote image host policy. Feature E remains unverified until applicable decisions and integration work are closed.
+
+## 2026-12-01 — Feature E plan API implementation
+
+- Implemented public and admin plan endpoints on `feature/subscription-plans`, using the existing schema, shared permissions and activity log. Added same-Grandma Box validation and subscription-reference conflict handling.
+- Verification on `mouna_test`: `npx vitest run src/modules/subscriptions/subscription-plans.service.spec.ts` passed 4/4; `npx vitest run test/subscription-plans-database.integration.spec.ts` passed 10/10 with `NODE_ENV=test` and test DB configuration; `npm run test:e2e -- test/subscription-plans.e2e-spec.ts` passed 1/1 with test DB and application configuration. The HTTP test covers real guards, validation, CRUD, public projection, audit and a referenced-plan 409.
+- `npm run test` with `NODE_ENV=test` and `DB_DATABASE=mouna_test` passed 238 tests, with 10 skipped. `npm run build`, `npm run lint`, and `npm run api:lint` passed; lint reported existing warnings and API lint reported 49 warnings.
+- Full `npm run test:e2e` was rerun with `NODE_ENV=test`, `DB_DATABASE=mouna_test`, application test configuration, and temporary Redis 7 at localhost. Four files passed, two skipped, and two failed: 22 tests passed, 21 skipped, and 13 failed. The failing checkout reference and delivery availability requests expected public access but received 401. The corresponding delivery and payment reference controllers lack `@Public()` metadata under the global authentication guard. Subscription plan E2E passed. Redis was stopped after the run. No migration was changed.
+- Follow-up: marked the four documented reference and availability GETs `@Public()` and reran `npm run test:e2e` with `NODE_ENV=test`, `DB_DATABASE=mouna_test`, test application configuration and temporary localhost Redis 7. Six files passed and two skipped, with 35 tests passed and 21 skipped. `npm run build` and `npm run lint` passed with existing lint warnings. Redis was stopped after the run.
+- Final DB-required rerun: `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts`, with `NODE_ENV=test`, `DB_DATABASE=mouna_test`, `MONAT_REQUIRE_DB=1`, test application configuration and temporary Redis 7. All eight files passed, with 55 tests passed and one skipped. The skipped auth throttling case requires `AUTH_E2E_THROTTLE=1`. Redis was stopped afterward.
+- Pending: the effect of an unavailable Grandma on plan visibility and enforcement when a linked box's Grandma changes after plan creation. Checkout and subscription lifecycle work remain with the broader Subscriptions feature. The Feature E slice is not Verified.
+
+## 2026-12-01 — Feature E Subscription Plans P1 assessment
+
+- Reviewed the existing plan entity, plan migration, subscription foreign key, module registration, Swagger fields and existing database test coverage. No database migration was added.
+- Next: implement the plan service and seven documented HTTP operations, including same-Grandma Box validation and transactional audit. Verify the plan slice and update its status after the required tests pass.
+- Tests: not run in this assessment. The earlier database test results are recorded below.
 
 ## 2026-12-01 — Q7 implementation reverted
 

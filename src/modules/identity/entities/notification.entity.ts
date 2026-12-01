@@ -8,6 +8,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { User } from './user.entity.js';
+import { SubscriptionDelivery } from '../../subscriptions/entities/subscription-delivery.entity.js';
+import type { Relation } from 'typeorm';
 
 export enum NotificationType {
   ORDER_STATUS_CHANGED = 'order_status_changed',
@@ -24,6 +26,10 @@ export enum NotificationStatus {
 }
 
 @Entity('notifications')
+@Index('uq_subscription_delivery_reminder', ['subscription_delivery_id'], {
+  unique: true,
+  where: "subscription_delivery_id IS NOT NULL AND type = 'subscription_delivery_upcoming'",
+})
 @Index('idx_notifications_user_status_created', [
   'user_id',
   'status',
@@ -65,6 +71,13 @@ export class Notification {
 
   @Column({ type: 'integer', nullable: true })
   subscription_id!: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  subscription_delivery_id!: number | null;
+
+  @ManyToOne(() => SubscriptionDelivery, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'subscription_delivery_id', foreignKeyConstraintName: 'fk_notification_subscription_delivery' })
+  subscription_delivery?: Relation<SubscriptionDelivery>;
 
   @CreateDateColumn({ type: 'timestamptz' })
   created_at!: Date;

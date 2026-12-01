@@ -76,11 +76,17 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-In Progress — database cluster only (`payment_transactions`, `refunds`, migration `1796002000006`, entities, integration tests). HTTP, gateway port, and AppModule wiring remain Not Started.
+In Progress — database cluster, payment initiation/status/webhook and subscription refund endpoints, and the development/test mock gateway are implemented. The real provider, order refund endpoint and full verification remain pending.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+The public `GET /payment-methods` reference endpoint uses the global guard's public metadata. The Redis-backed full E2E run passed 55 tests, with one opt-in auth throttling test skipped. The payment transaction and refund database cluster is implemented; payment and refund HTTP operations remain pending.
+
+A provider-neutral `PaymentGateway` interface and an unconfigured implementation are registered in the payments module. With no provider, initiation fails closed with `PAYMENT_PROVIDER_UNAVAILABLE` and webhook verification rejects the request. Gateway unit tests passed 2/2 before the payment flow integration; full verification is being repeated.
+
+A mock gateway is available only in development or test when `PAYMENT_PROVIDER=mock` and a private `MOCK_PAYMENT_SECRET` of at least 32 characters is configured. It produces successful simulated events and verifies an HMAC signature before accepting a callback. It is not a real provider and must be replaced when a provider is selected. Payment initiation and webhook handlers use the gateway interface; mock initiation runs the signed simulated success through the same webhook processing path. Subscription activation and its delivery creation run in the payment transaction. Focused PostgreSQL/Redis tests passed; the full sequential E2E suite passed 74 tests with one opt-in auth test skipped, and unit/integration tests passed 265.
+
+`GET /payments/{paymentId}` is implemented with customer ownership checks against the associated order or subscription. A PostgreSQL-backed HTTP test passed for both parent types, foreign-customer isolation, authentication, invalid and missing IDs, and response projection.
 
 ## 19. Known limitations
 

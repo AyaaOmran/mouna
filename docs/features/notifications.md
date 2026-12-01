@@ -58,6 +58,8 @@ Index `(user_id, status, created_at DESC)`. Paginate with `page` and `limit`.
 
 A reminder for a delivery that is no longer scheduled does not insert a row.
 
+Subscription delivery reminders use a nullable internal delivery reference. A partial unique index allows one upcoming reminder per delivery.
+
 ## 14. Failure scenarios
 
 If the reminder job fails, the sweep retries scheduling. The state change that already committed is not rolled back.

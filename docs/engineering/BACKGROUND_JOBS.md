@@ -15,7 +15,7 @@ Orders have no expiry job (ADR-020).
 - Attempts: 5.
 - Backoff: exponential, 30 seconds.
 - Remove completed jobs after 24 hours. Keep failed jobs for inspection.
-- `jobId` is deterministic: `otp:<challengeId>`, `expire-subscription:<subscriptionId>`, `remind-delivery:<deliveryId>`.
+- `jobId` is deterministic: `otp:<challengeId>`, `expire-subscription-<subscriptionId>`, `remind-delivery:<deliveryId>`. The subscription expiry ID uses a hyphen because the installed BullMQ version rejects colons in custom job IDs.
 - A repeatable sweep runs every 5 minutes and enqueues missing delayed jobs. The sweep itself uses a fixed job id so two workers do not double-schedule it. BullMQ job ids stop duplicate execution of the same id while it exists.
 
 ## What stays in the request transaction
@@ -34,7 +34,7 @@ Only subscriptions expire. The delayed job runs at the subscription `payment_dea
 
 ## Reminder
 
-The job runs 24 hours before `delivery_date`. If the delivery is no longer `scheduled`, it does nothing. The notification type is `subscription_delivery_upcoming`.
+The five-minute sweep queues reminders due from 09:00 on the day before delivery in Asia/Damascus. It can recover missed runs until the delivery day begins and retries retained failed or completed jobs when no notification exists. The worker checks that the subscription is active and the delivery is scheduled. The notification type is `subscription_delivery_upcoming`, and the job ID is `remind-delivery-<deliveryId>`.
 
 ## Failure and recovery
 

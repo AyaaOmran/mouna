@@ -15,6 +15,9 @@ import { CategoryService } from '../src/modules/catalog/category.service.js';
 import { GrandmasService } from '../src/modules/grandmas/grandmas.service.js';
 import { Recipe } from '../src/modules/grandmas/entities/recipe.entity.js';
 import { SeasonService } from '../src/modules/catalog/season.service.js';
+import { PlanBoxReferenceService } from '../src/modules/subscriptions/plan-box-reference.service.js';
+import { SubscriptionPlan } from '../src/modules/subscriptions/entities/subscription-plan.entity.js';
+import { SubscriptionPlansService } from '../src/modules/subscriptions/subscription-plans.service.js';
 
 const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DATABASE?.endsWith('_test')) && Boolean(process.env.DB_HOST) && Boolean(process.env.DB_USERNAME) && process.env.DB_PASSWORD !== undefined;
 if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A configured test database is required');
@@ -23,26 +26,46 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A conf
   let db: DataSource;
   let service: ProductsService;
   let product: Product;
+  let referencedBoxProduct: Product;
+  let unreferencedBoxProduct: Product;
   let category: Category;
   let grandma: Grandma;
+  let otherGrandma: Grandma;
+  let plans: SubscriptionPlansService;
 
   beforeAll(async () => {
-    db = new DataSource({ ...createDataSourceOptions(), entities: [Category, Season, Grandma, Recipe, VoiceMessage, Product, ProductImage, Box, BoxItem] });
+    db = new DataSource({ ...createDataSourceOptions(), entities: [Category, Season, Grandma, Recipe, VoiceMessage, Product, ProductImage, Box, BoxItem, SubscriptionPlan] });
     await db.initialize();
     category = await db.getRepository(Category).save({ name: `products-test-${Date.now()}-${process.pid}`, status: 'active', allows_shipping: true });
     grandma = await db.getRepository(Grandma).save({ name: 'اختبار', status: 'active' });
+    otherGrandma = await db.getRepository(Grandma).save({ name: `Grandma ${randomUUID()}`, status: 'active' });
     product = await db.getRepository(Product).save({ name: 'اختبار منتج', grandma_id: grandma.id, category_id: category.id, price: '5.00', sale_unit: 'قطعة', status: 'active', fulfillment_type: 'ready', stock: '1', allow_scheduling: false, channel_regular: true, channel_shipping: false, channel_event: false });
     service = new ProductsService(
       db.getRepository(Product), db, new CategoryService(db.getRepository(Category), db),
       new GrandmasService(db.getRepository(Grandma), db.getRepository(Recipe), db.getRepository(VoiceMessage), db),
-      new SeasonService(db.getRepository(Season), db), { today: () => '2026-12-01' },
+      new SeasonService(db.getRepository(Season), db), { today: () => '2026-12-01' }, new PlanBoxReferenceService(),
     );
+    plans = new SubscriptionPlansService(db.getRepository(SubscriptionPlan), db, service);
+    const boxes = db.getRepository(Product);
+    referencedBoxProduct = await boxes.save({ name: 'Referenced box', grandma_id: grandma.id, category_id: category.id, price: '10.00', sale_unit: 'box', status: 'active', fulfillment_type: 'ready', stock: '1', allow_scheduling: false, channel_regular: true, channel_shipping: false, channel_event: false });
+    await db.getRepository(Box).save({ product_id: referencedBoxProduct.id, voice_message_id: null });
+    await db.getRepository(BoxItem).save({ box_id: referencedBoxProduct.id, product_id: null, item_name: 'Contents', quantity: '1' });
+    unreferencedBoxProduct = await boxes.save({ name: 'Unreferenced box', grandma_id: grandma.id, category_id: category.id, price: '11.00', sale_unit: 'box', status: 'active', fulfillment_type: 'ready', stock: '1', allow_scheduling: false, channel_regular: true, channel_shipping: false, channel_event: false });
+    await db.getRepository(Box).save({ product_id: unreferencedBoxProduct.id, voice_message_id: null });
+    await db.getRepository(BoxItem).save({ box_id: unreferencedBoxProduct.id, product_id: null, item_name: 'Contents', quantity: '1' });
   });
 
   afterAll(async () => {
     if (db?.isInitialized) {
+      for (const box of [referencedBoxProduct, unreferencedBoxProduct].filter((row): row is Product => Boolean(row))) {
+        await db.getRepository(SubscriptionPlan).delete({ box_id: box.id });
+        await db.getRepository(BoxItem).delete({ box_id: box.id });
+        await db.getRepository(Box).delete({ product_id: box.id });
+        await db.getRepository(Product).delete(box.id);
+      }
       if (product) { await db.getRepository(ProductImage).delete({ product_id: product.id }); await db.getRepository(Product).delete(product.id); }
       if (grandma) await db.getRepository(Grandma).delete(grandma.id);
+      if (otherGrandma) await db.getRepository(Grandma).delete(otherGrandma.id);
       if (category) await db.getRepository(Category).delete(category.id);
       await db.destroy();
     }
@@ -96,5 +119,77 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A conf
     await db.getRepository(VoiceMessage).delete(voice.id);
     await db.getRepository(Grandma).delete(otherGrandma.id);
     await db.getRepository(Category).update({ id: category.id }, { allows_shipping: true });
+  });
+
+  it('rejects Grandma reassignment for a plan box but permits other edits', async () => {
+    const plan = await plans.save({
+      grandma_id: grandma.id, box_id: referencedBoxProduct.id, plan_type: 'weekly', name: 'Referenced plan',
+      price: 12, duration_days: 7, deliveries_count: 1, availability_status: 'active',
+    }, async () => {});
+    const input: ProductInput = {
+      grandma_id: otherGrandma.id, category_id: category.id, name: referencedBoxProduct.name, price: 10,
+      sale_unit: 'box', status: 'active', fulfillment_type: 'ready', stock: 1, allow_scheduling: false,
+      channels: { regular: true, shipping: false, event: false },
+      box: { items: [{ item_name: 'Contents', quantity: 1 }] },
+    };
+    await expect(service.save(input, async () => {}, referencedBoxProduct.id)).rejects.toMatchObject({ status: 422 });
+
+    const edited = await service.save({ ...input, grandma_id: grandma.id, name: 'Renamed referenced box' }, async () => {}, referencedBoxProduct.id);
+    expect(edited).toMatchObject({ id: referencedBoxProduct.id, grandma_id: grandma.id, name: 'Renamed referenced box' });
+    expect(await db.getRepository(SubscriptionPlan).findOneByOrFail({ id: plan.id })).toMatchObject({ grandma_id: grandma.id, box_id: referencedBoxProduct.id });
+  });
+
+  it('allows Grandma reassignment for a box with no subscription plan', async () => {
+    const input: ProductInput = {
+      grandma_id: otherGrandma.id, category_id: category.id, name: 'Reassigned box', price: 11,
+      sale_unit: 'box', status: 'active', fulfillment_type: 'ready', stock: 1, allow_scheduling: false,
+      channels: { regular: true, shipping: false, event: false },
+      box: { items: [{ item_name: 'Contents', quantity: 1 }] },
+    };
+
+    const updated = await service.save(input, async () => {}, unreferencedBoxProduct.id);
+
+    expect(updated).toMatchObject({ id: unreferencedBoxProduct.id, grandma_id: otherGrandma.id, name: 'Reassigned box' });
+    expect(await db.getRepository(SubscriptionPlan).existsBy({ box_id: unreferencedBoxProduct.id })).toBe(false);
+  });
+
+  it('serializes a concurrent plan creation and box Grandma reassignment', async () => {
+    const suffix = randomUUID();
+    const raceBox = await db.getRepository(Product).save({
+      name: `Race box ${suffix}`, grandma_id: grandma.id, category_id: category.id, price: '13.00', sale_unit: 'box',
+      status: 'active', fulfillment_type: 'ready', stock: '1', allow_scheduling: false,
+      channel_regular: true, channel_shipping: false, channel_event: false,
+    });
+    await db.getRepository(Box).save({ product_id: raceBox.id, voice_message_id: null });
+    await db.getRepository(BoxItem).save({ box_id: raceBox.id, product_id: null, item_name: 'Contents', quantity: '1' });
+    const productUpdate: ProductInput = {
+      grandma_id: otherGrandma.id, category_id: category.id, name: raceBox.name, price: 13,
+      sale_unit: 'box', status: 'active', fulfillment_type: 'ready', stock: 1, allow_scheduling: false,
+      channels: { regular: true, shipping: false, event: false },
+      box: { items: [{ item_name: 'Contents', quantity: 1 }] },
+    };
+    const planCreate = {
+      grandma_id: grandma.id, box_id: raceBox.id, plan_type: 'weekly' as const, name: `Race plan ${suffix}`,
+      price: 13, duration_days: 7, deliveries_count: 1, availability_status: 'active' as const,
+    };
+
+    try {
+      const [updateResult, planResult] = await Promise.allSettled([
+        service.save(productUpdate, async () => {}, raceBox.id),
+        plans.save(planCreate, async () => {}),
+      ]);
+      const successes = [updateResult, planResult].filter((result) => result.status === 'fulfilled');
+      expect(successes).toHaveLength(1);
+
+      const savedBox = await db.getRepository(Product).findOneByOrFail({ id: raceBox.id });
+      const savedPlan = await db.getRepository(SubscriptionPlan).findOneBy({ box_id: raceBox.id });
+      if (savedPlan) expect(savedBox.grandma_id).toBe(grandma.id);
+      else expect(savedBox.grandma_id).toBe(otherGrandma.id);
+    } finally {
+      await db.getRepository(SubscriptionPlan).delete({ box_id: raceBox.id });
+      await db.getRepository(BoxItem).delete({ box_id: raceBox.id });
+      await db.getRepository(Box).delete({ product_id: raceBox.id });
+      await db.getRepository(Product).delete(raceBox.id);
+    }
   });
 });

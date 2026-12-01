@@ -36,6 +36,29 @@ function periodQualifies(
 }
 
 /**
+ * Checks a single scheduled date and period against ADR-021 lead-time and preparation rules.
+ */
+export function isScheduledDeliverySlotAvailable(input: {
+  now: Date;
+  maxLeadTimeDays: number;
+  minPreparationHours: number;
+  deliveryDate: string;
+  period: AvailabilityPeriodInput;
+}): boolean {
+  const today = getDamascusCalendarDate(input.now);
+  const minDate = addCalendarDays(today, input.maxLeadTimeDays);
+  if (compareCalendarDates(input.deliveryDate, minDate) < 0) {
+    return false;
+  }
+  return periodQualifies(
+    input.deliveryDate,
+    input.period,
+    input.now,
+    input.minPreparationHours,
+  );
+}
+
+/**
  * Pure delivery availability (ADR-021). No database access.
  * `maxLeadTimeDays` is supplied by the caller; product resolution stays outside.
  */

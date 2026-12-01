@@ -12,6 +12,9 @@ import { DataSource } from 'typeorm';
 
 import { AppModule } from '../src/app.module.js';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
+import { Category } from '../src/modules/catalog/entities/category.entity.js';
+import { Product } from '../src/modules/catalog/entities/product.entity.js';
+import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
 import { applyReferenceSeed } from '../src/database/seeds/reference-data.js';
 
 const testEnvironmentConfigured =
@@ -176,22 +179,55 @@ describeDatabase('Delivery availability (e2e)', () => {
     expect(periods[3].start_time).toBe('19:00');
   });
 
-  it('accepts product_ids but does not change min_date (temporary lead-time stub)', async () => {
-    const withoutIds = await request(app!.getHttpServer())
-      .get('/api/v1/delivery/availability')
-      .query({ date_from: '2030-06-02', date_to: '2030-06-02' })
-      .expect(200);
+  it('raises min_date using lead_time_days from a persisted catalog product', async () => {
+    const categoryRepo = dataSource.getRepository(Category);
+    const grandmaRepo = dataSource.getRepository(Grandma);
+    const productRepo = dataSource.getRepository(Product);
+    const category = await categoryRepo.save({
+      name: `e2e-delivery-avail-${Date.now()}-${process.pid}`,
+      status: 'active',
+      allows_shipping: false,
+    });
+    const grandma = await grandmaRepo.save({ name: 'جدة اختبار التوفر', status: 'active' });
+    const product = await productRepo.save({
+      name: 'منتج وقت تجهيز',
+      grandma_id: grandma.id,
+      category_id: category.id,
+      price: '10.00',
+      sale_unit: 'قطعة',
+      status: 'active',
+      fulfillment_type: 'made_to_order',
+      lead_time_days: 5,
+      stock: null,
+      allow_scheduling: true,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
 
-    const withIds = await request(app!.getHttpServer())
-      .get('/api/v1/delivery/availability')
-      .query({
-        date_from: '2030-06-02',
-        date_to: '2030-06-02',
-        product_ids: ['999', '1000'],
-      })
-      .expect(200);
+    try {
+      const withoutProduct = await request(app!.getHttpServer())
+        .get('/api/v1/delivery/availability')
+        .query({ date_from: '2030-06-02', date_to: '2030-06-02' })
+        .expect(200);
 
-    expect(withIds.body.min_date).toBe(withoutIds.body.min_date);
+      const withProduct = await request(app!.getHttpServer())
+        .get('/api/v1/delivery/availability')
+        .query({
+          date_from: '2030-06-02',
+          date_to: '2030-06-02',
+          product_ids: [String(product.id)],
+        })
+        .expect(200);
+
+      expect(withProduct.body.min_date).toBe(
+        addCalendarDays(withoutProduct.body.min_date, 5),
+      );
+    } finally {
+      await productRepo.delete(product.id);
+      await grandmaRepo.delete(grandma.id);
+      await categoryRepo.delete(category.id);
+    }
   });
 
   it('returns 422 for an invalid date format', async () => {

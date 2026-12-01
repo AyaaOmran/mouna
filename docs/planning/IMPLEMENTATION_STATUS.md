@@ -1,6 +1,6 @@
 # Implementation status
 
-Most features in the table below remain Not Started. As of **29 November 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with delivery-module unit tests and delivery-availability E2E tests recorded in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). **Delivery availability is not Verified** until Q22 closes (product `lead_time_days` via `product_ids`).
+Most features in the table below remain Not Started. As of **1 December 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with `ProductLeadTimeResolver` wired for product-aware `min_date`. **Delivery availability is not Verified** until the real-product E2E passes on `mouna_test` (Q22 verification gate).
 Grandmas is Verified. Categories and seasons and Products and boxes are Implemented, with Q7 enforcement deferred. The progress and pending files record local verification and production media follow-up.
 
 | Feature | Status | Blocker |
@@ -14,14 +14,14 @@ Grandmas is Verified. Categories and seasons and Products and boxes are Implemen
 | Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
 | Categories and seasons | Implemented | Public and admin routes are registered. The permanent cooked-food shipping restriction is deferred. |
 | Cart boundary | Not Started | |
-| Orders and scheduling | In Progress | DB cluster migration `1796002000004`, entities, and integration spec; PostgreSQL suite **10/10 passed** 30 Nov 2026 (`orders-database.integration.spec.ts`, including reversibility on disposable DB). HTTP/API not started; feature not **Verified** |
+| Orders and scheduling | In Progress | Stage 2 preview/create; Stage 3 list/detail and customer cancel implemented. Admin fulfillment, payments POST, webhooks, Socket.IO not started; feature not **Verified** |
 | Shipping orders | Not Started | |
 | Event orders | Not Started | |
 | Gifts | Not Started | |
 | Payments and refunds | In Progress | DB cluster (`payment_transactions`, `refunds`) implemented; APIs, gateway port, and fake adapter not started |
 | Reviews | In Progress | ADR-029 contract updated; existing order-level database/entity needs a forward migration and item-level implementation. New behavior not Verified. |
 | Subscriptions | In Progress | P1 `subscription_plans` plus P2 `subscriptions` cluster (migration `1796002000005`, entities, DB integration spec). PostgreSQL suite **15/15 passed** 30 Nov 2026 (`subscriptions-database.integration.spec.ts`, including reversibility on disposable DB). APIs and G10 `AppModule` registration pending; feature not **Verified** |
-| Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
+| Delivery reference data | Implemented | Public reference GETs including availability. `ProductLeadTimeResolver` wired. **Not Verified** for product `min_date` until Q22 E2E passes on `mouna_test`. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Not Started | |
 | Admin customers | Not Started | |

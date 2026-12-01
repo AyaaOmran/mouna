@@ -11,6 +11,7 @@ import { CreateOrdersTables1796002000004 } from '../src/database/migrations/1796
 import { CreateSubscriptionsTables1796002000005 } from '../src/database/migrations/1796002000005-CreateSubscriptionsTables.js';
 import { CreatePaymentTransactionsAndRefunds1796002000006 } from '../src/database/migrations/1796002000006-CreatePaymentTransactionsAndRefunds.js';
 import { CreateReviewsTable1796002000007 } from '../src/database/migrations/1796002000007-CreateReviewsTable.js';
+import { LinkNotificationsToSubscriptionDeliveries1796002000009 } from '../src/database/migrations/1796002000009-LinkNotificationsToSubscriptionDeliveries.js';
 import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { PERMISSION_KEYS } from '../src/modules/identity/constants/permission-keys.js';
 import { SYSTEM_SETTING_SEED } from '../src/modules/identity/constants/system-setting-seed.js';
@@ -298,11 +299,15 @@ describeIsolatedReversibility('Addresses migration reversibility (isolated datab
         const reviewsMigration = new CreateReviewsTable1796002000007();
         const paymentsMigration = new CreatePaymentTransactionsAndRefunds1796002000006();
         const subscriptionsMigration = new CreateSubscriptionsTables1796002000005();
+        const reminderLinkMigration = new LinkNotificationsToSubscriptionDeliveries1796002000009();
         const ordersMigration = new CreateOrdersTables1796002000004();
         const migration = new CreateAddressesTable1796002000001();
         let addressesRestored = true;
         let dependentsRolledBack = false;
+        let reminderLinkRolledBack = false;
         try {
+          await reminderLinkMigration.down(runner);
+          reminderLinkRolledBack = true;
           await reviewsMigration.down(runner);
           await paymentsMigration.down(runner);
           await subscriptionsMigration.down(runner);
@@ -333,6 +338,9 @@ describeIsolatedReversibility('Addresses migration reversibility (isolated datab
             await subscriptionsMigration.up(runner);
             await paymentsMigration.up(runner);
             await reviewsMigration.up(runner);
+            await reminderLinkMigration.up(runner);
+          } else if (reminderLinkRolledBack) {
+            await reminderLinkMigration.up(runner);
           }
           await runner.release();
         }

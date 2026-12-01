@@ -7,6 +7,7 @@ import dataSource from '../src/database/data-source.js';
 import { CreateSubscriptionPlansTable1796002000003 } from '../src/database/migrations/1796002000003-CreateSubscriptionPlansTable.js';
 import { CreateSubscriptionsTables1796002000005 } from '../src/database/migrations/1796002000005-CreateSubscriptionsTables.js';
 import { CreatePaymentTransactionsAndRefunds1796002000006 } from '../src/database/migrations/1796002000006-CreatePaymentTransactionsAndRefunds.js';
+import { LinkNotificationsToSubscriptionDeliveries1796002000009 } from '../src/database/migrations/1796002000009-LinkNotificationsToSubscriptionDeliveries.js';
 import {
   describeIsolatedReversibility,
   withIsolatedMigrationDatabase,
@@ -351,10 +352,14 @@ describeIsolatedReversibility(
           await runner.connect();
           const paymentsMigration = new CreatePaymentTransactionsAndRefunds1796002000006();
           const subscriptionsMigration = new CreateSubscriptionsTables1796002000005();
+          const reminderLinkMigration = new LinkNotificationsToSubscriptionDeliveries1796002000009();
           const migration = new CreateSubscriptionPlansTable1796002000003();
           let tableRestored = true;
           let dependentsRolledBack = false;
+          let reminderLinkRolledBack = false;
           try {
+            await reminderLinkMigration.down(runner);
+            reminderLinkRolledBack = true;
             await paymentsMigration.down(runner);
             await subscriptionsMigration.down(runner);
             dependentsRolledBack = true;
@@ -391,6 +396,9 @@ describeIsolatedReversibility(
             if (dependentsRolledBack) {
               await subscriptionsMigration.up(runner);
               await paymentsMigration.up(runner);
+              await reminderLinkMigration.up(runner);
+            } else if (reminderLinkRolledBack) {
+              await reminderLinkMigration.up(runner);
             }
             await runner.release();
           }

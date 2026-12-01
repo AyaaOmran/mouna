@@ -18,15 +18,23 @@ Grandmas is Verified. Categories and seasons and Products and boxes are Implemen
 | Shipping orders | Not Started | |
 | Event orders | Not Started | |
 | Gifts | Not Started | |
-| Payments and refunds | In Progress | DB cluster (`payment_transactions`, `refunds`) implemented; APIs, gateway port, and fake adapter not started |
+| Payments and refunds | In Progress | Payment initiation, status, verified webhook and subscription refunds are implemented with a development/test mock and tests passed. Real provider integration and the order refund endpoint remain pending. |
 | Reviews | In Progress | ADR-029 contract updated; existing order-level database/entity needs a forward migration and item-level implementation. New behavior not Verified. |
-| Subscriptions | In Progress | P1 `subscription_plans` plus P2 `subscriptions` cluster (migration `1796002000005`, entities, DB integration spec). PostgreSQL suite **15/15 passed** 30 Nov 2026 (`subscriptions-database.integration.spec.ts`, including reversibility on disposable DB). APIs and G10 `AppModule` registration pending; feature not **Verified** |
+| Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
 | Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Not Started | |
 | Admin customers | Not Started | |
 | Super Admin | Not Started | |
 | Static pages | Not Started | Backend has no work beyond refusing a CMS. |
+
+Feature E Subscription Plans: plan services and seven HTTP routes are implemented on branch `feature/subscription-plans`. Focused tests passed, and the latest Redis-backed full HTTP suite passed 56 tests with one opt-in auth throttling test skipped. Cross-module follow-up remains pending, so the slice is not Verified. Existing plan schema and subscription foreign key are reused.
+
+Plan input types, optional image URL nullability, and oversized-page handling were checked against Swagger. Shared validation and fallback HTTP error messages are localized in Arabic.
+
+Unavailable Grandmas and their active plans remain visible by user decision. New orders are blocked while Grandma is unavailable, while her unavailability alone does not block a new subscription to an active plan. Frontend messaging and order/subscription integration await those flows. Plan image upload works through the existing image route for an admin with both product-edit and plan-management permissions; frontend integration and plan-only upload access remain pending.
+
+The approved rule rejecting a Grandma change on a box referenced by a plan is implemented in the product update transaction. PostgreSQL product integration tests passed 6/6, and the full Redis-backed E2E run passed 56 tests with one opt-in auth throttling test skipped.
 
 Status values allowed later: In Progress, Blocked, Implemented, Verified.
 

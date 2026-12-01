@@ -30,6 +30,8 @@ import { UltraMsgSmsSender } from './auth/ultramsg-sms-sender.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 import { ActivityLogModule } from './activity-log.module.js';
+import { SubscriptionCheckoutReader } from './subscription-checkout-reader.service.js';
+import { NotificationWriter } from './notification-writer.service.js';
 
 @Module({
   imports: [
@@ -68,7 +70,9 @@ import { ActivityLogModule } from './activity-log.module.js';
     ConfiguredSmsSender,
     UltraMsgSmsSender,
     smsSenderProvider,
+    SubscriptionCheckoutReader,
+    NotificationWriter,
   ],
-  exports: [ActivityLogModule],
+  exports: [ActivityLogModule, SubscriptionCheckoutReader, NotificationWriter],
 })
 export class IdentityModule {}

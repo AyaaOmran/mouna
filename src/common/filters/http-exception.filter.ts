@@ -44,13 +44,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
         : this.getErrorCode(status);
 
     const message =
-      typeof errorBody.message === 'string'
+      status < 500 && typeof errorBody.message === 'string' && /\p{Script=Arabic}/u.test(errorBody.message)
         ? errorBody.message
-        : status >= 500
-          ? 'Internal server error'
-          : 'Request failed';
+        : this.getErrorMessage(status);
 
-    const details = Array.isArray(errorBody.details)
+    const details = status < 500 && Array.isArray(errorBody.details)
       ? errorBody.details
       : undefined;
 
@@ -85,5 +83,20 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
 
     return errorCodes[status] ?? 'HTTP_ERROR';
+  }
+
+  private getErrorMessage(status: number): string {
+    const messages: Record<number, string> = {
+      400: 'الطلب غير صالح',
+      401: 'تسجيل الدخول مطلوب',
+      403: 'ليس لديك صلاحية لتنفيذ هذا الإجراء',
+      404: 'العنصر غير موجود',
+      409: 'يتعارض الطلب مع البيانات الحالية',
+      413: 'حجم الملف كبير جداً',
+      415: 'نوع الملف غير مدعوم',
+      422: 'فشل التحقق من البيانات',
+      429: 'طلبات كثيرة جداً، حاول مرة أخرى لاحقاً',
+    };
+    return messages[status] ?? (status >= 500 ? 'حدث خطأ في الخادم' : 'تعذر تنفيذ الطلب');
   }
 }

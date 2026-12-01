@@ -6,9 +6,12 @@ import { OrderItem } from './entities/order-item.entity.js';
 import { OrderShippingDetail } from './entities/order-shipping-detail.entity.js';
 import { OrderStatusHistory } from './entities/order-status-history.entity.js';
 import { Order } from './entities/order.entity.js';
+import { IdentityModule } from '../identity/identity.module.js';
+import { OrderPaymentService } from './order-payment.service.js';
 
 @Module({
   imports: [
+    IdentityModule,
     TypeOrmModule.forFeature([
       Order,
       OrderItem,
@@ -18,5 +21,7 @@ import { Order } from './entities/order.entity.js';
       OrderStatusHistory,
     ]),
   ],
+  providers: [OrderPaymentService],
+  exports: [OrderPaymentService],
 })
 export class OrdersModule {}

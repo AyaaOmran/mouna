@@ -12,6 +12,7 @@ import { GrandmasService } from '../grandmas/grandmas.service.js';
 import type { RequireFieldPermission } from '../identity/admin-field-permission.js';
 import { SeasonService } from './season.service.js';
 import { StoreDate } from '../../common/store-date.service.js';
+import { PlanBoxReferenceService } from '../subscriptions/plan-box-reference.service.js';
 
 export type ProductInput = ProductFulfillmentInput & {
   grandma_id: number; category_id: number; season_id?: number | null; name: string; description?: string | null;
@@ -31,7 +32,17 @@ export class ProductsService {
     private readonly grandmas: GrandmasService,
     private readonly seasons: SeasonService,
     private readonly storeDate: StoreDate,
+    private readonly planBoxes: PlanBoxReferenceService,
   ) {}
+
+  async boxBelongsToGrandma(manager: EntityManager, boxId: number, grandmaId: number): Promise<boolean> {
+    const product = await manager.getRepository(Product).createQueryBuilder('product')
+      .innerJoin(Box, 'box', 'box.product_id = product.id')
+      .where('product.id = :boxId AND product.grandma_id = :grandmaId', { boxId, grandmaId })
+      .setLock('pessimistic_read', undefined, ['product'])
+      .getOne();
+    return product !== null;
+  }
 
   async save(input: ProductInput, audit: ProductAudit, id?: number, requireFieldPermission?: RequireFieldPermission): Promise<Product> {
     new ProductRulesService().validate(input);
@@ -47,6 +58,15 @@ export class ProductsService {
         if (input.status !== 'draft') await checkPermission(manager, 'products.manage_availability_publish');
       }
       if (id !== undefined) {
+        const changesGrandma = product.grandma_id !== input.grandma_id;
+        if ((changesGrandma || !input.box) && await this.planBoxes.isReferenced(manager, product.id)) {
+          throw new UnprocessableEntityException({
+            code: 'VALIDATION_ERROR',
+            message: changesGrandma
+              ? 'لا يمكن تغيير الجدة لأن الصندوق مرتبط بخطة اشتراك'
+              : 'لا يمكن إزالة الصندوق لأنه مرتبط بخطة اشتراك',
+          });
+        }
         const currentStock = product.stock == null ? null : Number(product.stock);
         if (Number(product.price) !== input.price || currentStock !== (input.stock ?? null)) {
           await checkPermission(manager, 'products.manage_price_stock');

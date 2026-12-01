@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import Joi from 'joi';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { BullModule } from '@nestjs/bullmq';
 import { RedisThrottlerStorage } from './common/throttler-redis.storage.js';
 import {
   createDataSourceOptions,
@@ -17,6 +18,7 @@ import { GrandmasModule } from './modules/grandmas/grandmas.module.js';
 import { ProductsModule } from './modules/catalog/products.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
+import { SubscriptionRemindersModule } from './modules/identity/subscription-reminders.module.js';
 
 const environmentSchema = databaseJoiSchema
   .append({
@@ -25,6 +27,12 @@ const environmentSchema = databaseJoiSchema
     JWT_ACCESS_SECRET: Joi.string().min(32).required(),
     REDIS_URL: Joi.string().uri().required(),
     SMS_PROVIDER: Joi.string().valid('console', 'ultramsg').required(),
+    PAYMENT_PROVIDER: Joi.string().valid('unconfigured', 'mock').default('unconfigured'),
+    MOCK_PAYMENT_SECRET: Joi.string().min(32).when('PAYMENT_PROVIDER', {
+      is: 'mock',
+      then: Joi.required(),
+      otherwise: Joi.optional(),
+    }),
     ULTRAMSG_TOKEN: Joi.string().when('SMS_PROVIDER', {
       is: 'ultramsg',
       then: Joi.required(),
@@ -45,6 +53,7 @@ const environmentSchema = databaseJoiSchema
       return helpers.error('any.invalid');
     }
     if (environment.NODE_ENV === 'production') {
+      if (environment.PAYMENT_PROVIDER === 'mock') return helpers.error('any.invalid');
       const mediaUrl = new URL(environment.MEDIA_DELIVERY_ORIGIN);
       if (
         environment.STORAGE_PROVIDER !== 's3' ||
@@ -63,6 +72,24 @@ const environmentSchema = databaseJoiSchema
       envFilePath:
         process.env.NODE_ENV === 'test' ? ['.env.test', '.env'] : ['.env'],
       validationSchema: environmentSchema,
+    }),
+
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => {
+        const url = new URL(config.getOrThrow<string>('REDIS_URL'));
+        const database = url.pathname.slice(1);
+        return {
+          connection: {
+            host: url.hostname,
+            port: Number(url.port || 6379),
+            ...(url.username ? { username: decodeURIComponent(url.username) } : {}),
+            ...(url.password ? { password: decodeURIComponent(url.password) } : {}),
+            ...(database ? { db: Number(database) } : {}),
+            ...(url.protocol === 'rediss:' ? { tls: {} } : {}),
+          },
+        };
+      },
     }),
 
     ThrottlerModule.forRootAsync({
@@ -108,6 +135,7 @@ const environmentSchema = databaseJoiSchema
     ProductsModule,
     OrdersModule,
     SubscriptionsModule,
+    SubscriptionRemindersModule,
   ],
 })
 export class AppModule {}

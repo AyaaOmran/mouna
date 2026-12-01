@@ -20,6 +20,10 @@ Admin with `products.*` keys.
 
 One price and one sale unit. No variants. Made to order requires lead time and scheduling. Shipping channel is forbidden when the product category disallows shipping. Box stock is independent of contents. A box uses its own category and channel for shipping; each referenced product item must also be shippable. Free-text items describe contents and do not represent separately fulfilled catalog products, so the box category and channel determine their shipping eligibility. Ratings are 1 to 5 and are not stored on the product.
 
+An administrator cannot change a box's Grandma while a subscription plan references that box. The plan must first be changed to use another suitable box.
+
+A referenced box also cannot have its box extension removed while a subscription plan uses it. The product update returns a validation error.
+
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 
 ## 6. User workflows

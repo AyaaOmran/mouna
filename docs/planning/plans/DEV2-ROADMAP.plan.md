@@ -1,5 +1,9 @@
 # MONAT Developer 2 roadmap
 
+## 1 December 2026 unavailable-Grandma decision
+
+The user clarified that unavailable Grandmas and their active subscription plans remain public. The frontend should show «الجدة غير متوفرة مؤقتاً» on Grandma and plan pages. New orders are blocked while the Grandma is unavailable, but her unavailability alone does not block a new subscription to an active plan. Existing orders and subscriptions continue. This supersedes earlier U6 statements that describe plan visibility as undecided. Frontend and write-flow implementation remain pending. Swagger M-20 still describes this as open and is unchanged at the user's direction.
+
 ## 1 December 2026 review-contract amendment (ADR-029)
 
 The current contract is optional per-product/order-item reviews: submit any nonempty subset through POST /orders/{orderId}/reviews, once per item, before the first delivered timestamp plus 7 days. Each item has independent stars and an optional comment. Remaining items can be reviewed later within that window. Grandma ratings are removed. Earlier order-level review and grandma-aggregate descriptions in this historical document are superseded. Existing database code still requires a forward migration and implementation changes; this amendment does not claim feature verification.

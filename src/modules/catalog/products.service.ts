@@ -1,5 +1,5 @@
 import { pageResult } from '../../common/pagination.js';
-import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, type EntityManager } from 'typeorm';
 import { Product } from './entities/product.entity.js';
@@ -21,6 +21,32 @@ export type ProductInput = ProductFulfillmentInput & {
 };
 
 export type ProductAudit = (manager: EntityManager, entity: Product | ProductImage) => Promise<void>;
+
+/** Product row snapshot for checkout (order transaction), not an HTTP response DTO. */
+export type CheckoutProductSnapshot = {
+  id: number;
+  name: string;
+  price: number;
+  stock: number | null;
+  status: Product['status'];
+  fulfillment_type: Product['fulfillment_type'];
+  lead_time_days: number | null;
+  allow_scheduling: boolean;
+  channel_regular: boolean;
+  channel_shipping: boolean;
+  channel_event: boolean;
+  grandma_id: number;
+  grandma_name: string;
+  grandma_status: 'pending' | 'active' | 'unavailable';
+  category_id: number;
+  category_allows_shipping: boolean;
+  is_box: boolean;
+};
+
+export type CheckoutStockLine = {
+  productId: number;
+  quantity: number;
+};
 
 @Injectable()
 export class ProductsService {
@@ -166,6 +192,177 @@ export class ProductsService {
       await audit(manager, image);
       await repository.remove(image);
     });
+  }
+
+  /**
+   * Read-only product snapshots for checkout preview (no row locks, no writes).
+   */
+  async loadForCheckoutPreview(
+    productIds: readonly number[],
+  ): Promise<CheckoutProductSnapshot[]> {
+    const sortedIds = [...new Set(productIds)].sort((a, b) => a - b);
+    if (!sortedIds.length) {
+      return [];
+    }
+    const products = await this.products.find({
+      where: sortedIds.map((id) => ({ id })),
+      relations: { grandma: true, category: true },
+    });
+    const byId = new Map(products.map((product) => [product.id, product]));
+    for (const id of sortedIds) {
+      if (!byId.has(id)) {
+        throw this.notFound();
+      }
+    }
+    const boxRows = await this.dataSource.getRepository(Box).find({
+      where: sortedIds.map((product_id) => ({ product_id })),
+      select: { product_id: true },
+    });
+    const boxProductIds = new Set(boxRows.map((row) => row.product_id));
+    return sortedIds.map((id) => {
+      const product = byId.get(id)!;
+      return this.toCheckoutSnapshot(product, boxProductIds.has(product.id));
+    });
+  }
+
+  /**
+   * Locks requested products in ascending id order inside the caller's transaction.
+   * Throws when any id is missing; never skips silently.
+   */
+  async loadForCheckout(
+    manager: EntityManager,
+    productIds: readonly number[],
+  ): Promise<CheckoutProductSnapshot[]> {
+    const sortedIds = [...new Set(productIds)].sort((a, b) => a - b);
+    if (!sortedIds.length) {
+      return [];
+    }
+    const repository = manager.getRepository(Product);
+    const products: Product[] = [];
+    for (const id of sortedIds) {
+      const product = await repository.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+        relations: { grandma: true, category: true },
+      });
+      if (!product) {
+        throw this.notFound();
+      }
+      products.push(product);
+    }
+    const boxRows = await manager.getRepository(Box).find({
+      where: sortedIds.map((product_id) => ({ product_id })),
+      select: { product_id: true },
+    });
+    const boxProductIds = new Set(boxRows.map((row) => row.product_id));
+    return products.map((product) =>
+      this.toCheckoutSnapshot(product, boxProductIds.has(product.id)),
+    );
+  }
+
+  private toCheckoutSnapshot(
+    product: Product,
+    isBox: boolean,
+  ): CheckoutProductSnapshot {
+    return {
+      id: product.id,
+      name: product.name,
+      price: Number(product.price),
+      stock: product.stock == null ? null : Number(product.stock),
+      status: product.status,
+      fulfillment_type: product.fulfillment_type,
+      lead_time_days: product.lead_time_days,
+      allow_scheduling: product.allow_scheduling,
+      channel_regular: product.channel_regular,
+      channel_shipping: product.channel_shipping,
+      channel_event: product.channel_event,
+      grandma_id: product.grandma_id,
+      grandma_name: product.grandma.name,
+      grandma_status: product.grandma.status,
+      category_id: product.category_id,
+      category_allows_shipping: product.category.allows_shipping,
+      is_box: isBox,
+    };
+  }
+
+  /**
+   * Decrements ready-product and box stock inside the caller's transaction.
+   * Made-to-order lines do not change stock.
+   */
+  async reserveStockForOrder(
+    manager: EntityManager,
+    lines: readonly CheckoutStockLine[],
+  ): Promise<void> {
+    await this.applyStockDelta(manager, lines, -1);
+  }
+
+  /**
+   * Restores reserved quantities inside the caller's transaction.
+   * Made-to-order lines do not change stock.
+   */
+  async restoreStockForOrder(
+    manager: EntityManager,
+    lines: readonly CheckoutStockLine[],
+  ): Promise<void> {
+    await this.applyStockDelta(manager, lines, 1);
+  }
+
+  private async applyStockDelta(
+    manager: EntityManager,
+    lines: readonly CheckoutStockLine[],
+    direction: -1 | 1,
+  ): Promise<void> {
+    const totals = new Map<number, number>();
+    for (const line of lines) {
+      if (!Number.isFinite(line.quantity) || line.quantity <= 0) {
+        throw this.invalid();
+      }
+      totals.set(line.productId, (totals.get(line.productId) ?? 0) + line.quantity);
+    }
+    const sortedIds = [...totals.keys()].sort((a, b) => a - b);
+    const repository = manager.getRepository(Product);
+    for (const id of sortedIds) {
+      const product = await repository.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!product) {
+        throw this.notFound();
+      }
+      if (product.fulfillment_type === 'made_to_order') {
+        continue;
+      }
+      const delta = totals.get(id)!;
+      const current = product.stock == null ? 0 : Number(product.stock);
+      const next = direction === -1 ? current - delta : current + delta;
+      if (direction === -1 && next < 0) {
+        throw new ConflictException({
+          code: 'OUT_OF_STOCK',
+          message: 'الكمية المطلوبة غير متوفرة في المخزون',
+        });
+      }
+      const stockRef = product.stock ?? '0';
+      product.stock = this.formatNumericQuantity(next, stockRef, String(delta));
+      await repository.save(product);
+    }
+  }
+
+  /** Persists a numeric quantity without JavaScript float noise (PostgreSQL `numeric`). */
+  private formatNumericQuantity(value: number, ...referenceDecimals: string[]): string {
+    const maxDp = Math.max(
+      0,
+      ...referenceDecimals.map((ref) => {
+        const dot = ref.indexOf('.');
+        return dot === -1 ? 0 : ref.length - dot - 1;
+      }),
+    );
+    if (maxDp === 0) {
+      return String(Math.round(value));
+    }
+    const factor = 10 ** maxDp;
+    const rounded = Math.round(value * factor) / factor;
+    const fixed = rounded.toFixed(maxDp);
+    return fixed.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') || '0';
   }
 
   private notFound(): NotFoundException {

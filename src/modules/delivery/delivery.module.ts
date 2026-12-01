@@ -5,7 +5,9 @@ import { DeliveryAvailabilityController } from './delivery-availability.controll
 import { DeliveryAvailabilityService } from './delivery-availability.service.js';
 import { DeliveryZonesController } from './delivery-zones.controller.js';
 import { DeliveryReferenceService } from './delivery-reference.service.js';
+import { Product } from '../catalog/entities/product.entity.js';
 import { DeliveryPeriod } from './entities/delivery-period.entity.js';
+import { ProductLeadTimeResolver } from './product-lead-time.resolver.js';
 import { DeliverySetting } from './entities/delivery-setting.entity.js';
 import { DeliveryZone } from './entities/delivery-zone.entity.js';
 import { ShippingCountriesController } from './shipping-countries.controller.js';
@@ -18,6 +20,7 @@ import { ShippingCountry } from './entities/shipping-country.entity.js';
       ShippingCountry,
       DeliveryPeriod,
       DeliverySetting,
+      Product,
     ]),
   ],
   controllers: [
@@ -25,7 +28,11 @@ import { ShippingCountry } from './entities/shipping-country.entity.js';
     ShippingCountriesController,
     DeliveryAvailabilityController,
   ],
-  providers: [DeliveryReferenceService, DeliveryAvailabilityService],
+  providers: [
+    DeliveryReferenceService,
+    DeliveryAvailabilityService,
+    ProductLeadTimeResolver,
+  ],
   exports: [DeliveryReferenceService, DeliveryAvailabilityService],
 })
 export class DeliveryModule {}

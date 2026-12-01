@@ -70,6 +70,6 @@ import { ActivityLogModule } from './activity-log.module.js';
     UltraMsgSmsSender,
     smsSenderProvider,
   ],
-  exports: [ActivityLogModule],
+  exports: [ActivityLogModule, AddressesService],
 })
 export class IdentityModule {}

@@ -34,7 +34,7 @@ The gateway vendor is not selected. The port is `PaymentGateway`. Production pay
 
 ## ADR-006 Cancellation and subscription refunds
 
-Customers cancel regular or scheduled orders only in `pending` or `confirmed`, and shipping or event orders only in `pending`. Later changes are admin-only. Electronic refunds are manual admin records.
+Customers cancel regular, scheduled, shipping, or event orders only while `status = pending`. Once an order is `confirmed` or later, customer cancellation is not allowed; admins may cancel (with reason and manual refund when paid). Cancellation eligibility depends on order status, not elapsed time. There is no `cancel_deadline` policy in v1 (`cancel_deadline` is returned as `null`). Electronic refunds are manual admin records.
 
 **Amended by ADR-020:** `awaiting_payment` no longer exists. Shipping and event orders are cancellable only while `pending`; confirmation requires `payment_status = paid`.
 

@@ -41,7 +41,7 @@ Public reference GETs (global prefix `/api/v1`):
 | `GET /delivery-zones` | Implemented (Stage 5) |
 | `GET /shipping-countries` | Implemented (Stage 5) |
 | `GET /payment-methods` | Implemented (Stage 5; `PaymentsModule`) |
-| `GET /delivery/availability` | Implemented (Stage 6); product lead time incomplete (Q22) |
+| `GET /delivery/availability` | Implemented (Stage 6); product lead time wired — **Verified** pending E2E (Q22) |
 
 Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes follow [swagger.yaml](../api/swagger.yaml) contract 3.0.0.
 
@@ -80,7 +80,7 @@ Changing a zone or country fee does not rewrite existing order snapshots.
 - **Empty periods:** dates with zero qualifying periods appear with `periods: []`.
 - **Period order:** `id ASC` within each date.
 - **`earliest`:** first qualifying date and first qualifying period by that order; **nullable** when none qualify in the window.
-- **`min_date`:** `Damascus today + maxLeadTimeDays`. Until Q22 is closed, the service passes **`maxLeadTimeDays = 0`** always.
+- **`min_date`:** `Damascus today + maxLeadTimeDays`, where `maxLeadTimeDays` is the maximum `lead_time_days` among persisted products matching the requested `product_ids` (ADR-021). Invalid or missing ids contribute `0`. Omitted `product_ids` yields `maxLeadTimeDays = 0`. Product **status** is not filtered unless a future business rule says otherwise (Q22 policy note).
 
 ## 14. Failure scenarios
 
@@ -102,11 +102,11 @@ Unit: nearest-date calculation across the lead-time floor and the preparation mi
 | `npx vitest run --config ./vitest.config.e2e.ts test/delivery-availability.e2e-spec.ts` | 9 passed on `mouna_test` |
 | `npm run build` | Exit 0 |
 
-Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md). Full ADR-021 product lead time remains blocked by Q22.
+Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md). Product-aware lead time is implemented; **Verified** for availability waits on the real-product E2E in `test/delivery-availability.e2e-spec.ts` (Q22).
 
 ## 17. Implementation status
 
-**Implemented** — public checkout reference GETs including `GET /delivery/availability` (pure calculator + HTTP). **Not Verified** for product-specific `min_date` until Q22 closes and Catalog wires `lead_time_days`. Swagger operation text still describes product lead times; runtime behavior is temporarily reduced (see §19).
+**Implemented** — public checkout reference GETs including `GET /delivery/availability` (calculator + `ProductLeadTimeResolver` + HTTP). **Not Verified** for product-specific `min_date` until the real-product E2E passes on `mouna_test` (Q22).
 
 ## 18. Progress
 
@@ -120,9 +120,8 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md). F
 
 No capacity per period. No admin screen; adding one needs a new ADR.
 
-**Product-specific availability is not complete:**
+**Product-specific availability (Q22):**
 
-- `product_ids` is **accepted and validated** (string ids, max 50).
-- **`product_ids` does not affect `min_date`**; `maxLeadTimeDays` is **always 0** in `DeliveryAvailabilityService`.
-- Made-to-order carts cannot rely on this endpoint for accurate lead floors until **Product/Catalog** provides `ProductLeadTimeResolver` (Q22).
-- OpenAPI `GET /delivery/availability` description still states longest `lead_time_days` from products; that is the target contract, not current behavior.
+- **Contract:** `product_ids` (validated, max 50) drives `min_date` via the longest `lead_time_days` among matching catalog rows.
+- **Runtime:** `ProductLeadTimeResolver` loads `lead_time_days` by id (max over rows; null → 0). Not **Verified** until E2E confirms against a persisted product.
+- **Undocumented policy:** whether `draft` / `hidden` products should be excluded from lead-time aggregation has no authoritative rule; resolver currently does not filter by `status`.

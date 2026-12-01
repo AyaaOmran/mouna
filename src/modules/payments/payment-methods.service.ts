@@ -20,4 +20,12 @@ export class PaymentMethodsService {
     });
     return rows.map(toPaymentMethodResponse);
   }
+
+  async findActiveById(id: number): Promise<PaymentMethod | null> {
+    const row = await this.paymentMethods.findOne({ where: { id } });
+    if (!row?.isActive) {
+      return null;
+    }
+    return row;
+  }
 }

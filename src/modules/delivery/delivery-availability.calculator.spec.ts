@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeDeliveryAvailability } from './delivery-availability.calculator.js';
+import {
+  computeDeliveryAvailability,
+  isScheduledDeliverySlotAvailable,
+} from './delivery-availability.calculator.js';
 import {
   addCalendarDays,
   getDamascusCalendarDate,
@@ -277,5 +280,45 @@ describe('resolveAvailabilityWindow', () => {
       rangeStart: '2026-06-17',
       rangeEnd: '2026-06-30',
     });
+  });
+});
+
+describe('isScheduledDeliverySlotAvailable', () => {
+  const morning = samplePeriods[0]!;
+
+  it('rejects a delivery date before the lead-time floor', () => {
+    const now = new Date('2026-06-15T08:00:00.000Z');
+    expect(
+      isScheduledDeliverySlotAvailable({
+        now,
+        maxLeadTimeDays: 3,
+        minPreparationHours: 0,
+        deliveryDate: '2026-06-17',
+        period: morning,
+      }),
+    ).toBe(false);
+  });
+
+  it('respects min_preparation_hours against period start in Damascus local time', () => {
+    const now = new Date('2026-06-15T08:00:00.000Z');
+    const tomorrow = addCalendarDays(getDamascusCalendarDate(now), 1);
+    expect(
+      isScheduledDeliverySlotAvailable({
+        now,
+        maxLeadTimeDays: 0,
+        minPreparationHours: 4,
+        deliveryDate: tomorrow,
+        period: morning,
+      }),
+    ).toBe(true);
+    expect(
+      isScheduledDeliverySlotAvailable({
+        now,
+        maxLeadTimeDays: 0,
+        minPreparationHours: 4,
+        deliveryDate: getDamascusCalendarDate(now),
+        period: morning,
+      }),
+    ).toBe(false);
   });
 });

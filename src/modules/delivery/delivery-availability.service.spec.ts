@@ -5,20 +5,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as calculator from './delivery-availability.calculator.js';
 import { DeliveryAvailabilityService } from './delivery-availability.service.js';
+import { ProductLeadTimeResolver } from './product-lead-time.resolver.js';
 import { AvailabilityWindowTooLargeError } from './delivery-availability.window.js';
 import { DeliveryPeriod } from './entities/delivery-period.entity.js';
 import { DeliverySetting } from './entities/delivery-setting.entity.js';
 
 describe('DeliveryAvailabilityService', () => {
   let service: DeliveryAvailabilityService;
-  let periodsRepo: { find: ReturnType<typeof vi.fn> };
+  let periodsRepo: { find: ReturnType<typeof vi.fn>; findOne: ReturnType<typeof vi.fn> };
   let settingsRepo: { findOne: ReturnType<typeof vi.fn> };
   let computeSpy: ReturnType<typeof vi.spyOn>;
+  let leadTimeResolver: { resolveMaxLeadTimeDays: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
-    periodsRepo = { find: vi.fn() };
+    periodsRepo = { find: vi.fn(), findOne: vi.fn() };
     settingsRepo = { findOne: vi.fn() };
     computeSpy = vi.spyOn(calculator, 'computeDeliveryAvailability');
+    leadTimeResolver = { resolveMaxLeadTimeDays: vi.fn().mockResolvedValue(0) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -30,6 +33,10 @@ describe('DeliveryAvailabilityService', () => {
         {
           provide: getRepositoryToken(DeliverySetting),
           useValue: settingsRepo,
+        },
+        {
+          provide: ProductLeadTimeResolver,
+          useValue: leadTimeResolver,
         },
       ],
     }).compile();
@@ -87,23 +94,70 @@ describe('DeliveryAvailabilityService', () => {
     );
   });
 
-  it('ignores product_ids for lead time and always passes maxLeadTimeDays 0', async () => {
+  it('passes resolved product lead time into the calculator', async () => {
     vi.setSystemTime(new Date('2026-06-15T08:00:00.000Z'));
     settingsRepo.findOne.mockResolvedValue(
       Object.assign(new DeliverySetting(), { id: 1, minPreparationHours: 4 }),
     );
     periodsRepo.find.mockResolvedValue([]);
+    leadTimeResolver.resolveMaxLeadTimeDays.mockResolvedValue(3);
     computeSpy.mockReturnValue({
-      min_date: '2026-06-15',
+      min_date: '2026-06-18',
       earliest: null,
       dates: [],
     });
 
     await service.getAvailability({ product_ids: ['99', '100'] });
 
+    expect(leadTimeResolver.resolveMaxLeadTimeDays).toHaveBeenCalledWith([
+      '99',
+      '100',
+    ]);
     expect(computeSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ maxLeadTimeDays: 0 }),
+      expect.objectContaining({ maxLeadTimeDays: 3 }),
     );
+  });
+
+  it('getAvailabilityForMaxLeadTime uses the caller-supplied lead time', async () => {
+    vi.setSystemTime(new Date('2026-06-15T08:00:00.000Z'));
+    settingsRepo.findOne.mockResolvedValue(
+      Object.assign(new DeliverySetting(), { id: 1, minPreparationHours: 4 }),
+    );
+    periodsRepo.find.mockResolvedValue([]);
+    computeSpy.mockReturnValue({
+      min_date: '2026-06-18',
+      earliest: null,
+      dates: [],
+    });
+
+    await service.getAvailabilityForMaxLeadTime(3, {});
+
+    expect(leadTimeResolver.resolveMaxLeadTimeDays).not.toHaveBeenCalled();
+    expect(computeSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ maxLeadTimeDays: 3 }),
+    );
+  });
+
+  it('isScheduledDeliverySlotAvailable returns false before the lead-time floor', async () => {
+    vi.setSystemTime(new Date('2026-06-15T08:00:00.000Z'));
+    settingsRepo.findOne.mockResolvedValue(
+      Object.assign(new DeliverySetting(), { id: 1, minPreparationHours: 4 }),
+    );
+    periodsRepo.findOne.mockResolvedValue(
+      Object.assign(new DeliveryPeriod(), {
+        id: 1,
+        startTime: '10:00:00',
+        endTime: '13:00:00',
+      }),
+    );
+
+    const available = await service.isScheduledDeliverySlotAvailable(
+      '2026-06-16',
+      1,
+      3,
+    );
+
+    expect(available).toBe(false);
   });
 
   it('throws NOT_FOUND when the delivery setting singleton is missing', async () => {

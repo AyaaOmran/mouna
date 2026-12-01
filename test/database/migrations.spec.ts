@@ -16,7 +16,9 @@ import {
   validateDatabaseEnvironment,
 } from '../../src/database/database.config.js';
 
-type SpawnResult = ReturnType<typeof spawnSync>;
+import type { SpawnSyncReturns } from 'node:child_process';
+
+type SpawnResult = SpawnSyncReturns<string>;
 
 const syntheticEnvironment = {
   NODE_ENV: 'development',

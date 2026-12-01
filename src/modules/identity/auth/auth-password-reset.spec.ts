@@ -16,6 +16,7 @@ describe('AuthService password reset', () => {
       delete: vi.fn().mockResolvedValue(undefined),
       create: vi.fn((value) => value),
       save: vi.fn(async (value) => value),
+      remove: vi.fn().mockResolvedValue(undefined),
       findOne: vi.fn().mockResolvedValue(null),
     };
     const refreshRepository = {
@@ -39,6 +40,7 @@ describe('AuthService password reset', () => {
       save: vi.fn(async (value) => value),
     };
     const transactionOtpRepository = {
+      findOne: otpRepository.findOne,
       create: vi.fn((value) => value),
       save: vi.fn(async (value) => value),
     };
@@ -116,7 +118,7 @@ describe('AuthService password reset', () => {
       phone: '+963900000000', code: '654321',
     })).rejects.toBeInstanceOf(BadRequestException);
 
-    expect(mocks.otpRepository.save).toHaveBeenCalledWith(expect.objectContaining({ attempt_count: 2 }));
+    expect(mocks.transactionOtpRepository.save).toHaveBeenCalledWith(expect.objectContaining({ attempt_count: 2 }));
   });
 
   it('rejects expired or sixth-attempt reset OTPs', async () => {

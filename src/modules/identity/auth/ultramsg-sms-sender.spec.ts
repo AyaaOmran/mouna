@@ -38,6 +38,12 @@ describe('UltraMsgSmsSender', () => {
     expect(body.get('body')).toBe('رمز التحقق: 123456');
   });
 
+  it('fails closed when required configuration is missing', async () => {
+    const config = { get: vi.fn(() => '') } as unknown as ConfigService;
+    await expect(new UltraMsgSmsSender(config).send('+963900000000', 'رمز التحقق'))
+      .rejects.toMatchObject({ response: { code: 'SMS_DELIVERY_FAILED' } });
+  });
+
   it('throws for a non-2xx HTTP response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: false,

@@ -17,6 +17,7 @@ describe('AuthService registration', () => {
       delete: vi.fn().mockResolvedValue(undefined),
       create: vi.fn((value) => value),
       save: vi.fn(async (value) => value),
+      remove: vi.fn().mockResolvedValue(undefined),
       findOne: vi.fn().mockResolvedValue(challenge ?? null),
     };
     const passwordService = { hash: vi.fn().mockResolvedValue('$argon2id$hash') };
@@ -42,6 +43,7 @@ describe('AuthService registration', () => {
       save: vi.fn(async (value) => value),
     };
     const otpRepositoryInTransaction = {
+      findOne: otpRepository.findOne,
       save: vi.fn(async (value) => value),
     };
     const dataSource = {
@@ -107,6 +109,17 @@ describe('AuthService registration', () => {
     expect(new Date(result.expires_at).getTime()).toBeGreaterThan(expiresBefore);
   });
 
+  it('removes the OTP challenge when SMS delivery fails closed', async () => {
+    const mocks = createMocks();
+    mocks.smsSender.send.mockRejectedValue({ response: { code: 'SMS_PROVIDER_UNAVAILABLE' } });
+
+    await expect(mocks.service.register({
+      first_name: 'سارة', last_name: 'علي', phone: '+963900000000',
+      password: 'password123', confirm_password: 'password123', accept_terms: true,
+    })).rejects.toBeDefined();
+    expect(mocks.otpRepository.remove).toHaveBeenCalledOnce();
+  });
+
   it('rejects a duplicate phone with conflict', async () => {
     const mocks = createMocks();
     mocks.userRepository.findOne.mockResolvedValue({ id: 1, phone: '+963900000000' });
@@ -130,7 +143,7 @@ describe('AuthService registration', () => {
 
     await expect(mocks.service.verifyRegistrationOtp({ phone: '+963900000000', code: '654321' }))
       .rejects.toBeInstanceOf(BadRequestException);
-    expect(mocks.otpRepository.save).toHaveBeenCalledWith(expect.objectContaining({ attempt_count: 2 }));
+    expect(mocks.otpRepositoryInTransaction.save).toHaveBeenCalledWith(expect.objectContaining({ attempt_count: 2 }));
   });
 
   it('rejects the sixth attempt', async () => {

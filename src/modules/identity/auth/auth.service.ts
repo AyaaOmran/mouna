@@ -71,7 +71,7 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     const passwordHash = await this.passwordService.hash(dto.password);
 
-    await this.otpRepository.save(
+    const challenge = await this.otpRepository.save(
       this.otpRepository.create({
         purpose: OtpPurpose.REGISTER,
         phone: dto.phone,
@@ -86,39 +86,45 @@ export class AuthService {
       }),
     );
 
-    await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+    try {
+      await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+    } catch (error) {
+      await this.otpRepository.remove(challenge);
+      throw error;
+    }
 
     return { phone: dto.phone, expires_at: expiresAt.toISOString() };
   }
 
   async verifyRegistrationOtp(dto: OtpVerifyRequest): Promise<AuthResponse> {
-    const challenge = await this.otpRepository.findOne({
-      where: {
-        phone: dto.phone,
-        purpose: OtpPurpose.REGISTER,
-        consumed_at: IsNull(),
-      },
-      order: { created_at: 'DESC' },
-    });
-
-    if (!challenge || challenge.expires_at <= new Date()) {
-      throw this.invalidOtp();
-    }
-
-    if (challenge.attempt_count >= 5) {
-      throw this.invalidOtp();
-    }
-
-    if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
-      challenge.attempt_count += 1;
-      await this.otpRepository.save(challenge);
-      throw this.invalidOtp();
-    }
-
     return this.dataSource.transaction(async (manager) => {
       const userRepository = manager.getRepository(User);
       const refreshRepository = manager.getRepository(RefreshToken);
       const otpRepository = manager.getRepository(OtpChallenge);
+
+      const challenge = await otpRepository.findOne({
+        where: {
+          phone: dto.phone,
+          purpose: OtpPurpose.REGISTER,
+          consumed_at: IsNull(),
+        },
+        order: { created_at: 'DESC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!challenge || challenge.expires_at <= new Date()) {
+        throw this.invalidOtp();
+      }
+
+      if (challenge.attempt_count >= 5) {
+        throw this.invalidOtp();
+      }
+
+      if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
+        challenge.attempt_count += 1;
+        await otpRepository.save(challenge);
+        throw this.invalidOtp();
+      }
 
       const user = await userRepository.save(
         userRepository.create({
@@ -322,7 +328,7 @@ export class AuthService {
       });
 
       const code = this.otpService.generateCode();
-      await this.otpRepository.save(
+      const challenge = await this.otpRepository.save(
         this.otpRepository.create({
           purpose: OtpPurpose.PASSWORD_RESET,
           phone: dto.phone,
@@ -334,7 +340,12 @@ export class AuthService {
         }),
       );
 
-      await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+      try {
+        await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+      } catch (error) {
+        await this.otpRepository.remove(challenge);
+        throw error;
+      }
     }
 
     return { phone: dto.phone, expires_at: expiresAt.toISOString() };
@@ -343,33 +354,33 @@ export class AuthService {
   async verifyPasswordResetOtp(
     dto: OtpVerifyRequest,
   ): Promise<{ reset_token: string }> {
-    const challenge = await this.otpRepository.findOne({
-      where: {
-        phone: dto.phone,
-        purpose: OtpPurpose.PASSWORD_RESET,
-        consumed_at: IsNull(),
-      },
-      order: { created_at: 'DESC' },
-    });
-
-    if (!challenge || challenge.expires_at <= new Date()) {
-      throw this.invalidOtp();
-    }
-
-    if (challenge.attempt_count >= 5) {
-      throw this.invalidOtp();
-    }
-
-    if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
-      challenge.attempt_count += 1;
-      await this.otpRepository.save(challenge);
-      throw this.invalidOtp();
-    }
-
     const resetToken = this.tokenService.generateResetToken();
 
     await this.dataSource.transaction(async (manager) => {
       const otpRepository = manager.getRepository(OtpChallenge);
+      const challenge = await otpRepository.findOne({
+        where: {
+          phone: dto.phone,
+          purpose: OtpPurpose.PASSWORD_RESET,
+          consumed_at: IsNull(),
+        },
+        order: { created_at: 'DESC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!challenge || challenge.expires_at <= new Date()) {
+        throw this.invalidOtp();
+      }
+
+      if (challenge.attempt_count >= 5) {
+        throw this.invalidOtp();
+      }
+
+      if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
+        challenge.attempt_count += 1;
+        await otpRepository.save(challenge);
+        throw this.invalidOtp();
+      }
 
       challenge.consumed_at = new Date();
       await otpRepository.save(challenge);

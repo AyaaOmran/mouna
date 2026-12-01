@@ -26,6 +26,10 @@ const environmentSchema = databaseJoiSchema
     JWT_ACCESS_SECRET: Joi.string().min(32).required(),
     REDIS_URL: Joi.string().uri().required(),
     SMS_PROVIDER: Joi.string().valid('console', 'ultramsg').required(),
+    ULTRAMSG_INSTANCE_ID: Joi.string().when('SMS_PROVIDER', {
+      is: 'ultramsg',
+      then: Joi.required(),
+    }),
     ULTRAMSG_TOKEN: Joi.string().when('SMS_PROVIDER', {
       is: 'ultramsg',
       then: Joi.required(),

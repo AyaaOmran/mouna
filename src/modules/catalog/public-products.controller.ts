@@ -1,0 +1,34 @@
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsInt, Max, Min } from 'class-validator';
+import { Public } from '../../common/decorators/public.decorator.js';
+import { PublicProductsQuery } from './public-products-query.dto.js';
+import { PublicProductsService } from './public-products.service.js';
+
+class ProductIdParam {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  productId!: number;
+}
+
+@ApiTags('Catalog')
+@Public()
+@Controller('products')
+export class PublicProductsController {
+  constructor(private readonly products: PublicProductsService) {}
+
+  @Get()
+  @ApiOperation({ operationId: 'listProducts' })
+  list(@Query() query: PublicProductsQuery) {
+    return this.products.list(query);
+  }
+
+  @Get(':productId')
+  @ApiOperation({ operationId: 'getProduct' })
+  detail(@Param() params: ProductIdParam) {
+    return this.products.detail(params.productId);
+  }
+}

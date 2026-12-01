@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { pageResult } from '../../common/pagination.js';
@@ -21,7 +21,7 @@ export interface PublicProductFilters {
   season_id?: number;
   availability?: 'available' | 'made_to_order' | 'unavailable';
   is_box?: boolean;
-  sort?: 'newest' | 'price_asc' | 'price_desc';
+  sort?: 'newest' | 'price_asc' | 'price_desc' | 'most_ordered' | 'rating';
 }
 
 @Injectable()
@@ -38,6 +38,12 @@ export class PublicProductsService {
   ) {}
 
   async list(filters: PublicProductFilters) {
+    if (filters.sort === 'most_ordered' || filters.sort === 'rating') {
+      throw new ServiceUnavailableException({
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'الترتيب المطلوب غير متاح حالياً',
+      });
+    }
     const query = this.products.createQueryBuilder('product')
       .innerJoinAndSelect('product.category', 'category')
       .innerJoinAndSelect('product.grandma', 'grandma')

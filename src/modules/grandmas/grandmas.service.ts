@@ -2,7 +2,7 @@ import { pageResult } from '../../common/pagination.js';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import { Grandma } from './entities/grandma.entity.js';
 import { Recipe } from './entities/recipe.entity.js';
@@ -154,6 +154,14 @@ export class GrandmasService {
     const voice = await this.voices.findOne({ where: { uuid, status: 'active' }, relations: { grandma: true } });
     if (!voice) throw this.notFound();
     return voice;
+  }
+
+  async findActiveVoicesByIds(ids: number[]): Promise<VoiceMessage[]> {
+    if (ids.length === 0) return [];
+    return this.voices.find({
+      where: { id: In(ids), status: 'active' },
+      relations: { grandma: true },
+    });
   }
 
   async getVoice(id: number): Promise<VoiceMessage> {

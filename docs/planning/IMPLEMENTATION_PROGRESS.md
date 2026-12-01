@@ -5,6 +5,7 @@
 - Added the public settings endpoint in Identity using the existing seeded singleton. It returns platform name and currency.
 - Verification deferred until the final testing phase at the user's request. Product list and detail, popularity policy, product ratings and hidden-category detail decision remain pending.
 - Prepared an internal Catalog service for active-product filtering, channel selection, pagination, basic sorting and detail lookup. It is not exposed through public product controllers yet. Rating, popularity, hidden-category detail policy and efficient response mapping remain to be completed.
+- Batched public product images, boxes and items, and added a Grandma-owned read for active linked voices. The public product routes and final verification remain pending.
 
 ## 2026-12-01 — Subscription delivery reminders
 

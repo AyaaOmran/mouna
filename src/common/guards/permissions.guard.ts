@@ -11,6 +11,7 @@ import { UserPermission } from '../../modules/identity/entities/user-permission.
 import { UserRole } from '../../modules/identity/entities/user.entity.js';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
 import { REQUIRE_PERMISSION_KEY } from '../decorators/require-permission.decorator.js';
+import type { PermissionKeyInput } from '../auth/permission-key.enum.js';
 import type { AuthenticatedRequestUser } from './jwt-auth.guard.js';
 
 @Injectable()
@@ -26,7 +27,7 @@ export class PermissionsGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    const requiredKeys = this.reflector.getAllAndOverride<string[]>(REQUIRE_PERMISSION_KEY, [
+    const requiredKeys = this.reflector.getAllAndOverride<PermissionKeyInput[]>(REQUIRE_PERMISSION_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);

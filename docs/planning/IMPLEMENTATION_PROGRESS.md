@@ -8,6 +8,7 @@
 - Batched public product images, boxes and items, and added a Grandma-owned read for active linked voices. The public product routes and final verification remain pending.
 - Added Swagger response metadata for public settings and prepared public product query metadata and bounded integer IDs. Build passed; tests remain deferred.
 - Prepared an unregistered public products controller with query and path validation. The service explicitly refuses unsupported popularity and rating sorts rather than returning an unrelated order. Product release gates and tests remain pending.
+- Prepared public product response DTOs for the controller, including category, season, box, voice and pagination shapes. Build passed; controller registration and testing remain pending.
 
 ## 2026-12-01 — Subscription delivery reminders
 

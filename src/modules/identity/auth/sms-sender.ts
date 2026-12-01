@@ -9,6 +9,8 @@ export class ConsoleSmsSender implements SmsSender {
   private readonly logger = new Logger(ConsoleSmsSender.name);
 
   async send(phone: string, message: string): Promise<void> {
-    this.logger.log(`SMS to ${phone}: ${message}`);
+    void phone;
+    void message;
+    this.logger.log('SMS delivery requested');
   }
 }

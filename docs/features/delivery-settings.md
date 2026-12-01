@@ -110,6 +110,7 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md). P
 
 ## 18. Progress
 
+- 1 December 2026: the delivery zones, shipping countries, availability, and payment methods GETs were marked public for the global authentication guard. Full DB-required E2E with Redis and `mouna_test` passed 55 tests, with one opt-in auth throttling test skipped. The Q22 product lead-time limitation remains.
 - Stage 5: `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`.
 - Stage 6: `TypeOrmModule.forFeature` for `DeliveryPeriod` and `DeliverySetting`.
 - Pure modules: `delivery-availability.calculator`, `calendar`, `window`, types.

@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Public } from '../../common/decorators/public.decorator.js';
 
 import { DeliveryAvailabilityService } from './delivery-availability.service.js';
 import type { DeliveryAvailabilityResponse } from './delivery-availability.responses.js';
@@ -13,6 +14,7 @@ export class DeliveryAvailabilityController {
   ) {}
 
   @Get('availability')
+  @Public()
   @ApiOperation({
     operationId: 'getDeliveryAvailability',
     summary: 'Available local-delivery dates and periods',

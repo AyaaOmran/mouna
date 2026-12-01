@@ -13,9 +13,10 @@ import { ActivityLogModule } from '../identity/activity-log.module.js';
 import { ActivityLogService, adminActor } from '../identity/activity-log.service.js';
 import { AdminProductsController, ProductActivityWriter } from './admin-products.controller.js';
 import { AdminProductImagesUploadController } from './admin-product-images-upload.controller.js';
+import { PlanBoxReferenceModule } from '../subscriptions/plan-box-reference.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, ProductImage, Box, BoxItem]), StorageModule, ActivityLogModule, CatalogModule, GrandmasModule],
+  imports: [TypeOrmModule.forFeature([Product, ProductImage, Box, BoxItem]), StorageModule, ActivityLogModule, CatalogModule, GrandmasModule, PlanBoxReferenceModule],
   controllers: [AdminProductsController, AdminProductImagesUploadController],
   providers: [ProductsService, ProductRulesService, {
     provide: ProductActivityWriter,

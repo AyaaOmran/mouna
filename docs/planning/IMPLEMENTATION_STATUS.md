@@ -1,32 +1,40 @@
 # Implementation status
 
-Most features in the table below remain Not Started. As of **1 December 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with `ProductLeadTimeResolver` wired for product-aware `min_date`. **Delivery availability is not Verified** until the real-product E2E passes on `mouna_test` (Q22 verification gate).
+Most features in the table below remain Not Started. As of **29 November 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with delivery-module unit tests and delivery-availability E2E tests recorded in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). **Delivery availability is not Verified** until Q22 closes (product `lead_time_days` via `product_ids`).
 Grandmas is Verified. Categories and seasons and Products and boxes are Implemented, with Q7 enforcement deferred. The progress and pending files record local verification and production media follow-up.
 
 | Feature | Status | Blocker |
 |---|---|---|
 | Authentication and OTP | Not Started | Live SMS vendor unresolved. The port can still be built. |
 | Account profile | Not Started | |
-| Addresses | In Progress | CRUD HTTP and transactional service implemented; required PostgreSQL/full HTTP verification remains pending |
-| Notifications | Implemented | HTTP and unit coverage added; database/full HTTP verification remains pending. Verified status requires executed PostgreSQL and HTTP suites. |
+| Addresses | In Progress | Database table, entity, and integration tests; API not implemented |
+| Notifications | Not Started | Arabic text only; no locale preference. |
 | Public catalog | Not Started | Catalog database integration tests exist; feature routes and verification remain Not Started. |
 | Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |
 | Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
 | Categories and seasons | Implemented | Public and admin routes are registered. The permanent cooked-food shipping restriction is deferred. |
 | Cart boundary | Not Started | |
-| Orders and scheduling | In Progress | Stage 2 preview/create; Stage 3 list/detail and customer cancel implemented. Admin fulfillment, payments POST, webhooks, Socket.IO not started; feature not **Verified** |
+| Orders and scheduling | In Progress | DB cluster migration `1796002000004`, entities, and integration spec; PostgreSQL suite **10/10 passed** 30 Nov 2026 (`orders-database.integration.spec.ts`, including reversibility on disposable DB). HTTP/API not started; feature not **Verified** |
 | Shipping orders | Not Started | |
 | Event orders | Not Started | |
 | Gifts | Not Started | |
-| Payments and refunds | In Progress | DB cluster (`payment_transactions`, `refunds`) implemented; APIs, gateway port, and fake adapter not started |
+| Payments and refunds | In Progress | Payment initiation, status, verified webhook and subscription refunds are implemented with a development/test mock and tests passed. Real provider integration and the order refund endpoint remain pending. |
 | Reviews | In Progress | ADR-029 contract updated; existing order-level database/entity needs a forward migration and item-level implementation. New behavior not Verified. |
-| Subscriptions | In Progress | P1 `subscription_plans` plus P2 `subscriptions` cluster (migration `1796002000005`, entities, DB integration spec). PostgreSQL suite **15/15 passed** 30 Nov 2026 (`subscriptions-database.integration.spec.ts`, including reversibility on disposable DB). APIs and G10 `AppModule` registration pending; feature not **Verified** |
-| Delivery reference data | Implemented | Public reference GETs including availability. `ProductLeadTimeResolver` wired. **Not Verified** for product `min_date` until Q22 E2E passes on `mouna_test`. |
+| Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
+| Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Not Started | |
 | Admin customers | Not Started | |
 | Super Admin | Not Started | |
 | Static pages | Not Started | Backend has no work beyond refusing a CMS. |
+
+Feature E Subscription Plans: plan services and seven HTTP routes are implemented on branch `feature/subscription-plans`. Focused tests passed, and the latest Redis-backed full HTTP suite passed 56 tests with one opt-in auth throttling test skipped. Cross-module follow-up remains pending, so the slice is not Verified. Existing plan schema and subscription foreign key are reused.
+
+Plan input types, optional image URL nullability, and oversized-page handling were checked against Swagger. Shared validation and fallback HTTP error messages are localized in Arabic.
+
+Unavailable Grandmas and their active plans remain visible by user decision. New orders are blocked while Grandma is unavailable, while her unavailability alone does not block a new subscription to an active plan. Frontend messaging and order/subscription integration await those flows. Plan image upload works through the existing image route for an admin with both product-edit and plan-management permissions; frontend integration and plan-only upload access remain pending.
+
+The approved rule rejecting a Grandma change on a box referenced by a plan is implemented in the product update transaction. PostgreSQL product integration tests passed 6/6, and the full Redis-backed E2E run passed 56 tests with one opt-in auth throttling test skipped.
 
 Status values allowed later: In Progress, Blocked, Implemented, Verified.
 

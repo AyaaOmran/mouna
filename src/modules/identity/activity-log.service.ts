@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { Request } from 'express';
-import type { AuthenticatedRequestUser } from '../../common/guards/jwt-auth.guard.js';
+import type { AuthenticatedRequestUser } from '../../common/guards/index.js';
 import { ActivityLog } from './entities/activity-log.entity.js';
 
 export function adminActor(request: Request): AuthenticatedRequestUser {

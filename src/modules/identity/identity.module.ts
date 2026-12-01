@@ -35,7 +35,6 @@ import { ActivityLogModule } from './activity-log.module.js';
   imports: [
     JwtModule.register({}),
     ActivityLogModule,
-    JwtModule.register({}),
     TypeOrmModule.forFeature([
       User,
       Permission,

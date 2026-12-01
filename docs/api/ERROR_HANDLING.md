@@ -8,16 +8,17 @@ Use stable codes. Add a code only when a feature needs one, and add its Arabic m
 
 | Code | HTTP | When |
 |---|---|---|
-| `VALIDATION_ERROR` | 422 | DTO validation |
+| `VALIDATION_ERROR` | 422 | DTO validation (class-validator) |
+| `ORDER_VALIDATION_FAILED` | 422 | Checkout business validation; use `details[].code` for the specific reason |
 | `UNAUTHORIZED` | 401 | Auth failed |
 | `FORBIDDEN` | 403 | Admin function key missing |
 | `NOT_FOUND` | 404 | Hidden or missing |
 | `CONFLICT` | 409 | Generic conflict |
-| `PRICE_CHANGED` | 409 | Catalog price or stock changed since preview |
-| `INVALID_TRANSITION` | 409 | State machine rejection |
+| `PRICE_CHANGED` | 409 | Catalog total changed since the client’s `expected_total_amount`; response includes a fresh order `preview` |
+| `INVALID_STATE_TRANSITION` | 409 | State machine rejection (e.g. customer cancel when not `pending`) |
 | `OTP_INVALID` | 422 | Wrong, expired, or too many attempts |
 | `CART_CONFLICT` | 422 | Channel, grandma, or scheduling mix is illegal |
-| `OUT_OF_STOCK` | 409 | Reservation failed |
+| `OUT_OF_STOCK` | 422 or 409 | `422` when checkout validation finds insufficient stock before reservation (`ORDER_VALIDATION_FAILED` with `details[].code = OUT_OF_STOCK`); `409` when a concurrent checkout wins the last units during order creation |
 | `PAYMENT_WINDOW_CLOSED` | 409 | Subscription payment deadline passed |
 | `REVIEW_ALREADY_EXISTS` | 409 | The order already has a review |
 | `ORDER_NOT_DELIVERED` | 409 | Review attempted before the order is delivered |

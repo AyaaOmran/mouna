@@ -27,7 +27,7 @@ Sources: the Arabic v2 spec, ERD v2, the endpoint list, OpenAPI, and the approve
 - A regular order with no scheduling gets the nearest deliverable date and its first qualifying period.
 - Shipping and event orders are electronic-only. They are created `pending` / `unpaid` and must be `paid` before an admin confirms them.
 - Gifts are allowed on regular, scheduled, and shipping orders. Gifts are not allowed on events or subscriptions. The recipient package has no price invoice.
-- The customer may cancel a regular or scheduled order in `pending` or `confirmed`, before preparation starts. The customer may cancel a shipping or event order in `pending` only. Later cancellation is admin-only.
+- The customer may cancel any order type only while `status = pending`. After `confirmed`, cancellation is admin-only. Eligibility depends on status, not a deadline (`cancel_deadline` is `null` in v1).
 - Rejection is from `pending` only and sets `cancelled` with a reason. There is no `rejected` status.
 - Electronic refunds are recorded by an admin. They are not sent to the gateway automatically in v1.
 

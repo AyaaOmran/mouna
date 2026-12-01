@@ -175,7 +175,25 @@ export class AddressesService {
       });
     }
   }
-
+  async findActiveForCustomer(
+    customerId: number,
+    addressId: number,
+  ): Promise<Address> {
+    const address = await this.dataSource.getRepository(Address).findOne({
+      where: {
+        id: addressId,
+        user_id: customerId,
+        deleted_at: IsNull(),
+      },
+    });
+    if (!address) {
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'العنصر غير موجود',
+      });
+    }
+    return address;
+  }
   private async isReferenced(manager: EntityManager, addressId: number): Promise<boolean> {
     const result = await manager.query(
       `SELECT (EXISTS (SELECT 1 FROM orders WHERE address_id = $1) OR EXISTS (SELECT 1 FROM subscriptions WHERE address_id = $1)) AS referenced`,

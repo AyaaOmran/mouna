@@ -54,6 +54,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       ? errorBody.details
       : undefined;
 
+    const preview = errorBody.preview;
+
     if (status >= 500) {
       this.logger.error(
         exception instanceof Error
@@ -69,6 +71,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ...(details && { details }),
         request_id: requestId,
       },
+      ...(preview !== undefined && typeof preview === 'object' && { preview }),
     });
   }
 

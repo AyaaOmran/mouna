@@ -28,7 +28,7 @@ The shared config refuses to load unless `NODE_ENV=test` databases end in `_test
 
 Each feature file lists its own cases. The payment and order features additionally require:
 
-- Two concurrent checkouts of the last unit. One succeeds and one returns `OUT_OF_STOCK`.
+- Two concurrent checkouts of the last unit. One succeeds; the other returns `409` with `OUT_OF_STOCK` after validation had passed (reservation under lock). Checkout validation with insufficient stock before reservation returns `422 ORDER_VALIDATION_FAILED` with `details[].code = OUT_OF_STOCK`.
 - Webhook replay does not double-confirm.
 - A late webhook after cancellation does not reopen the order.
 - Customer A cannot read customer B's order.

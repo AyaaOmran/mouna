@@ -9,6 +9,41 @@
 - Verification: `npm run build` passed; `npm run lint` passed with warnings and no errors; `npm test` passed 244 tests with 10 skipped; `npm run api:lint` passed. `npm run test:e2e` with `NODE_ENV=test` and `MONAT_REQUIRE_DB=1` was attempted but the environment lacks a configured `*_test` database/required variables, so it could not verify the full HTTP suite.
 - Remaining: Full authenticated PostgreSQL/HTTP suite and expanded address lifecycle integration coverage; feature remains In Progress, not Verified.
 
+## 2026-12-01 — Stage 3 Orders batch 2 (customer cancel)
+
+- **HTTP:** Authenticated `POST /api/v1/orders/:orderId/cancel` with optional `OptionalReasonRequest`, ownership `NOT_FOUND`, non-`pending` `INVALID_STATE_TRANSITION`, pessimistic order lock, idempotent stock release via `inventory_held` + `ProductsService.restoreStockForOrder`, `cancel_reason`, and `cancelled` `OrderStatusHistory`.
+- **Sources:** `docs/features/orders.md`, `docs/product/BUSINESS_LOGIC.md` § inventory release, `docs/api/swagger.yaml` (`cancelMyOrder`), `docs/database/DATABASE_DESIGN.md` § stock transaction.
+- **Tests (executed):** `npx vitest run src/modules/orders/orders-cancel.service.spec.ts` — **9/9 passed**.
+- **Tests (not executed):** `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/orders-checkout.integration.spec.ts -t "cancels|rejects cancelling|concurrent cancellation"` — suite aborted: **A configured test database is required** (`DB_HOST` / credentials for `mouna_test` missing in this environment). PostgreSQL cancel/stock/concurrency behavior not verified here.
+- **Out of scope this batch:** admin fulfillment, payments POST, webhooks, Socket.IO not started. Stage 3 list/detail and customer cancel implemented; feature not **Verified** (PostgreSQL integration/E2E pending).
+
+## 2026-12-01 — Stage 3 Orders batch 1 (customer list and detail)
+
+- **HTTP:** Authenticated `GET /api/v1/orders` and `GET /api/v1/orders/:orderId` with `customer_id` scoping, Swagger `status_group` filters, `OrderSummaryPage` / `Order` mapping, and foreign-order `NOT_FOUND`.
+- **Sources:** `docs/features/orders.md`, `docs/api/swagger.yaml` (`listMyOrders`, `getMyOrder`, `OrderSummaryPage`), ADR-022 sort tie-breaker (`created_at DESC`, `id DESC`).
+- **Tests (executed):** `npx vitest run src/modules/orders/orders-customer-read.service.spec.ts src/modules/orders/orders.service.spec.ts` — **11/11 passed**.
+- **Out of scope this batch:** cancel, admin order routes, payments, Socket.IO. Stage 3 not complete.
+
+## 2026-12-01 — Stage 2 Orders preview and create
+
+- **HTTP:** Authenticated `POST /api/v1/orders/preview` and `POST /api/v1/orders` via `OrdersController` / `OrdersService` / `OrderCheckoutService`.
+- **Catalog:** `ProductsService.loadForCheckoutPreview` (read-only; no pessimistic locks); checkout snapshots include `grandma_name`.
+- **Delivery / payments:** `DeliveryReferenceService.findActiveDeliveryZone`, `findActiveShippingCountry`, `findDeliveryPeriod`; `PaymentMethodsService.findActiveById`.
+- **Checkout:** Shared validation and ROUND_HALF_UP pricing; nearest delivery slot via `DeliveryAvailabilityService.getAvailabilityForMaxLeadTime`; create reserves stock in one transaction with initial `pending` history; `prepare_start_date` persisted as `null` (no approved formula).
+- **Errors:** `PRICE_CHANGED` returns top-level `preview` (`HttpExceptionFilter` passthrough).
+- **Tests (executed):** `npx vitest run src/modules/orders src/modules/catalog/products.service.checkout.spec.ts` — **24/24 passed**. `npm run build` — exit 0. `npm run lint` — exit 0 (warnings only).
+- **Tests (not executed):** `test/orders-checkout.integration.spec.ts` — **2 skipped** (no `mouna_test` connection in this environment: missing `DB_HOST` / credentials). Order checkout E2E not run.
+
+## 2026-12-01 — Stage 1.1 review findings closure
+
+- **Catalog checkout:** `formatNumericQuantity` on stock persist; expanded `products.service.checkout.spec.ts` (line aggregation, `loadForCheckout` dedupe, invalid quantities, made-to-order restore skip, decimal persist).
+- **Identity:** strengthened `addresses.service.spec.ts` (`deleted_at: IsNull()`, `NOT_FOUND` + Arabic message).
+- **Delivery:** expanded `product-lead-time.resolver.spec.ts`; replaced stub E2E with persisted-product lead-time test in `test/delivery-availability.e2e-spec.ts`.
+- **Docs:** `delivery-settings.md`, `OPEN_QUESTIONS.md` (Q22 wording), `MODULES.md` (Delivery → Catalog read).
+- **Ambiguity (unchanged code):** `ProductLeadTimeResolver` does not filter by product `status` — no authoritative rule in `BUSINESS_LOGIC.md` / product feature docs. `products.stock` is unbounded PostgreSQL `numeric`, not `numeric(10,2)`; arithmetic uses max decimal places from operand strings (no `ROUND_HALF_UP` for stock).
+- **Tests (executed):** `npx vitest run src/modules/catalog/products.service.checkout.spec.ts src/modules/identity/addresses/addresses.service.spec.ts src/modules/delivery/product-lead-time.resolver.spec.ts src/modules/delivery/delivery-availability.service.spec.ts src/modules/delivery/delivery-availability.calculator.spec.ts` — **54/54 passed**. `npm run build` — exit 0. `npm run lint` — exit 0 (warnings only).
+- **Tests (not executed):** `npx vitest run --config ./vitest.config.e2e.ts test/delivery-availability.e2e-spec.ts` — suite failed to boot: missing `JWT_ACCESS_SECRET`, `REDIS_URL`, `SMS_PROVIDER` in the local test environment (`.env` / `.env.test` incomplete). Q22 **Verified** remains blocked.
+
 ## 2026-12-01 — Notifications HTTP and test implementation
 
 - Added the Notifications module to `AppModule` and removed duplicate controller/provider registration.

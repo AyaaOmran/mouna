@@ -56,7 +56,7 @@ None.
 
 ## 13. Edge cases
 
-A stale local price is handled by order preview with `PRICE_CHANGED`.
+A stale local price is detected on `POST /orders`: the server returns `409 PRICE_CHANGED` with an updated order preview; the client retries create with the new `expected_total_amount`.
 
 ## 14. Failure scenarios
 

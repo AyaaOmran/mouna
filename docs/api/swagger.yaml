@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.3.0
+  version: 3.3.1
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.0.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.1.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -16,6 +16,7 @@ info:
     - **IDs** are integer primary keys serialized as strings. `VoiceMessage.uuid` is the only UUID, and the public QR
       lookup uses it instead of the internal ID (A-12, ERD v2, ADR-002).
     - **Money** values are decimals with 2 places (`decimal(10,2)` in ERD v2), in the single platform currency.
+      Totals and line amounts are rounded with **round half up** (`ROUND_HALF_UP`) before persistence and in responses.
     - **Responses:** a single resource is returned as the object itself. Lists are returned as
       `{ "data": [...], "meta": { page, limit, total, total_pages } }`. Every error uses the same `ErrorResponse`
       envelope with a stable machine-readable `code`.
@@ -41,7 +42,7 @@ info:
     **Open questions that still affect this contract** (not resolved by ERD v2, so not decided here):
     - Payment gateway provider and its handoff data (redirect URL, client secret) and webhook signature scheme (M-05).
     - Partial refunds vs the single `refunded` value (C-04).
-    - Cancellation deadline parameters (M-08). Cancellable stages follow ADR-006.
+    - Customer cancellation is allowed only while `status = pending` (ADR-006, amended). `cancel_deadline` is always `null` in v1; eligibility is status-based, not time-based.
     - Box contents (A-03) and `delivery_date` meaning per order type (A-05).
     - The public website origin used to build voice-message page URLs is deployment configuration.
 x-background-jobs:
@@ -909,8 +910,9 @@ paths:
       summary: Re-validate the cart and price it (no order is created)
       description: |
         The cart is in LocalStorage (§5). The backend re-checks products, prices, stock, channel, single grandma, zone,
-        country, dates and gift rules. It returns totals, `is_scheduled`, the auto-assigned delivery date and the fee.
-        The same rules run again in `POST /orders`.
+        country, dates and gift rules. It returns totals, backend-derived `is_scheduled`, the auto-assigned delivery date
+        and the fee. `payment_method_id` is not sent on preview. Insufficient stock returns `422 ORDER_VALIDATION_FAILED`
+        with `details[].code = OUT_OF_STOCK`. The same rules run again in `POST /orders`.
       operationId: previewOrder
       requestBody:
         required: true
@@ -966,7 +968,13 @@ paths:
       tags:
         - Orders
       summary: Create an order (unified checkout)
-      description: Cart contents are revalidated and priced by the server. Every order starts `pending` / `unpaid` on creation. Regular orders may be cash or electronic; shipping and event orders must be electronic. Whenever payment succeeds (electronic via webhook, or cash marked `paid`), the order automatically moves to `confirmed` / `paid`. One order row holds every order type.
+      description: |
+        Cart contents are revalidated and priced by the server. Every order starts `pending` / `unpaid` on creation;
+        creation does not confirm the order, mark it paid, or insert a `PaymentTransaction`. The same database
+        transaction reserves stock when applicable and inserts the initial `OrderStatusHistory` row for `pending`.
+        `payment_method_id` is required for every order type. Regular orders may be cash or electronic; shipping and
+        event orders must be electronic. Whenever payment succeeds (electronic via webhook, or cash marked `paid`), the
+        order automatically moves to `confirmed` / `paid`. One order row holds every order type.
       operationId: createOrder
       requestBody:
         required: true
@@ -976,7 +984,10 @@ paths:
               $ref: '#/components/schemas/CreateOrderRequest'
       responses:
         '201':
-          description: Order created. Every order starts `pending` / `unpaid`; upon payment (electronic webhook or cash marked `paid`), it automatically moves to `confirmed` / `paid`.
+          description: |
+            Order created as `pending` / `unpaid` with an initial `timeline` entry for `pending` in the same transaction.
+            No `PaymentTransaction` is created. Upon payment (electronic webhook or cash marked `paid`), the order
+            automatically moves to `confirmed` / `paid`.
           headers:
             Location:
               description: URL of the new order.
@@ -989,11 +1000,15 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
-          description: '`PRICE_CHANGED`, `OUT_OF_STOCK`, or another stock conflict.'
+          description: |
+            `PRICE_CHANGED` includes an updated order `preview`. `OUT_OF_STOCK` means a concurrent reservation conflict
+            during creation (stock was sufficient at validation). Other business conflicts use their stable codes.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PriceChangedErrorResponse'
+                oneOf:
+                  - $ref: '#/components/schemas/PriceChangedErrorResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
         '422':
           $ref: '#/components/responses/OrderValidationError'
   /orders/{orderId}:
@@ -3445,7 +3460,7 @@ components:
               code: ADDRESS_LIMIT_REACHED
               message: You can save up to 5 active addresses.
     InvalidTransition:
-      description: The action is not allowed in the current state (status machine, deadline, or `can_cancel = false`).
+      description: The action is not allowed in the current state (status machine or `can_cancel = false`).
       content:
         application/json:
           schema:
@@ -3496,10 +3511,12 @@ components:
                   message: Phone is required.
     OrderValidationError:
       description: |
-        Checkout validation failed (§5). Possible `details[].code` values: `PRODUCT_NOT_AVAILABLE`, `OUT_OF_STOCK`,
-        `CHANNEL_NOT_ALLOWED`, `MULTIPLE_GRANDMAS`, `GRANDMA_UNAVAILABLE`, `ZONE_NOT_SERVED`, `COUNTRY_NOT_SUPPORTED`,
-        `DATE_BEFORE_LEAD_TIME`, `SCHEDULING_NOT_ALLOWED`, `SLOT_NOT_AVAILABLE`, `GIFT_NOT_ALLOWED`,
-        `CASH_NOT_ALLOWED`, `PAYMENT_METHOD_INACTIVE`.
+        Checkout validation failed (§5). Top-level `error.code` is always `ORDER_VALIDATION_FAILED`.
+        Possible `details[].code` values: `PRODUCT_NOT_AVAILABLE`, `OUT_OF_STOCK` (insufficient stock before
+        reservation), `CHANNEL_NOT_ALLOWED`, `MULTIPLE_GRANDMAS`, `GRANDMA_UNAVAILABLE`, `ZONE_NOT_SERVED`,
+        `COUNTRY_NOT_SUPPORTED`, `DATE_BEFORE_LEAD_TIME`, `SCHEDULING_NOT_ALLOWED`, `SCHEDULING_INCOMPLETE`
+        (only one of `delivery_date` and `delivery_period_id`), `SLOT_NOT_AVAILABLE`, `GIFT_NOT_ALLOWED`,
+        `CASH_NOT_ALLOWED`, `PAYMENT_METHOD_INACTIVE`, `ELECTRONIC_PAYMENT_REQUIRED`.
       content:
         application/json:
           schema:
@@ -3522,7 +3539,7 @@ components:
       format: double
       minimum: 0
       multipleOf: 0.01
-      description: decimal(10,2) in the platform currency.
+      description: decimal(10,2) in the platform currency. Amounts are rounded round half up to two decimals.
       example: 45.5
     Timestamp:
       type: string
@@ -5286,6 +5303,7 @@ components:
         - recipient_name
         - recipient_phone
         - recipient_address
+        - preferred_send_date
       properties:
         shipping_country_id:
           $ref: '#/components/schemas/Id'
@@ -5306,6 +5324,7 @@ components:
         preferred_send_date:
           type: string
           format: date
+          description: Required for shipping orders. The earliest date the parcel may be dispatched to the carrier.
         shipping_notes:
           type: string
           maxLength: 1000
@@ -5349,12 +5368,15 @@ components:
         - order_type
         - items
       description: |
-        Cart contents sent at checkout. Conditional rules, validated with `422`:
-        - `regular`: `address_id` is required unless `is_gift`. `payment_method_id` is required on order creation.
-          A scheduled order requires `delivery_date` and `delivery_period_id`.
-        - `shipping`: `shipping` is required. `address_id`, delivery fields and `payment_method_id` are rejected.
-        - `event`: `event` is required. `is_gift` must be false. `address_id`, delivery fields and `payment_method_id` are rejected.
+        Cart contents sent at checkout preview (`POST /orders/preview`). Conditional rules, validated with `422`
+        (`ORDER_VALIDATION_FAILED`):
+        - `regular`: `address_id` is required unless `is_gift`. Scheduling requires **both** `delivery_date` and
+          `delivery_period_id`, or **neither**. Only one scheduling field returns `SCHEDULING_INCOMPLETE`.
+        - `shipping`: `shipping` is required (including `preferred_send_date`). `address_id` and delivery scheduling
+          fields are rejected.
+        - `event`: `event` is required. `is_gift` must be false. `address_id` and delivery scheduling fields are rejected.
         - `is_gift = true` ⇒ `gift` is required.
+        - `payment_method_id` is **not** part of preview; it is required on `POST /orders` only (`CreateOrderRequest`).
       properties:
         order_type:
           $ref: '#/components/schemas/OrderType'
@@ -5391,13 +5413,14 @@ components:
             payment_method_id:
               allOf:
                 - $ref: '#/components/schemas/Id'
-              description: Required for every order type. Regular orders may be cash or electronic; shipping and event orders must be electronic. Any completed payment automatically moves the order to `confirmed` / `paid`.
+              description: Required for every order type on create. Regular orders may be cash or electronic; shipping and event orders must be electronic (`ELECTRONIC_PAYMENT_REQUIRED` otherwise). Payment is started separately via `POST /payments`.
             expected_total_amount:
               allOf:
                 - $ref: '#/components/schemas/Money'
               description: The total the customer accepted. A mismatch returns `409 PRICE_CHANGED` (§5).
           required:
             - expected_total_amount
+            - payment_method_id
     OrderPreviewItem:
       type: object
       required:
@@ -5436,6 +5459,8 @@ components:
           $ref: '#/components/schemas/GrandmaRef'
         is_scheduled:
           type: boolean
+          readOnly: true
+          description: Derived by the server. `true` when both `delivery_date` and `delivery_period_id` were provided.
         scheduling_required:
           type: boolean
           description: True when an item is made to order.
@@ -5462,14 +5487,16 @@ components:
         total_amount:
           $ref: '#/components/schemas/Money'
     PriceChangedErrorResponse:
+      description: Returned when `expected_total_amount` no longer matches the server total (`409 PRICE_CHANGED`).
       allOf:
         - $ref: '#/components/schemas/ErrorResponse'
         - type: object
+          required:
+            - preview
           properties:
             preview:
-              allOf:
-                - $ref: '#/components/schemas/OrderPreview'
-              description: Present when `error.code = PRICE_CHANGED`.
+              $ref: '#/components/schemas/OrderPreview'
+              description: Fresh pricing and validation outcome for the client to display and retry.
     OrderItem:
       type: object
       required:
@@ -5708,6 +5735,8 @@ components:
           $ref: '#/components/schemas/OrderType'
         is_scheduled:
           type: boolean
+          readOnly: true
+          description: Derived by the server from scheduling fields at creation; not a client-provided field.
         is_gift:
           type: boolean
         status:
@@ -5818,11 +5847,13 @@ components:
             can_cancel:
               type: boolean
               readOnly: true
+              description: '`true` only while `status = pending` for customers; admins use separate routes.'
             cancel_deadline:
               type: string
               format: date-time
               nullable: true
               readOnly: true
+              description: Always `null` in v1. Cancellation eligibility follows order status, not a deadline.
             shipping:
               allOf:
                 - $ref: '#/components/schemas/OrderShippingDetail'

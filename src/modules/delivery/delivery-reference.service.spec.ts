@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeliveryReferenceService } from './delivery-reference.service.js';
+import { DeliveryPeriod } from './entities/delivery-period.entity.js';
 import { DeliveryZone } from './entities/delivery-zone.entity.js';
 import { ShippingCountry } from './entities/shipping-country.entity.js';
 
@@ -10,10 +11,12 @@ describe('DeliveryReferenceService', () => {
   let service: DeliveryReferenceService;
   let zonesRepo: { find: ReturnType<typeof vi.fn> };
   let countriesRepo: { find: ReturnType<typeof vi.fn> };
+  let periodsRepo: { findOne: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     zonesRepo = { find: vi.fn() };
     countriesRepo = { find: vi.fn() };
+    periodsRepo = { findOne: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -25,6 +28,10 @@ describe('DeliveryReferenceService', () => {
         {
           provide: getRepositoryToken(ShippingCountry),
           useValue: countriesRepo,
+        },
+        {
+          provide: getRepositoryToken(DeliveryPeriod),
+          useValue: periodsRepo,
         },
       ],
     }).compile();

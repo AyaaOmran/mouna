@@ -1,20 +1,26 @@
 import path from 'node:path';
 import { readdirSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
 import { createDataSourceOptions } from '../src/database/database.config.js';
 import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
+import { Box } from '../src/modules/catalog/entities/box.entity.js';
+import { Season } from '../src/modules/catalog/entities/season.entity.js';
 import { DeliveryPeriod } from '../src/modules/delivery/entities/delivery-period.entity.js';
 import { DeliverySetting } from '../src/modules/delivery/entities/delivery-setting.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
 import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
+import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
 import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { User, UserRole, UserStatus } from '../src/modules/identity/entities/user.entity.js';
 import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
 import { Order } from '../src/modules/orders/entities/order.entity.js';
+import { OrderEventDetail } from '../src/modules/orders/entities/order-event-detail.entity.js';
+import { OrderGiftDetail } from '../src/modules/orders/entities/order-gift-detail.entity.js';
 import { OrderItem } from '../src/modules/orders/entities/order-item.entity.js';
+import { OrderShippingDetail } from '../src/modules/orders/entities/order-shipping-detail.entity.js';
 import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-history.entity.js';
 import { OrderCheckoutService } from '../src/modules/orders/order-checkout.service.js';
 import { OrdersService } from '../src/modules/orders/orders.service.js';
@@ -58,16 +64,39 @@ describeDatabase('Orders checkout integration', () => {
         DeliveryZone,
         DeliveryPeriod,
         DeliverySetting,
+        ShippingCountry,
         PaymentMethod,
         Category,
+        Season,
         Grandma,
+        VoiceMessage,
         Product,
+        Box,
         Order,
         OrderItem,
+        OrderShippingDetail,
+        OrderEventDetail,
+        OrderGiftDetail,
         OrderStatusHistory,
       ],
     });
     await db.initialize();
+
+    const hasPeriods = await db.getRepository(DeliveryPeriod).exists();
+    if (!hasPeriods) {
+      await db.getRepository(DeliveryPeriod).save([
+        {
+          name: `checkout-morning-${Date.now()}`,
+          startTime: '00:00:00',
+          endTime: '12:00:00',
+        },
+        {
+          name: `checkout-afternoon-${Date.now()}`,
+          startTime: '12:00:00',
+          endTime: '23:59:59',
+        },
+      ]);
+    }
 
     const category = await db.getRepository(Category).save({
       name: `checkout-cat-${Date.now()}`,
@@ -161,8 +190,28 @@ describeDatabase('Orders checkout integration', () => {
     );
   });
 
+  beforeEach(async () => {
+    if (!db?.isInitialized || !customer?.id) {
+      return;
+    }
+    await db.query(
+      `DELETE FROM order_status_histories WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1)`,
+      [customer.id],
+    );
+    await db.query(
+      `DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1)`,
+      [customer.id],
+    );
+    await db.query(`DELETE FROM orders WHERE customer_id = $1`, [customer.id]);
+    if (product?.id) {
+      await db.getRepository(Product).update({ id: product.id }, { stock: '2' });
+    }
+  });
+
   afterAll(async () => {
-    await db?.destroy();
+    if (db?.isInitialized) {
+      await db.destroy();
+    }
   });
 
   it('creates order rows and reserves stock atomically', async () => {

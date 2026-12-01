@@ -14,6 +14,9 @@ import { IdentityModule } from './modules/identity/identity.module.js';
 import { StorageModule } from './common/storage/storage.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { GrandmasModule } from './modules/grandmas/grandmas.module.js';
+import { ProductsModule } from './modules/catalog/products.module.js';
+import { OrdersModule } from './modules/orders/orders.module.js';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 
 const environmentSchema = databaseJoiSchema
   .append({
@@ -102,6 +105,9 @@ const environmentSchema = databaseJoiSchema
     StorageModule,
     CatalogModule,
     GrandmasModule,
+    ProductsModule,
+    OrdersModule,
+    SubscriptionsModule,
   ],
 })
 export class AppModule {}

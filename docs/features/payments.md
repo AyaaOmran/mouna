@@ -76,7 +76,7 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+In Progress — database cluster only (`payment_transactions`, `refunds`, migration `1796002000006`, entities, integration tests). HTTP, gateway port, and AppModule wiring remain Not Started.
 
 ## 18. Progress
 

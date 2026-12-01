@@ -16,7 +16,7 @@ Sources: the Arabic v2 spec, ERD v2, the endpoint list, OpenAPI, and the approve
 - Sale channels are regular, shipping, and events. Shipping is allowed for pantry goods and boxes only. `channel_shipping` is the single eligibility field, and a shippable product ships to every supported country.
 - Boxes are products with their own stock and contents. Box stock is not deducted from the contents.
 - Public voice playback uses `VoiceMessage.uuid`.
-- Grandma `avg_rating` is the average of her delivered orders' ratings. Product `rating_avg` is the average of delivered orders containing the product.
+- Grandma ratings are removed. Product `rating_avg` is computed from submitted reviews for that product only (ADR-029).
 
 ## Orders
 
@@ -54,8 +54,8 @@ Sources: the Arabic v2 spec, ERD v2, the endpoint list, OpenAPI, and the approve
 
 ## Reviews
 
-- One review per `delivered` order, 1–5 stars with an optional comment of at most 2000 characters.
-- `POST /orders/{orderId}/review`; the review is published immediately. No moderation, edit, or delete.
+- One review per selected order item in a delivered order, within seven days of delivery. Each has 1–5 stars and an optional comment of at most 2000 characters; reviewing every product is not required.
+- `POST /orders/{orderId}/reviews`; the review is published immediately. No moderation, edit, or delete.
 - Subscription deliveries are not reviewable.
 
 ## Localization

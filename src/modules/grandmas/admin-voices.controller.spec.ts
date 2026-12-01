@@ -12,9 +12,7 @@ describe('AdminVoicesController', () => {
     const createVoice = vi.fn(async (_id, _input, audit) => { await audit(manager, voice); return voice; });
     const controller = new AdminVoicesController({ createVoice } as unknown as GrandmasService, { record }, { forUuid: (uuid) => `https://example.com/${uuid}` });
     expect(await controller.create({ grandmaId: 1 }, { audio_url: voice.audio_url, status: 'active' }, request)).toMatchObject({ id: 3, public_url: 'https://example.com/a-uuid' });
-    expect(record).toHaveBeenCalledWith(manager, request, voice);
+    expect(record).toHaveBeenCalledWith(manager, request, voice, 'voice_message.create');
   });
 
-  it.todo('uses the real permission guard and activity writer [PENDING-G1]');
-  it.todo('uses configured URL and storage interfaces [PENDING-G5]');
 });

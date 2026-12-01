@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.1.0
+  version: 3.3.0
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.1.0.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.0.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -21,7 +21,7 @@ info:
       envelope with a stable machine-readable `code`.
     - **Validation:** field-level failures return `422` with `error.details[]` (field + code + message).
       Business-rule conflicts (state transitions, uniqueness, still-referenced records) return `409`.
-    - **Computed values** are read-only and never stored: `can_cancel`, `cancel_deadline`, grandma `avg_rating`,
+    - **Computed values** are read-only and never stored: `can_cancel`, `cancel_deadline`, `review_deadline`, item `can_review`,
       product `availability`, season `status`, delivered and remaining deliveries.
     - **Authorization:** bearer token plus role. Admin operations declare `x-required-permission` with one of the 26 function keys
       (spec §12, ADR-019). A Super Admin passes every admin check. Customer resources are scoped to the token owner.
@@ -34,14 +34,15 @@ info:
 
     **Resolved by the ADRs and applied here:** token format and lifetime, OTP length, payment ordering and ownership,
     cash-paid timing, rating scale, the 26 function keys (grandmas, products, categories, orders,
-    subscriptions, events, delivery, gifts, customers, reports), pagination, and localization. Arrays in
+    subscriptions, events, delivery, gifts, customers, reports), pagination, localization, and subscription plan
+    box linkage and contents (ADR-027, closes A-02). Arrays in
     `x-required-permission` mean that any one listed section is sufficient for the scoped read-only view.
 
     **Open questions that still affect this contract** (not resolved by ERD v2, so not decided here):
     - Payment gateway provider and its handoff data (redirect URL, client secret) and webhook signature scheme (M-05).
     - Partial refunds vs the single `refunded` value (C-04).
     - Cancellation deadline parameters (M-08). Cancellable stages follow ADR-006.
-    - Plan contents (A-02), box contents (A-03), and `delivery_date` meaning per order type (A-05).
+    - Box contents (A-03) and `delivery_date` meaning per order type (A-05).
     - The public website origin used to build voice-message page URLs is deployment configuration.
 x-background-jobs:
   description: |
@@ -681,7 +682,7 @@ paths:
       tags:
         - Catalog
       summary: Grandma page
-      description: Story, bio, recipes, active voice messages and computed rating (§3.3). Products come from `GET /products?grandma_id=`.
+      description: Story, bio, recipes and active voice messages (§3.3). Products come from `GET /products?grandma_id=`.
       operationId: getGrandma
       security: []
       responses:
@@ -3239,28 +3240,38 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationError'
-  /orders/{orderId}/review:
+  /orders/{orderId}/reviews:
     parameters:
       - $ref: '#/components/parameters/OrderId'
     post:
       tags:
         - Reviews
-      summary: Review a delivered order
-      description: One review per delivered order (ADR-018). Rating 1-5, optional comment. Published immediately, no moderation, edit or delete route (spec §30, §37).
-      operationId: createOrderReview
+      summary: Review selected products in a delivered order
+      description: |
+        Submit one or more selected unreviewed order items; reviewing all products is optional.
+        Remaining items may be submitted later within the same window. Each item can be reviewed once.
+        The caller must own the delivered order, and every submitted item must belong to it.
+        The window ends exactly 7 x 24 hours after the first delivered status-history timestamp.
+        Server time must be strictly before review_deadline. Each rating is 1-5 with an optional comment.
+        The batch commits atomically. Published immediately; no moderation, edit or delete route (ADR-029).
+        Returns 409 ORDER_NOT_DELIVERED before delivery, REVIEW_WINDOW_EXPIRED at/after the deadline,
+        or REVIEW_ALREADY_EXISTS for repeated items in the batch or items already reviewed. Foreign/missing resources return 404.
+      operationId: createOrderItemReviews
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReviewInput'
+              $ref: '#/components/schemas/OrderReviewsInput'
       responses:
         '201':
           description: Published.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Review'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Review'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -3713,6 +3724,36 @@ components:
       enum:
         - active
         - inactive
+    PermissionKey:
+      type: string
+      description: One of the official function-level permission keys (ADR-019).
+      enum:
+        - dashboard.view_stats
+        - dashboard.view_attention_orders
+        - dashboard.view_upcoming_deliveries
+        - orders.view
+        - orders.accept_reject
+        - orders.update_status
+        - orders.cancel
+        - orders.manage_payment_shipping
+        - products.view
+        - products.create_edit
+        - products.manage_price_stock
+        - products.manage_availability_publish
+        - grandmas.view
+        - grandmas.create_edit
+        - grandmas.change_status
+        - grandmas.set_of_month
+        - subscriptions.view
+        - subscriptions.manage_plans
+        - subscriptions.view_deliveries
+        - subscriptions.update_delivery_status
+        - customers.view
+        - customers.view_addresses
+        - customers.view_orders_subscriptions
+        - reports.orders_sales
+        - reports.subscriptions
+        - reports.grandma_dues
     NotificationStatus:
       type: string
       enum:
@@ -3947,7 +3988,7 @@ components:
                 Required for role `admin`: assigned permission keys from the official catalogue.
                 Omitted for `customer` and `super_admin`; super_admin bypasses permission-key checks by role.
               items:
-                type: string
+                $ref: '#/components/schemas/PermissionKey'
               example:
                 - orders.view
                 - orders.accept_reject
@@ -4394,12 +4435,6 @@ components:
           $ref: '#/components/schemas/GrandmaStatus'
         is_grandma_of_month:
           type: boolean
-        avg_rating:
-          type: number
-          format: double
-          nullable: true
-          readOnly: true
-          description: Computed from her products' reviews (§3.3). Not stored.
     GrandmaPage:
       type: object
       required:
@@ -4719,7 +4754,7 @@ components:
           format: double
           nullable: true
           readOnly: true
-          description: Derived from delivered orders that contain this product (ADR-018). Not stored.
+          description: Average of submitted reviews for this product only (ADR-029). Not stored.
         images:
           type: array
           items:
@@ -5444,12 +5479,23 @@ components:
         - quantity
         - unit_price
       properties:
+        review:
+          allOf:
+            - $ref: '#/components/schemas/Review'
+          nullable: true
+          description: Existing review for this order item, or null if not yet reviewed.
+        can_review:
+          type: boolean
+          readOnly: true
+          description: True only for an unreviewed item in a delivered order before review_deadline (ADR-029).
         id:
           $ref: '#/components/schemas/Id'
         product_id:
           $ref: '#/components/schemas/Id'
         product_name:
           type: string
+          maxLength: 200
+          description: Product name snapshot at order time (ADR-028, O1). Independent of later catalog renames.
         quantity:
           type: number
           format: double
@@ -5764,12 +5810,11 @@ components:
               type: string
               nullable: true
               description: Admin only.
-            reject_reason:
-              type: string
-              nullable: true
             cancel_reason:
               type: string
               nullable: true
+              maxLength: 1000
+              description: Reason when the order becomes `cancelled` (admin rejection, admin cancellation, or optional customer cancellation). There is no separate `reject_reason` (ADR-028, O2).
             can_cancel:
               type: boolean
               readOnly: true
@@ -5819,10 +5864,12 @@ components:
                   allOf:
                     - $ref: '#/components/schemas/TimeOfDay'
                   nullable: true
-            review:
-              allOf:
-                - $ref: '#/components/schemas/Review'
+            review_deadline:
+              type: string
+              format: date-time
               nullable: true
+              readOnly: true
+              description: First delivered status timestamp plus 7 days; null before delivery. Used with item can_review for the My Orders rating button.
     AdminOrder:
       allOf:
         - $ref: '#/components/schemas/Order'
@@ -5861,14 +5908,17 @@ components:
       type: object
       required:
         - id
-        - order_id
+        - order_item_id
+        - product_id
         - rating
         - published_at
         - created_at
       properties:
         id:
           $ref: '#/components/schemas/Id'
-        order_id:
+        order_item_id:
+          $ref: '#/components/schemas/Id'
+        product_id:
           $ref: '#/components/schemas/Id'
         rating:
           type: integer
@@ -5885,24 +5935,38 @@ components:
           $ref: '#/components/schemas/Timestamp'
         updated_at:
           $ref: '#/components/schemas/Timestamp'
-    ReviewInput:
+    OrderReviewsInput:
       type: object
       additionalProperties: false
       required:
-        - rating
+        - reviews
       properties:
-        rating:
-          type: integer
-          minimum: 1
-          maximum: 5
-        comment:
-          type: string
-          maxLength: 2000
+        reviews:
+          type: array
+          minItems: 1
+          description: Any nonempty subset of eligible order items; all products need not be reviewed. Repeated order_item_id values are rejected.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - order_item_id
+              - rating
+            properties:
+              order_item_id:
+                $ref: '#/components/schemas/Id'
+              rating:
+                type: integer
+                minimum: 1
+                maximum: 5
+              comment:
+                type: string
+                maxLength: 2000
     SubscriptionPlan:
       type: object
       required:
         - id
         - grandma
+        - box
         - plan_type
         - name
         - price
@@ -5921,8 +5985,7 @@ components:
         box:
           allOf:
             - $ref: '#/components/schemas/Product'
-          nullable: true
-          description: The plan's box product (`box_id`). Whether plans have their own contents is still open (A-02).
+          description: The linked catalog box product (`box_id` → `boxes.product_id`, ADR-027). Plan delivery contents are the box's `box.items`; there is no separate plan-contents table.
         plan_type:
           $ref: '#/components/schemas/PlanType'
         name:
@@ -5934,7 +5997,7 @@ components:
         price:
           allOf:
             - $ref: '#/components/schemas/Money'
-          description: Boxes only, excluding delivery fees (ERD v2).
+          description: Plan subscription price, excluding per-delivery zone fees (ERD v2). Independent of the linked box product's catalog price (ADR-027).
         duration_days:
           type: integer
           minimum: 1
@@ -5958,7 +6021,6 @@ components:
             box:
               allOf:
                 - $ref: '#/components/schemas/AdminProduct'
-              nullable: true
     SubscriptionPlanPage:
       type: object
       required:
@@ -5988,6 +6050,7 @@ components:
       additionalProperties: false
       required:
         - grandma_id
+        - box_id
         - plan_type
         - name
         - price
@@ -6002,10 +6065,8 @@ components:
             - $ref: '#/components/schemas/Id'
           nullable: true
         box_id:
-          allOf:
-            - $ref: '#/components/schemas/Id'
-          nullable: true
-          description: A box product of the same grandma.
+          $ref: '#/components/schemas/Id'
+          description: The catalog box product (`boxes.product_id`) for this grandma. Plan contents follow that box's items (ADR-027).
         plan_type:
           $ref: '#/components/schemas/PlanType'
         name:

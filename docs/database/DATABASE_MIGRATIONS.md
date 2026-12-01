@@ -2,9 +2,9 @@
 
 TypeORM migrations are the only way the schema changes. `synchronize` is false in every environment, including tests. The application never runs migrations on boot.
 
-## Current state (implemented 29 November 2026)
+## Current state (updated 30 November 2026)
 
-The infrastructure is implemented and verified. The architecture is fixed by [ADR-023](../architecture/adr/ADR-023-typeorm-cli-datasource.md), [ADR-024](../architecture/adr/ADR-024-migration-validation-and-deployment.md), and [ADR-025](../architecture/adr/ADR-025-seeding-and-environment-isolation.md).
+Migration **infrastructure** is implemented and verified (29 November 2026). **Feature schema** forward migrations exist under `src/database/migrations/` and are applied on disposable test databases such as `mouna_test` during development and integration tests; production has not received an application deploy that runs them. The architecture is fixed by [ADR-023](../architecture/adr/ADR-023-typeorm-cli-datasource.md), [ADR-024](../architecture/adr/ADR-024-migration-validation-and-deployment.md), and [ADR-025](../architecture/adr/ADR-025-seeding-and-environment-isolation.md).
 
 | Item | State |
 |---|---|
@@ -13,12 +13,12 @@ The infrastructure is implemented and verified. The architecture is fixed by [AD
 | `app.enableShutdownHooks()` in `main.ts` | Implemented |
 | `src/database/data-source.ts` | Implemented — default-exported DataSource |
 | Migration scripts in `package.json` | Implemented (11 scripts) |
-| `src/database/migrations/` | Created (empty, tracked with `.gitkeep`) |
+| `src/database/migrations/` | **19** timestamped forward migrations (identity through reviews; includes orders, subscriptions, payments, and catalog clusters). No `.gitkeep`-only empty directory. |
 | `tsx` dev dependency | Installed (`4.23.15`, exact) |
 | Migration Vitest tests | Implemented (14 tests; 9 config-only, 5 with real PostgreSQL) |
 | CI migration or drift stage | Documented, not wired (CI provider unselected) |
 
-**No migration has been created or applied to a real production database.** All tests used a disposable `mouna_test` PostgreSQL database.
+**No migration has been applied to a production database.** Integration and migration-infrastructure tests use a disposable `mouna_test` PostgreSQL database. After a full `db:test:migration:run`, `migration:show` lists **19** applied migrations on that database (see `IMPLEMENTATION_PROGRESS.md` for verification dates).
 
 ## Rules
 
@@ -216,6 +216,7 @@ There are three distinct kinds of data. Do not merge them.
 |---|---|---|---|
 | Data migration | 26 `Permission` keys, the single `SystemSetting` row, the single `DeliverySetting` row | With the schema migration, before traffic | Yes |
 | Reference seed | `PaymentMethod`, `DeliveryZone`, `DeliveryPeriod`, `ShippingCountry` | After migrations, before traffic | Yes, upsert by stable natural key |
+| Category seed | `طبخات`, `مونة`, `صناديق` with documented `status` and `allows_shipping` | After migrations, before traffic; separate from reference seed | Yes, insert missing names only (`ON CONFLICT (name) DO NOTHING`) |
 | Development seed | Sample grandmas, products, orders | Development only | Yes |
 
 - Schema migrations contain DDL and required data transformations or backfills. They do not contain sample data.
@@ -223,6 +224,18 @@ There are three distinct kinds of data. Do not merge them.
 - Mutable reference data uses a dedicated idempotent seed. Fee and active-status changes do not require a schema migration. Upsert by natural key; never truncate.
 - The development seed never runs in production. Test fixtures are created per test; the reference seed is the only shared seed in tests.
 - Seeds are explicit steps. They do not run from application boot.
+
+### Category seed scripts
+
+The category seed is **not** merged into `applyReferenceSeed` or `run-reference-seed`. Run it explicitly when the three initial category rows are required.
+
+| Script | Environment |
+|---|---|
+| `npm run db:seed:categories` | Development (`.env`) |
+| `npm run db:test:seed:categories` | Test (`NODE_ENV=test`, loads `.env.test`, requires `DB_DATABASE` ending in `_test`) |
+| `npm run db:seed:categories:prod` | Production (`NODE_ENV=production`, compiled `dist/database/seeds/seed-categories.js`) |
+
+Idempotency: each run inserts only missing category names. Existing rows keep their admin-edited `status` and `allows_shipping`. The seed never truncates `categories`. If an initial category is renamed, rerunning the seed can insert the original Arabic name again because there is no stable key beyond the mutable `name` column (see Q7).
 
 ## Production workflow
 

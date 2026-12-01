@@ -18,8 +18,8 @@ The customer address book allows at most **5 active saved addresses** per custom
 
 - Public lists return `active` products and `active` grandmas only. Draft and hidden products, and pending or unavailable grandmas, are admin-only.
 - Availability shown to customers is computed: in stock, made to order, or unavailable. It is not a stored status.
-- Grandma `avg_rating` is the average of the ratings of her **delivered orders** (ADR-018). Customers do not rate a grandma directly.
-- Product `rating_avg` is the average of the ratings of delivered orders that contain the product. The product card shows it and the `rating` sort uses it (`spec §3.2`).
+- Grandma ratings are not exposed or calculated for the UI (ADR-029).
+- Product `rating_avg` is the average of submitted reviews for that product only (ADR-029). The product card shows it and the `rating` sort uses it (`spec §3.2`).
 - Review comments are stored but not exposed as a public list. The product page has no reviews list in the spec (`spec §3.4`).
 - Season status is computed from start and end dates: upcoming, active, ended.
 - Made to order requires `lead_time_days > 0` and `allow_scheduling = true`.
@@ -75,14 +75,19 @@ Cash on delivery becomes `paid` only when an admin marks it paid through the exi
 - Regular or scheduled: the customer can cancel in `pending` or `confirmed`.
 - Shipping or event: the customer can cancel in `pending` only.
 - `preparing` and later statuses are admin-only.
-- Rejection is allowed from `pending` only, requires a reason, and sets `cancelled` with `cancel_reason`. There is no `rejected` status.
+- Rejection is allowed from `pending` only, requires a reason, and sets `cancelled` with `cancel_reason`. There is no `rejected` status and no `reject_reason` column (ADR-028, O2).
+- `cancel_reason` is the single stored reason when an order becomes `cancelled`: admin rejection, required admin cancellation, or optional customer cancellation.
 - Refund rows are admin-recorded. The admin must enter both the amount and a non-empty reason. A refund has `order_id` or `subscription_id`, never both, and never neither.
 
 Subscription cancellation: the customer creates a request. Admin approval sets the subscription to `cancelled`, cancels remaining `scheduled` deliveries, and requires the admin to enter the refund amount and a non-empty reason in the same action. Rejection leaves the subscription `active`. There is no automatic proration.
 
 ## Reviews
 
-One review per `delivered` order (ADR-018). The customer submits `POST /orders/{orderId}/review` with a rating from 1 to 5 and an optional comment of at most 2000 characters. The review is published immediately. There is no moderation, edit, or delete route. Subscription deliveries are not reviewable because they are not orders.
+A customer may review any subset of products in an owned delivered order: one or more unreviewed order items per submission, with an independent integer rating 1–5 and optional comment (maximum 2000 characters) for each. Reviewing every product is not required. Other unreviewed items may be submitted later within the same window. Each order item can be reviewed once; duplicate items in one batch or previously reviewed items return 409 REVIEW_ALREADY_EXISTS. Batches are atomic. The server derives product_id from the order item and verifies ownership and membership in the specified order.
+
+The review window is 7 × 24 hours from the first transition to delivered, using its OrderStatusHistory timestamp. Submission is allowed while server time is strictly before that timestamp plus 7 days; at or after the deadline it returns 409 REVIEW_WINDOW_EXPIRED. Before delivery it returns 409 ORDER_NOT_DELIVERED. A foreign/missing order or item returns 404. Deadline and eligibility are computed, not stored.
+
+Reviews publish immediately without moderation. No edit/delete or public comment-list endpoint is provided. Subscription deliveries are not reviewable. Product rating_avg is computed from reviews submitted for that product only. Grandma ratings are removed from all responses and UI.
 
 ## Subscription dates
 

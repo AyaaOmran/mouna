@@ -32,6 +32,4 @@ describe('AdminSeasonsController', () => {
     expect(status).toHaveBeenCalledWith(season, '2026-12-15');
   });
 
-  it.todo('enforces the permission guard [PENDING-G1]');
-  it.todo('uses the shared transactional activity writer [PENDING-G2]');
 });

@@ -1,87 +1,29 @@
 # Reviews
 
-## 1. Feature overview
+## Feature and business rules
 
-A customer reviews each delivered order once. The review is public immediately. Approved in [ADR-018](../architecture/ARCHITECTURE_DECISIONS.md#adr-018-one-review-per-delivered-order), which replaces the spec's per-product review.
+A customer may review any subset of products in an owned delivered order: one or more unreviewed order items per submission, with an independent integer rating 1–5 and optional comment (maximum 2000 characters) for each. Reviewing every product is not required. Other unreviewed items may be submitted later within the same window. Each order item can be reviewed once; duplicate items in one batch or previously reviewed items return 409 REVIEW_ALREADY_EXISTS. Batches are atomic. The server derives product_id from the order item and verifies ownership and membership in the specified order.
 
-## 2. Scope
+The review window is 7 × 24 hours from the first transition to delivered, using its OrderStatusHistory timestamp. Submission is allowed while server time is strictly before that timestamp plus 7 days; at or after the deadline it returns 409 REVIEW_WINDOW_EXPIRED. Before delivery it returns 409 ORDER_NOT_DELIVERED. A foreign/missing order or item returns 404. Deadline and eligibility are computed, not stored.
 
-In: create a review for a delivered order, and expose the aggregates on grandmas and products. Out: edit, delete, moderation, and public comment lists.
+Reviews publish immediately without moderation. No edit/delete or public comment-list endpoint is provided. Subscription deliveries are not reviewable. Product rating_avg is computed from reviews submitted for that product only. Grandma ratings are removed from all responses and UI.
 
-## 3. User roles
+## HTTP contract and customer flow
 
-Customer who owns the delivered order.
+From My Orders, the customer opens a delivered order and selects Review products. GET /orders/{orderId} returns each item's nullable review and can_review, plus the order's review_deadline. Display the button while at least one item can_review. The rating screen allows selecting one or more eligible products, assigning separate stars and optional comments, then submitting POST /orders/{orderId}/reviews with a reviews array of order_item_id, rating, and optional comment. Refetch order detail after success. Server eligibility remains authoritative.
 
-## 4. Permissions
+## Data and dependencies
 
-Ownership. No admin route and no function key.
+Reviews depends on Orders and OrderItem. Review has a unique order_item_id FK, product_id FK derived from that item, rating, comment, and audit timestamps. See DATABASE_DESIGN.md and ADR-029. No new admin permission is introduced; ownership authorizes the customer route.
 
-## 5. Business rules
+## Security and performance
 
-Order status must be `delivered`. One review per order, enforced by a unique `order_id`. Rating is an integer from 1 to 5. Comment is optional and at most 2000 characters. The review is published immediately at `published_at`.
+Enforce ownership, item/order membership, deadline, duplicate protection, and atomic submission in the service. Use parameterized queries and a unique order_item_id constraint for concurrent submissions. Index product_id for rating aggregates. Never infer grandma ratings from these rows.
 
-Grandma `avg_rating` is the average of the ratings of her delivered orders. Product `rating_avg` is the average of the ratings of delivered orders that contain the product. Both are computed, not stored. Subscription deliveries are not reviewable.
+## Acceptance and required tests
 
-Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
+Cover subset submission, later submission of remaining items, duplicate/concurrent submissions, batch rollback, 1–5 bounds, optional comments and length, ownership, item membership, before delivery, exact deadline and boundary before it, product-only aggregates, and absence of grandma rating fields. No job is required to expire reviews; compute eligibility on reads and writes.
 
-## 6. User workflows
+## Implementation status
 
-The customer opens a delivered order and POSTs the review. Catalog and grandma reads include the aggregates.
-
-## 7. Related entities
-
-Review, Order, OrderItem, Grandma, Product.
-
-## 8. Related endpoints
-
-`POST /orders/{orderId}/review`.
-
-Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes follow [swagger.yaml](../api/swagger.yaml).
-
-## 9. Validation
-
-Rating 1 through 5. Comment maximum 2000 characters. `order_id` must be present and unique.
-
-## 10. Security requirements
-
-The order must belong to the customer. Otherwise 404. Another customer's order is indistinguishable from a missing one.
-
-Also apply [SECURITY.md](../engineering/SECURITY.md).
-
-## 11. Performance considerations
-
-Unique index on `Review.order_id`. Aggregates are computed with a join over delivered orders; add the index support described in [PERFORMANCE_AND_SCALABILITY.md](../engineering/PERFORMANCE_AND_SCALABILITY.md).
-
-## 12. Background jobs
-
-None.
-
-## 13. Edge cases
-
-A second POST returns `409 REVIEW_ALREADY_EXISTS`. An order with only a box or a made-to-order item still gets one review.
-
-## 14. Failure scenarios
-
-Review before delivery returns `409 ORDER_NOT_DELIVERED`. A missing or foreign order returns 404.
-
-## 15. Acceptance criteria
-
-The review commits once. Grandma and product aggregates change after commit. No public comment list exists.
-
-## 16. Testing requirements
-
-Integration: undelivered rejected, duplicate rejected, rating bounds, ownership isolation, aggregate recomputation. Unit: aggregate query.
-
-Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
-
-## 17. Implementation status
-
-Not Started.
-
-## 18. Progress
-
-No implementation work has been done. No tests have been executed.
-
-## 19. Known limitations
-
-No edit endpoint. No moderation. Comments are stored but not displayed as a list.
+In Progress. The existing database/entity implements the superseded order-level model. A new forward migration and entity/service/controller changes are required; do not modify the applied CreateReviewsTable migration. Existing order-level rows cannot be assigned to individual products without an explicit migration/backfill decision. Feature tests for this new contract have not been run; not Verified.

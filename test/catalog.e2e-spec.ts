@@ -217,9 +217,6 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
     await request(preparedApp.getHttpServer()).get('/api/v1/seasons?limit=101').expect(422);
   });
 
-  it.todo('checks 401, 403, and admin 404 through the real permission guard [PENDING-G1]');
-  it.todo('uses the real activity writer in the transaction [PENDING-G2]');
-  it.todo('rechecks public season pagination with the shared timezone provider [PENDING-U3]');
 });
 
 if (process.env.MONAT_REQUIRE_DB === '1' && !databaseConfigured) {

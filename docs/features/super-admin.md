@@ -18,7 +18,7 @@ Role check, not a function key. Super Admin also passes every admin key check.
 
 ## 5. Business rules
 
-New admins are created here, not through public register. Permission assignment replaces the user set with the submitted subset of the 26 keys. Selecting an edit key also grants its `*.view` key. `SystemSetting` holds the platform name, currency SYP, subscription payment deadline, and commission rate; it is seeded before launch and read-only here (`spec §26`). Payment methods are seeded and read-only. Activity log is append-only.
+New admins are created here, not through public register. Permission assignment replaces the user set with the submitted subset of the 26 keys. Selecting an edit key also grants its `*.view` key. `SystemSetting` holds the platform name, currency SYP, subscription payment deadline, and commission rate. `platform_name` and `currency` are seeded before launch. `payment_deadline_minutes` and `commission_rate` remain `NULL` until the platform owner approves launch values (Q23); Swagger examples are not production defaults. Settings are read-only here (`spec §26`). Payment methods are seeded and read-only. Activity log is append-only.
 
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 

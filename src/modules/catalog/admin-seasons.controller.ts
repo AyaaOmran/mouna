@@ -7,6 +7,7 @@ import type { EntityManager } from 'typeorm';
 import type { Season } from './entities/season.entity.js';
 import { SeasonService } from './season.service.js';
 import { StoreDate } from './seasons.controller.js';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 
 export class SeasonInputDto {
   @ApiProperty({ minLength: 1, maxLength: 100 })
@@ -44,12 +45,10 @@ class SeasonAdminResponse {
   @ApiProperty({ format: 'date-time' }) updated_at!: Date;
 }
 
-// TODO(dev1): adapt the shared transactional ActivityLog writer and authenticated actor interface [PENDING-G2]
 export abstract class SeasonActivityWriter {
   abstract record(manager: EntityManager, request: Request, season: Season): Promise<void>;
 }
 
-// TODO(dev1): register only after the permission guard and its OR decorator exist [PENDING-G1]
 @ApiTags('Admin - Catalog')
 @ApiBearerAuth()
 @Controller('admin/seasons')
@@ -61,6 +60,7 @@ export class AdminSeasonsController {
   ) {}
 
   @Get()
+  @RequirePermission('products.view', 'products.create_edit')
   @ApiOperation({ operationId: 'adminListSeasons' })
   @ApiExtension('x-required-permission', ['products.view', 'products.create_edit'])
   @ApiOkResponse({ type: SeasonAdminResponse, isArray: true })
@@ -71,6 +71,7 @@ export class AdminSeasonsController {
   }
 
   @Post()
+  @RequirePermission('products.create_edit')
   @ApiOperation({ operationId: 'adminCreateSeason' })
   @ApiExtension('x-required-permission', 'products.create_edit')
   @ApiCreatedResponse({ type: SeasonAdminResponse })
@@ -80,6 +81,7 @@ export class AdminSeasonsController {
   }
 
   @Put(':seasonId')
+  @RequirePermission('products.create_edit')
   @ApiOperation({ operationId: 'adminUpdateSeason' })
   @ApiExtension('x-required-permission', 'products.create_edit')
   @ApiOkResponse({ type: SeasonAdminResponse })

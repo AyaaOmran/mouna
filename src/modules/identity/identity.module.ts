@@ -20,6 +20,7 @@ import { SuperAdminController } from './super-admin/super-admin.controller.js';
 import { SuperAdminService } from './super-admin/super-admin.service.js';
 import { ActivityLog } from './entities/activity-log.entity.js';
 import { Notification } from './entities/notification.entity.js';
+import { Address } from './entities/address.entity.js';
 import { PasswordService } from './auth/password.service.js';
 import { TokenService } from './auth/token.service.js';
 import { OtpService } from './auth/otp.service.js';
@@ -28,9 +29,12 @@ import { smsSenderProvider } from './auth/sms-sender.provider.js';
 import { UltraMsgSmsSender } from './auth/ultramsg-sms-sender.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
+import { ActivityLogModule } from './activity-log.module.js';
 
 @Module({
   imports: [
+    JwtModule.register({}),
+    ActivityLogModule,
     JwtModule.register({}),
     TypeOrmModule.forFeature([
       User,
@@ -41,6 +45,7 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
       SystemSetting,
       ActivityLog,
       Notification,
+      Address,
     ]),
   ],
   controllers: [
@@ -65,5 +70,6 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
     UltraMsgSmsSender,
     smsSenderProvider,
   ],
+  exports: [ActivityLogModule],
 })
 export class IdentityModule {}

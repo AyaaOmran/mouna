@@ -1,5 +1,163 @@
 # Implementation progress
 
+## 2026-12-01 — Q7 implementation reverted
+
+- Reverted the Q7 implementation at the user's request. Rolled back the Q7 migration on `mouna_test` and restored the previous category schema, seed, and update behavior. Current product writes enforce the stored `allows_shipping` flag. Permanent cooked-food enforcement remains pending.
+- Build passed. `npm.cmd run db:test:migration:check` reported no schema drift after the rollback. Swagger matches the branch version.
+
+## 2026-12-01 — Q7 cooked-food shipping decision
+
+- The seeded cooked-food category always disallows shipping, including after a rename. Other categories retain editable shipping eligibility.
+- Pending enforcement: identify the seeded category by a stable identity and reject attempts to enable shipping. The current implementation still reads the stored `allows_shipping` flag. This entry records the policy decision only.
+
+## 2026-12-01 — Final local DEV2 verification
+
+- Replaced the remaining integration TODOs with coverage for authenticated audio and image uploads, voice creation and QR permissions, missing admin products, and Season audit rollback. Removed placeholders already covered by the guard, HTTP, and database suites.
+- Build and lint passed. Lint reported warnings. With `NODE_ENV=test`, `DB_DATABASE=mouna_test`, and `MONAT_REQUIRE_DB=1`, the focused run passed 55 tests: `npm.cmd test -- test/products.integration.spec.ts test/catalog-activity.integration.spec.ts src/modules/catalog src/modules/grandmas src/common/guards/guards.spec.ts --maxWorkers=2`.
+- The four feature E2E suites passed 23 tests: `npm.cmd run test:e2e -- test/app.e2e-spec.ts test/catalog.e2e-spec.ts test/grandmas.e2e-spec.ts test/grandma-audio.e2e-spec.ts --maxWorkers=1`. Both runs completed without skips or TODOs.
+- Grandmas passed its required verification. Categories and seasons and Products and boxes remain Implemented while Q7 is open. Live S3 delivery still requires deployment configuration. Swagger matches the branch version.
+
+## 2026-12-01 — DEV2 contract and deployment follow-up
+
+- Restored the existing Swagger descriptions at the user's request. Runtime authorization follows ADR-019.
+- Documented the media object prefixes, runtime write access, and delivery origins required for production S3. Added commented production settings to `.env.example`.
+- Clarified Q7. Product writes enforce the approved category flag. A permanent restriction for the seeded cooked-food category still needs a policy decision and a stable identifier.
+- Test changes and runs are deferred to the final verification step. Live S3 verification also requires the deployment configuration.
+
+## 2026-12-01 — DEV2 admin route integration
+
+- Registered Grandma, recipe, voice, audio, Product and image admin controllers. Database mutations use the Identity activity writer in their transaction. Grandma status changes and Product price, stock, availability and publishing changes check field permissions after locking the saved row. Admin product creation requires the price/stock key because price is required, and non-draft creation also requires the publish key.
+- Shared pagination, Arabic catalog messages and the configured store-date provider across the affected features. Added Orders and Subscriptions schema modules to AppModule so TypeORM can resolve the existing payment relations at startup.
+- Verification on `mouna_test`: the AppModule, Catalog, Grandmas and Grandma audio E2E suites passed (23 passed, 2 TODO). The AppModule test covers HTTP 401/403, Category and Season audit writes, and denied and allowed Grandma and Product field edits. The focused Vitest run across both feature modules, guards, product integration and activity integration passed (54 passed, 13 TODO). Build and lint passed, with lint warnings.
+- The features are Implemented. Deployment media delivery verification and the existing Q7 cooked-food category decision remain open. The product-create Swagger description still names the retired `boxes_gifts` key. Runtime uses the approved product permission keys.
+
+## 2026-12-01 — Category and season activity integration
+
+- Added an Identity-owned transactional ActivityLog service and connected category/season mutations with the authenticated actor. Registered their admin controllers with the existing permission guard; Grandma and Product controllers remain unregistered pending their own integration.
+- Verification: `npm.cmd run build` and targeted catalog/guard tests passed. `npm.cmd run test:e2e -- test/catalog.e2e-spec.ts` passed on `mouna_test` (10 passed, 3 TODO). `npm.cmd test -- test/catalog-activity.integration.spec.ts --maxWorkers=1` passed on `mouna_test` (1 test), verifying activity commit and failed-log rollback. Real authenticated HTTP and season logging tests remain open.
+
+## 2026-12-01 — Grandma and Product route permission metadata
+
+- Added the existing `RequirePermission` decorator to 21 prepared Grandma, recipe, voice, audio-upload, product, and image-upload admin operations. Controllers remain unregistered while activity logging and field permissions are integrated.
+- Verification: `npm.cmd run build` passed; `npm.cmd test -- src/common/guards/guards.spec.ts src/modules/grandmas/admin-grandmas.controller.spec.ts src/modules/grandmas/admin-voices.controller.spec.ts src/modules/catalog/admin-products.controller.spec.ts --maxWorkers=2` passed (17 passed, 7 TODO). Guard tests exercise each handler's real metadata with allowed and denied admin permissions.
+
+## 2026-12-01 — DEV2 guard metadata
+
+- Applied existing `RequirePermission` metadata to prepared admin Category and Season operations, with OR permission for lists and `products.create_edit` for writes. Controllers remain unregistered pending transactional activity integration.
+- Verified real guard metadata for public Category, Season, Grandma and voice controllers, as well as prepared Category and Season admin operations. Verified Grandma response metadata excludes `avg_rating` under ADR-029.
+- Tests: `npm.cmd test -- src/common/guards/guards.spec.ts src/modules/catalog/categories.controller.spec.ts src/modules/grandmas/grandma-detail.controller.spec.ts --maxWorkers=2` passed (15 tests); `npm.cmd test -- src/common/guards/guards.spec.ts src/modules/catalog/admin-categories.controller.spec.ts src/modules/catalog/admin-seasons.controller.spec.ts --maxWorkers=2` passed (18 passed, 4 TODO). Admin HTTP registration and audit integration remain open.
+
+## 2026-12-01 — DEV2 storage and owning-module integration
+
+- Connected the prepared Grandma audio upload controller to shared `MediaStorage` and imported `StorageModule` into GrandmasModule. The protected upload route remains unregistered pending permission integration.
+- Product writes now use manager-aware reads exported by CategoryService and GrandmasService for category shipping and active voice ownership, preserving the product transaction.
+- Verification: `npm.cmd run build` passed; `npm.cmd run test:e2e -- test/grandma-audio.e2e-spec.ts` passed (1 test); `npm.cmd test -- test/products.integration.spec.ts --maxWorkers=1` passed against `mouna_test` (3 tests). Remaining feature work is recorded in DEV2-PENDING.md.
+
+## 2026-12-01 — Public catalog guard integration and Grandma rating cleanup
+
+- Applied the existing `@Public()` decorator to Category, Season, Grandma list/detail, and voice page controllers. Removed the obsolete Grandma rating response field and controller TODOs under ADR-029.
+- Verification: `npm.cmd run build` passed; `npm.cmd test -- src/modules/catalog/categories.controller.spec.ts src/modules/catalog/seasons.controller.spec.ts src/modules/grandmas/grandma-detail.controller.spec.ts src/common/guards/guards.spec.ts --maxWorkers=2` passed (14 passed, 3 TODO).
+- Remaining: admin permission and activity writer integration, shared helpers, audio storage, owning-module reads, and full feature verification. These features remain In Progress.
+
+## 2026-11-30 — Database layer documentation alignment (pre-PR audit)
+
+- Authority: user documentation-only task on `feature/database-layer`; inspection of `src/database/migrations/`, order and subscription entities/modules, integration specs, and `IMPLEMENTATION_STATUS.md`.
+- Scope: Corrected `docs/features/orders.md`, `docs/features/subscriptions.md`, this file (implementation summaries), and `docs/database/DATABASE_MIGRATIONS.md` (stale empty-migrations claim). No migrations, entities, modules, tests, Swagger, or application code.
+- Contract/schema: none (documentation only).
+- Verification: not applicable (no tests run for this change). Database integration results below are unchanged from prior entries.
+- Remaining: Feature HTTP/API layers and **Verified** status for Orders and Subscriptions stay open per `IMPLEMENTATION_STATUS.md`.
+
+## 2026-11-30 — Orders database layer (migrations and entities)
+
+- Authority: `docs/database/DATABASE_DESIGN.md` § Order, OrderItem, and related detail tables; ADR-028 (O1/O2); `docs/features/orders.md`.
+- Scope: Forward migration `1796002000004-CreateOrdersTables` (`orders`, `order_items`, `order_shipping_details`, `order_event_details`, `order_gift_details`, `order_status_histories`; order enums; FK/CHECK/index definitions). Six entities in `OrdersModule` with `TypeOrmModule.forFeature` only (not wired into `AppModule` per G10). Database integration tests in `test/orders-database.integration.spec.ts`. No HTTP controllers, services, stock rules, Socket.IO gateway, or commit/push in this layer.
+- Contract/schema: Migration `1796002000004`; OpenAPI unchanged.
+- Verification: `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/orders-database.integration.spec.ts` — **10/10 passed** on `mouna_test` (30 Nov 2026; see recovery and reversibility-hardening entries below). Later combined run with subscriptions suite: **25/25 passed**.
+- Remaining: Order preview/create/cancel HTTP, admin fulfillment, state-machine enforcement, realtime monitoring, and feature E2E tests. Feature **In Progress**, not **Verified**.
+
+## 2026-11-30 — Subscriptions database layer P2 (`subscriptions` cluster)
+
+- Authority: `docs/database/DATABASE_DESIGN.md` § Subscription, SubscriptionDelivery, SubscriptionCancellationRequest; `docs/features/subscriptions.md`; migration graph after P1 `1796002000003`.
+- Scope: Forward migration `1796002000005-CreateSubscriptionsTables` (`subscriptions`, `subscription_deliveries`, `subscription_cancellation_requests`; subscription enums; FK/CHECK/index definitions). Entities `Subscription`, `SubscriptionDelivery`, and `SubscriptionCancellationRequest` registered in `SubscriptionsModule` with P1 `SubscriptionPlan` (`TypeOrmModule.forFeature` only; not wired into `AppModule` per G10). Database integration tests in `test/subscriptions-database.integration.spec.ts`. No subscription HTTP APIs, activation date generation, jobs, or business logic.
+- Contract/schema: Migration `1796002000005`; OpenAPI unchanged.
+- Verification: `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/subscriptions-database.integration.spec.ts` — **15/15 passed** on `mouna_test` (30 Nov 2026; see recovery and reversibility-hardening entries below). P1 plans suite: **10/10 passed** (`test/subscription-plans-database.integration.spec.ts`, recorded under Subscription plans database layer).
+- Remaining: Subscription HTTP layer, payment activation, delivery generation, cancellation workflow, G10 `AppModule` registration, and feature acceptance tests. Feature **In Progress**, not **Verified**.
+
+## 2026-11-30 — Orders/Subscriptions reversibility hardening (isolated disposable DB)
+
+- Authority: user test-hardening task; `test/database/migrations.spec.ts` (CLI disposable pattern); `docs/engineering/TESTING_STRATEGY.md` § Migrations in tests.
+- Scope: Added `test/helpers/isolated-migration-database.ts` (`withIsolatedMigrationDatabase`, `describeIsolatedReversibility`). Moved destructive `down()`/`up()` reversibility cases out of shared `mouna_test` into per-run disposable `_test` databases (full `migration:run`, then `DROP DATABASE` in outer `finally`). CRUD/schema assertions unchanged on `mouna_test`.
+- Contract/schema: none (test-only).
+- Verification: `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/orders-database.integration.spec.ts test/subscriptions-database.integration.spec.ts` — **25/25 passed** (23 shared `mouna_test` assertions + 2 isolated reversibility). Post-run check: `orders`, `order_items`, `subscriptions`, `subscription_deliveries`, `payment_transactions`, `refunds`, `reviews`, and `migrations` present on `mouna_test`.
+- Remaining: Other integration suites (e.g. `reviews-database`, `subscription-plans-database`) still run reversibility on shared `mouna_test`; isolated helper is available for them. `CREATE DATABASE` on the server requires sufficient PostgreSQL role privileges.
+
+## 2026-11-30 — `mouna_test` recovery and Orders/Subscriptions reversibility tests
+
+- Authority: user recovery and test-correction task; `docs/database/DATABASE_MIGRATIONS.md § Rollback, Environments and test isolation`; prior failure entry below; migrations `1796002000004`–`1796002000007`.
+- Scope: Test-only changes in `test/orders-database.integration.spec.ts` and `test/subscriptions-database.integration.spec.ts`. Reversibility cases call `down()` / `up()` on later dependent migrations in the test runner session before rolling back the target migration, then restore dependents in `finally` (no migration-file or schema changes; `migrations` table untouched by direct `MigrationInterface` calls). No entity, application, commit, or push changes.
+- Database identity: `DB_DATABASE=mouna_test` from `.env.test`; `SELECT current_database()` = **`mouna_test`** before recovery, after recovery, and after both suites.
+- Recovery (pre-test): Partial rollback from the earlier failed runs left `orders` / `subscriptions` without child tables while `payment_transactions`, `refunds`, and `reviews` remained. No project `db:reset` script exists (`DATABASE_MIGRATIONS.md` documents a future `db:reset` as dev/test only). Safe path: connect to admin database `postgres`, assert target name is exactly `mouna_test`, `DROP DATABASE` + `CREATE DATABASE`, then `npm run db:test:migration:run`. Post-recovery: **19** migrations applied; expected tables present (`order_items`, `orders`, `subscriptions`, `subscription_cancellation_requests`, `payment_transactions`, `refunds`, `reviews`).
+- Reversibility coverage: **genuinely executed** — Orders reversibility runs `CreateReviewsTable1796002000007` and `CreatePaymentTransactionsAndRefunds1796002000006` `down()` first; Subscriptions runs `CreatePaymentTransactionsAndRefunds1796002000006` `down()` first; same assertions as before (FK, CHECK, enum, column, index, CRUD unchanged).
+- Verification:
+  - `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/orders-database.integration.spec.ts` — **10/10 passed**.
+  - `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/subscriptions-database.integration.spec.ts` — **15/15 passed**.
+  - Post-suite schema check on `mouna_test`: all parent/child tables listed above present; **19** rows in `migrations`; no partial rollback.
+- Remaining: Orders and Subscriptions database layers are not marked **Verified** in feature docs until broader HTTP/API and feature-file criteria pass; this entry only closes the reversibility / shared-DB test-gap for these two suites.
+
+## 2026-11-30 — Orders and Subscriptions database integration test verification (superseded)
+
+- Authority: user verification task; existing `test/orders-database.integration.spec.ts` and `test/subscriptions-database.integration.spec.ts`; migrations `1796002000004-CreateOrdersTables`, `1796002000005-CreateSubscriptionsTables`; `1796002000006` / `1796002000007` FK dependencies documented in `IMPLEMENTATION_PROGRESS.md`.
+- Scope: Execute PostgreSQL integration suites only. No schema, migration, entity, API, assertion, commit, or push changes.
+- Verification (against `mouna_test`, `NODE_ENV=test` loads `.env.test` via `validateDatabaseEnvironment` / `data-source` import):
+  - Pre-check: `npx cross-env NODE_ENV=test node --import tsx ./node_modules/typeorm/cli.js migration:show -d src/database/data-source.ts` — all migrations including `CreateOrdersTables1796002000004` and `CreateSubscriptionsTables1796002000005` already applied; `SELECT current_database()` confirmed **`mouna_test`** (`DB_DATABASE=mouna_test`).
+  - `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/orders-database.integration.spec.ts` — **failed**: 9 passed, **1 failed** (`rolls back the migration down and up without dropping parent tables`). `CreateOrdersTables1796002000004.down` errors with `cannot drop table orders because other objects depend on it` (`payment_transactions` / `refunds` from `1796002000006`, and `reviews` from `1796002000007`). Suite `afterAll` cleanup then failed: `relation "order_status_histories" does not exist` (partial `down()` dropped child tables). **Left `mouna_test` inconsistent** (e.g. `orders` present without `order_items`; payment/review tables still present).
+  - `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/subscriptions-database.integration.spec.ts` — **failed**: 14 passed, **1 failed** (same reversibility case). `cannot drop table subscriptions because other objects depend on it` (payment cluster FKs). `afterAll` failed: `relation "subscription_cancellation_requests" does not exist`. Same partial-rollback side effect on `mouna_test`.
+- Classification: **assertion / test design vs. applied migration graph** — isolated `down()` on migration 0004/0005 is incompatible with later applied migrations on a fully migrated database; not a missing `_test` gate or unset `DB_*` env.
+- Remaining: Superseded by **2026-11-30 — `mouna_test` recovery and Orders/Subscriptions reversibility tests** above.
+
+## 2026-11-30 — Reviews database layer
+
+- Authority: user task spec; `docs/database/DATABASE_DESIGN.md § Review`; ADR-018; `docs/features/reviews.md`.
+- Scope: Forward migration `1796002000007-CreateReviewsTable` (`reviews` with `PK_reviews`, `UQ_reviews_order_id`, `FK_reviews_order` ON DELETE RESTRICT, `CHK_reviews_rating`, timestamptz timestamps without default on `published_at`). Added `Review` entity only (no module wiring or `AppModule` registration). Database integration tests in `test/reviews-database.integration.spec.ts`. No APIs, services, controllers, or commit/push.
+- Contract/schema: Migration `1796002000007`; OpenAPI unchanged.
+- Verification: `npm run build` passed. `npm run lint` passed (pre-existing warnings only). `npm run db:test:migration:run` applied `CreateReviewsTable1796002000007` on `mouna_test`. `NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/reviews-database.integration.spec.ts` passed 8 tests. `npm run test:migrations` passed 9 tests, 5 skipped. `npm run db:test:migration:check` failed with pre-existing delivery/payment CHECK and order-index drift unrelated to `reviews`.
+- Remaining: Review HTTP layer, ownership and delivered-order rules, aggregate queries, `AppModule` registration.
+
+## 2026-11-30 — Payments database cluster
+
+- Authority: user task spec; `docs/database/DATABASE_DESIGN.md § Payment transactions and refunds`; ADR-005; `docs/api/swagger.yaml § PaymentTransaction, Refund`.
+- Scope: Forward migration `1796002000006-CreatePaymentTransactionsAndRefunds` (`payment_transaction_status` enum, `payment_transactions`, `refunds` with XOR checks, `UQ_payment_transactions_gateway_reference`, `chk_refund_amount`, FK RESTRICT). Added `PaymentTransaction` and `Refund` entities; extended `PaymentsModule` `TypeOrmModule.forFeature`. Database integration tests in `test/payments-database.integration.spec.ts`. No APIs, webhooks, AppModule registration, or commit/push.
+- Contract/schema: Migration `1796002000006`; OpenAPI unchanged.
+- Verification: `npm run build` passed. `npm run lint` passed (pre-existing warnings only). `npm run db:test:migration:run` applied `CreatePaymentTransactionsAndRefunds1796002000006` on `mouna_test`. `NODE_ENV=test MONAT_REQUIRE_DB=1 npx vitest run test/payments-database.integration.spec.ts` passed 9 tests. `npm run test:migrations` passed 9 tests, 5 skipped.
+- Remaining: Payment HTTP layer, gateway port/fake adapter, webhook, business rules (one succeeded per parent, refund caps).
+
+## 2026-11-30 — Orders database decisions O1 and O2 (documentation)
+
+- Authority: product decisions O1 and O2; ADR-028; `docs/database/DATABASE_DESIGN.md § Order, OrderItem`; `docs/api/swagger.yaml § OrderItem, Order`.
+- Scope: Documented `order_items.product_name` as `varchar(200)` snapshot of `products.name`; documented removal of `reject_reason` and single `cancel_reason` field. OpenAPI `info.version` raised to 3.3.0; removed `reject_reason` from `Order` schema. No migrations, entities, or API implementation.
+- Verification: `npm run api:lint` passed (49 pre-existing warnings). No feature tests; documentation-only change.
+- Remaining (superseded): Orders database layer and passing integration suite — see **Orders database layer (migrations and entities)** and recovery entries above.
+
+## 2026-11-30 — Subscription plans database layer (P1)
+
+- Authority: ADR-027; `docs/database/DATABASE_DESIGN.md § SubscriptionPlan`; `docs/api/swagger.yaml § SubscriptionPlan, PlanType, PlanAvailabilityStatus`; `originals/Monat_AlJaddat_ERD_v2.md § 1.4`.
+- Scope: Forward migration `1796002000003-CreateSubscriptionPlansTable` (`plan_type`, `plan_availability_status`, FKs to `grandmas`, optional `seasons`, mandatory `boxes.product_id`, positive duration/delivery CHECKs). Added `SubscriptionPlan` entity and minimal `SubscriptionsModule` (`TypeOrmModule.forFeature` only; not wired into `AppModule` per G10). Database integration tests cover migration reversibility, FK/CHECK/enum enforcement, and independent plan price. No APIs at P1; P2 `subscriptions` cluster added later (see **Subscriptions database layer P2** above). No commit/push in the P1 task.
+- Verification: `npm run build` passed. `npm run lint` passed (existing warnings only). `npm run db:test:migration:run` applied `CreateSubscriptionPlansTable1796002000003` on `mouna_test`. `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/subscription-plans-database.integration.spec.ts` passed 10 tests. `npm run test:migrations` passed 9 tests, 5 skipped (DB-gated suite).
+- Remaining (P2 superseded 30 Nov 2026): Subscription HTTP layer, G10 `AppModule` registration, and feature acceptance tests. P2 `subscriptions` cluster — see **Subscriptions database layer P2** above.
+
+## 2026-11-30 — SystemSetting launch numerics correction
+
+- Authority: `originals/Monet_AlJaddat_Complete_Merged_Spec_v2.md §26`; Q23 in `OPEN_QUESTIONS.md`; `DATABASE_DESIGN.md § Seed data`.
+- Scope: Forward migration `1796002000002-ClearSystemSettingLaunchNumericDefaults` (nullable columns, clear singleton numerics to `NULL`, safe `down()` with NULL guard). Updated `SystemSetting` entity nullability. Extended `test/identity-database.integration.spec.ts` assertions and rollback coverage. Documented Q23 and seed/historical-constant distinction. Did not modify `1796002000000-SeedIdentityPermissionsAndSystemSettings`, `system-setting-seed.ts`, or any prior migration.
+- Verification: `npm run build` and `npm run lint` passed (existing warnings only). `npm run db:test:migration:run` applied the new migration on `mouna_test`. `NODE_ENV=test MONAT_REQUIRE_DB=1 npx vitest run test/identity-database.integration.spec.ts` passed 11 tests. `npm run test:migrations` passed 9 tests (5 skipped without DB).
+- Remaining: Platform owner must approve and backfill `payment_deadline_minutes` and `commission_rate` before checkout expiry and dues features can rely on them.
+
+## 2026-11-30 — Identity database layer Step 1 (permissions, settings, addresses)
+
+- Authority: `docs/product/USER_ROLES_AND_PERMISSIONS.md`; `docs/database/DATABASE_DESIGN.md § Seed data, Address-book limit`; `originals/Monat_AlJaddat_ERD_v2.md § 2.1 Address, 3.1`; ADR-019, ADR-025.
+- Scope: Forward migration `1796002000000-SeedIdentityPermissionsAndSystemSettings` (26 permission keys, singleton `SystemSetting`, idempotent upserts). Forward migration `1796002000001-CreateAddressesTable` with FKs, `uq_user_default_address`, and `idx_addresses_active_by_user`. Added `Address` entity and Identity module registration. Left empty `1795972489757-SeedPermissions.ts` untouched. No address HTTP implementation.
+- Verification: `npm run build` and `npm run lint` passed (existing warnings only). `npm run db:test:migration:run` applied both new migrations on `mouna_test`. `NODE_ENV=test MONAT_REQUIRE_DB=1 npx vitest run test/identity-database.integration.spec.ts` passed 9 tests. `npm run db:test:migration:check` still reports pre-existing delivery/payment check-name drift unrelated to `addresses`.
+
 ## 2026-11-30 — Categories and seasons: handoff test rerun
 
 - Scope: Reran application verification after the documentation handoff review, using the configured PostgreSQL `_test` database.
@@ -41,6 +199,15 @@
 - Scope: Test-only registration of prepared controllers using fake audit and date providers. PostgreSQL-backed HTTP tests cover category and season writes, read shapes, validation, duplicate conflicts, missing IDs, and public season pagination. Production registrations are unchanged.
 - Verification: `npx.cmd vitest run --config vitest.config.e2e.ts test/catalog.e2e-spec.ts` with the configured test database passed 9 tests with 3 TODO. `npm.cmd run lint` passed with two pre-existing warnings.
 - Remaining: G1, G2, G3, G4 and U3. The full E2E suite's existing root-route test remains failing as recorded below. The seed uses editable names as its identity.
+
+## 2026-11-30 — Categories and seasons: category seed wiring and verification
+
+- Authority: user task; `docs/features/categories-and-seasons.md § 18`; `docs/database/DATABASE_MIGRATIONS.md § Seeding`; ADR-025.
+- Scope: npm scripts `db:seed:categories`, `db:test:seed:categories`, `db:seed:categories:prod`; PostgreSQL integration test for `seedCategories` idempotency, admin preservation, and unrelated-row safety. Database and ADR docs updated. No change to `applyReferenceSeed`, seed SQL, entities, or migrations.
+- Contract/schema: none.
+- Shared docs: `DATABASE_DESIGN.md`, `DATABASE_MIGRATIONS.md`, ADR-025, `categories-and-seasons.md`, `IMPLEMENTATION_STATUS.md`.
+- Verification: `npm run build` passed. `npm run lint` passed (5 pre-existing warnings). `npm run db:test:seed:categories` exited 0 on `mouna_test`. `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/categories-seed-database.integration.spec.ts` passed 5 tests after `data-source` import loads `.env.test`. `npx cross-env NODE_ENV=test MONAT_REQUIRE_DB=1 vitest run test/catalog-database.integration.spec.ts` passed 22 tests. With `.env.test` values in the process environment, `vitest run --config vitest.config.e2e.ts test/catalog.e2e-spec.ts` passed 10 tests with 3 TODO (including the existing temp-table category seed case). `vitest run test/database/migrations.spec.ts` with `MONAT_REQUIRE_DB=1` passed 13 of 14 tests; `passes create and generate arguments through npm scripts` failed with pre-existing migration drift (exit 0 vs expected 1).
+- Remaining: Q7; Catalog feature and categories/seasons API not Verified; product-side cooked-food identification; rename limitation on seed identity.
 
 ## 2026-11-30 — Categories and seasons: initial shipping flags
 
@@ -211,3 +378,12 @@
 - Documentation: updated the feature record, `DEV2-PENDING.md`, and implementation status. No Swagger or database contract changes were needed.
 - Verification: `npm.cmd run build` passed; `npm.cmd run lint` passed with two existing warnings in `SeedPermissions`; `npm.cmd test -- --maxWorkers=2` passed (28 passed, 8 skipped, 2 TODO); `npm.cmd test -- test/products.integration.spec.ts --maxWorkers=1` passed (3 tests) against `mouna_test`; `npm.cmd run test:e2e` passed (1 test) with the test database environment; `git diff --check` passed. The local upload-through-storage path and adapter tests passed (5 tests). Three pending migrations were applied to `mouna_test` so the PostgreSQL integration spec could run. No migration changes were made in this follow-up.
 - Status: implementation and available verification are complete. Feature remains In Progress pending Developer 1's security integration and G9 Category/Grandma owning-module interfaces.
+
+## 2026-12-01 — Optional item reviews and seven-day window (ADR-029)
+
+- Authority: user decision, ADR-029, reviews feature and updated Swagger.
+- Scope: documentation/contract only; optional subset per delivered order with separate stars/comment per item, seven-day deadline from delivery, no grandma rating display.
+- Contract/schema: item-review batch route, Review item/product references, item review/can_review and order review_deadline. Existing applied order-review migration remains immutable; conversion/backfill pending Q29.
+- Permissions: confirmed MyProfile.permissions references PermissionKey; all 26 official keys remain present. Customer review ownership requires no new admin key.
+- Verification: npm.cmd run api:lint -- docs/api/swagger.yaml --format=stylish passed with 49 warnings and no errors. Permission-key comparison found 26 unique official keys, no missing keys, and the correct MyProfile reference. git diff --check passed. No application feature tests executed for this documentation change.
+- Remaining: implement the forward migration, entity, ownership/deadline checks, response mapping and required tests. No feature marked Verified.

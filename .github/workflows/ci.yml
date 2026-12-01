@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -15,6 +14,30 @@ jobs:
   build-and-test:
     name: Build and Test
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mouna_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV: test
+      MONAT_REQUIRE_DB: "1"
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE: mouna_test
 
     steps:
       - name: Checkout repository
@@ -34,6 +57,9 @@ jobs:
 
       - name: Build application
         run: npm run build
+
+      - name: Run test database migrations
+        run: npm run db:test:migration:run
 
       - name: Run tests
         run: npm test

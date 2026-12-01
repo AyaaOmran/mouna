@@ -11,11 +11,10 @@ import { Recipe } from '../src/modules/grandmas/entities/recipe.entity.js';
 import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
 import { GrandmasModule } from '../src/modules/grandmas/grandmas.module.js';
 import { GrandmasService } from '../src/modules/grandmas/grandmas.service.js';
-import { AdminGrandmasController, GrandmaActivityWriter } from '../src/modules/grandmas/admin-grandmas.controller.js';
-import { AdminVoicesController } from '../src/modules/grandmas/admin-voices.controller.js';
+import { GrandmaActivityWriter } from '../src/modules/grandmas/admin-grandmas.controller.js';
 import { VoicePageUrl } from '../src/modules/grandmas/voice-page-url.js';
-import { AdminAudioController } from '../src/modules/grandmas/admin-audio.controller.js';
-import { GrandmaAudioStorage } from '../src/modules/grandmas/grandma-audio-storage.js';
+import { MediaStorage } from '../src/common/storage/media-storage.js';
+import type { NextFunction, Request, Response } from 'express';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 
@@ -34,6 +33,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !databaseConfigured) throw new Error
 
   beforeAll(async () => {
     vi.stubEnv('PUBLIC_WEB_ORIGIN', 'https://website.example.test');
+    vi.stubEnv('MEDIA_DELIVERY_ORIGIN', 'https://media.example.test/');
     const module = await Test.createTestingModule({
       imports: [TypeOrmModule.forRoot({ ...createDataSourceOptions(), entities: [Grandma, Recipe, VoiceMessage] }), GrandmasModule],
     }).compile();
@@ -51,15 +51,21 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !databaseConfigured) throw new Error
 
     const preparedModule = await Test.createTestingModule({
       imports: [TypeOrmModule.forRoot({ ...createDataSourceOptions(), entities: [Grandma, Recipe, VoiceMessage] }), GrandmasModule],
-      controllers: [AdminGrandmasController, AdminVoicesController, AdminAudioController],
-      providers: [
-        { provide: GrandmaActivityWriter, useValue: { record: async () => {} } },
-        { provide: VoicePageUrl, useValue: { forUuid: (uuid: string) => `https://example.com/${uuid}` } },
-        { provide: GrandmaAudioStorage, useValue: { putAudio: async (filename: string, _content: Buffer, contentType: string) => { uploaded.push({ name: filename, contentType }); return `https://example.com/media/${filename}`; } } },
-      ],
-    }).compile();
+    }).overrideProvider(GrandmaActivityWriter).useValue({ record: async () => {} })
+      .overrideProvider(VoicePageUrl).useValue({ forUuid: (uuid: string) => `https://example.com/${uuid}` })
+      .overrideProvider(MediaStorage).useValue({
+        store: async (key: string, _content: Buffer, contentType: string) => {
+          const name = key.slice('audio/'.length);
+          uploaded.push({ name, contentType });
+          return `https://example.com/media/${name}`;
+        },
+      }).compile();
     preparedApp = preparedModule.createNestApplication();
     preparedApp.setGlobalPrefix('api/v1');
+    preparedApp.use((req: Request, _res: Response, next: NextFunction) => {
+      Object.assign(req, { user: { id: 1, role: 'super_admin' } });
+      next();
+    });
     preparedApp.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true,
       transformOptions: { enableImplicitConversion: true }, exceptionFactory: () => new UnprocessableEntityException() }));
     await preparedApp.init();
@@ -236,6 +242,4 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !databaseConfigured) throw new Error
     });
   });
 
-  it.todo('applies the public marker after the global auth guard arrives [PENDING-G1]');
-  it.todo('returns ratings from delivered orders [PENDING-G8]');
 });

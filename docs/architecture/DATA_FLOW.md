@@ -30,7 +30,7 @@ Create `pending_payment` and a deadline. Payment success sets `active`, snapshot
 
 ## Read path
 
-Catalog queries filter active records, paginate with `page` and `limit`, apply a whitelisted sort with an `id` tie-breaker, and eager-load only the relations the response DTO needs. Grandma and product ratings are aggregates, not stored columns.
+Catalog queries filter active records, paginate with `page` and `limit`, apply a whitelisted sort with an `id` tie-breaker, and eager-load only the relations the response DTO needs. Product ratings are aggregates of product reviews; grandma ratings are removed (ADR-029).
 
 ## Message path
 

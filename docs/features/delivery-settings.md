@@ -34,9 +34,16 @@ DeliveryZone, DeliveryPeriod, DeliverySetting, ShippingCountry.
 
 ## 8. Related endpoints
 
-Public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`.
+Public reference GETs (global prefix `/api/v1`):
 
-Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes follow [swagger.yaml](../api/swagger.yaml).
+| Route | Status |
+|---|---|
+| `GET /delivery-zones` | Implemented (Stage 5) |
+| `GET /shipping-countries` | Implemented (Stage 5) |
+| `GET /payment-methods` | Implemented (Stage 5; `PaymentsModule`) |
+| `GET /delivery/availability` | Implemented (Stage 6); product lead time wired — **Verified** pending E2E (Q22) |
+
+Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes follow [swagger.yaml](../api/swagger.yaml) contract 3.0.0.
 
 ## 9. Validation
 
@@ -58,7 +65,22 @@ None.
 
 ## 13. Edge cases
 
-Changing a zone or country fee does not rewrite existing order snapshots. The availability window defaults to 14 days and is capped at 60.
+Changing a zone or country fee does not rewrite existing order snapshots.
+
+**Availability window and listing (implemented; ADR-021 + team-approved rules):**
+
+- Default: **14 inclusive calendar days** when `date_from` and `date_to` are omitted, starting at `max(Damascus today, min_date)`.
+- **Neither** query bound: as default above.
+- **`date_from` only:** 14 inclusive days from `date_from`.
+- **`date_to` only:** 14 inclusive days ending at `date_to`.
+- **Both** bounds: exact inclusive range; **maximum 60** inclusive days (`422` when exceeded).
+- **`date_from` before `min_date`:** clamp listing to dates `≥ min_date` (200, not 422). Listed day count may be fewer than 14 when the raw window starts before the lead floor.
+- **Timezone:** `Asia/Damascus` for calendar `today`, `min_date`, and period start datetime.
+- **Preparation:** each returned period’s start (date + wall time) must be `≥ now + min_preparation_hours` from `DeliverySetting`.
+- **Empty periods:** dates with zero qualifying periods appear with `periods: []`.
+- **Period order:** `id ASC` within each date.
+- **`earliest`:** first qualifying date and first qualifying period by that order; **nullable** when none qualify in the window.
+- **`min_date`:** `Damascus today + maxLeadTimeDays`, where `maxLeadTimeDays` is the maximum `lead_time_days` among persisted products matching the requested `product_ids` (ADR-021). Invalid or missing ids contribute `0`. Omitted `product_ids` yields `maxLeadTimeDays = 0`. Product **status** is not filtered unless a future business rule says otherwise (Q22 policy note).
 
 ## 14. Failure scenarios
 
@@ -72,16 +94,34 @@ Availability never returns a date before the lead-time floor or a period that st
 
 Unit: nearest-date calculation across the lead-time floor and the preparation minimum. Integration: inactive zone rejected at checkout.
 
-Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
+**Executed for availability (November 2026):**
+
+| Command | Result |
+|---|---|
+| `npx vitest run src/modules/delivery` | 31 passed (calculator, window, DTO, service, controller, Stage 5 reference tests) |
+| `npx vitest run --config ./vitest.config.e2e.ts test/delivery-availability.e2e-spec.ts` | 9 passed on `mouna_test` |
+| `npm run build` | Exit 0 |
+
+Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md). Product-aware lead time is implemented; **Verified** for availability waits on the real-product E2E in `test/delivery-availability.e2e-spec.ts` (Q22).
 
 ## 17. Implementation status
 
-Not Started.
+**Implemented** — public checkout reference GETs including `GET /delivery/availability` (calculator + `ProductLeadTimeResolver` + HTTP). **Not Verified** for product-specific `min_date` until the real-product E2E passes on `mouna_test` (Q22).
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+- Stage 5: `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`.
+- Stage 6: `TypeOrmModule.forFeature` for `DeliveryPeriod` and `DeliverySetting`.
+- Pure modules: `delivery-availability.calculator`, `calendar`, `window`, types.
+- HTTP: `DeliveryAvailabilityQueryDto`, `DeliveryAvailabilityService`, `DeliveryAvailabilityController`.
+- E2E: `test/delivery-availability.e2e-spec.ts`.
 
 ## 19. Known limitations
 
 No capacity per period. No admin screen; adding one needs a new ADR.
+
+**Product-specific availability (Q22):**
+
+- **Contract:** `product_ids` (validated, max 50) drives `min_date` via the longest `lead_time_days` among matching catalog rows.
+- **Runtime:** `ProductLeadTimeResolver` loads `lead_time_days` by id (max over rows; null → 0). Not **Verified** until E2E confirms against a persisted product.
+- **Undocumented policy:** whether `draft` / `hidden` products should be excluded from lead-time aggregation has no authoritative rule; resolver currently does not filter by `status`.

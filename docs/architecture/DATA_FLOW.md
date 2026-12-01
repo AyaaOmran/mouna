@@ -13,7 +13,7 @@ Password reset and phone change use the same challenge entity with purposes `pas
 Payment is taken inside Checkout, before the order is submitted (`spec §5`). The technical sequence keeps the order row because `PaymentTransaction.order_id` is required (ADR-020).
 
 1. Preview re-prices the cart and reserves nothing.
-2. `POST /orders` locks stock, inserts the order as `pending` / `unpaid`, and writes items, gift or schedule fields, and history.
+2. `POST /orders` locks stock, inserts the order as `pending` / `unpaid`, writes items, gift or schedule fields, and the initial `OrderStatusHistory` row for `pending` in one transaction. It does not insert a `PaymentTransaction`.
 3. `POST /payments` with `order_id` inserts a `pending` transaction and returns the gateway action from the configured adapter.
 4. The webhook verifies the signature, locks the order, and sets `payment_status = paid`. A failed attempt records a `failed` transaction and leaves the order `pending` / `unpaid`; the customer may retry.
 5. An admin with `orders.view` confirms or rejects. Rejection is allowed from `pending` only and sets `cancelled` with `cancel_reason`, releasing stock. A paid order that is cancelled needs a manual refund record. Each committed order-status change emits the Socket.IO order-status event.
@@ -30,7 +30,7 @@ Create `pending_payment` and a deadline. Payment success sets `active`, snapshot
 
 ## Read path
 
-Catalog queries filter active records, paginate with `page` and `limit`, apply a whitelisted sort with an `id` tie-breaker, and eager-load only the relations the response DTO needs. Grandma and product ratings are aggregates, not stored columns.
+Catalog queries filter active records, paginate with `page` and `limit`, apply a whitelisted sort with an `id` tie-breaker, and eager-load only the relations the response DTO needs. Product ratings are aggregates of product reviews; grandma ratings are removed (ADR-029).
 
 ## Message path
 

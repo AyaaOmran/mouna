@@ -34,7 +34,7 @@ The gateway vendor is not selected. The port is `PaymentGateway`. Production pay
 
 ## ADR-006 Cancellation and subscription refunds
 
-Customers cancel regular or scheduled orders only in `pending` or `confirmed`, and shipping or event orders only in `pending`. Later changes are admin-only. Electronic refunds are manual admin records.
+Customers cancel regular, scheduled, shipping, or event orders only while `status = pending`. Once an order is `confirmed` or later, customer cancellation is not allowed; admins may cancel (with reason and manual refund when paid). Cancellation eligibility depends on order status, not elapsed time. There is no `cancel_deadline` policy in v1 (`cancel_deadline` is returned as `null`). Electronic refunds are manual admin records.
 
 **Amended by ADR-020:** `awaiting_payment` no longer exists. Shipping and event orders are cancellable only while `pending`; confirmation requires `payment_status = paid`.
 
@@ -143,7 +143,7 @@ ADR-022 adds the deterministic sort tie-breaker, the unpaginated allow-list, the
 
 **Consequences:** Remove the English columns through a migration; delete the locale interceptor branch and the English catalog; delete the two-locale tests; remove the language field from settings, the public settings payload, the admin settings screen, and the OpenAPI schemas. `LOCALIZATION.md` links are removed from every document.
 
-## ADR-018 One review per delivered order
+## ADR-018 One review per delivered order — Superseded by ADR-029
 
 **Status:** Accepted, 28 November 2026. Supersedes the rating clause of ADR-007 and the per-order-item review rule.
 
@@ -281,3 +281,43 @@ Rules:
 **Decision:** `GET /me` will return the assigned permission keys for an admin. A super admin has all admin capabilities by role. Authorization checks current assignments on every request, so permission changes take effect on the next request; the dashboard refetches `/me` on entry and after a `403`. Production images and audio use Amazon S3 through the storage port; local disk is a development adapter. Product images allow JPEG/PNG/WebP up to 5 MiB; grandma voice recordings allow MP3/M4A up to 20 MiB. Server-side upload validation checks size and file content and creates the storage name. A box product keeps its optional `voice_message_id` to select a recording; the QR encodes a public voice-page URL containing `VoiceMessage.uuid`. The backend generates that URL and a printable QR image on demand. The QR image is not stored in the database. The voice recording is not related to an order.
 
 **Consequences:** The OpenAPI contract now defines `/me` permissions, separate admin image/audio uploads, a public voice URL, and a printable QR download. Implement them before the frontend integrates them. Configure stable media delivery and the public website origin at deployment. No schema migration is required for these decisions. Feature status remains below Verified until implementation and required tests pass.
+
+## ADR-027 Subscription plan box link and contents
+
+**Status:** Accepted, 30 November 2026. Closes ERD review item **A-02** and roadmap item **U12**.
+
+**Context:** ERD v2 `SubscriptionPlan.box_id` could be read as referencing `Box` or `Product`. Swagger allowed a null `box_id` and left plan contents open (A-02). Developer 2 and Developer 3 share `SubscriptionsModule` composition (G10).
+
+**Decision:**
+
+- `subscription_plans.box_id` is mandatory and references `boxes.product_id`.
+- `subscription_plans.price` is independent of the linked box product's catalog price; subscription `subtotal` still snapshots the plan price at checkout.
+- Plan contents come from the linked box's `box_items`; there is no separate plan-contents table.
+- `SubscriptionsModule` registration and import boundaries between plan and subscription features are an engineering coordination decision per [MODULES.md](MODULES.md). They do not block the `subscription_plans` schema or migrations.
+
+**Consequences:** Update [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md), [swagger.yaml](../api/swagger.yaml) (`SubscriptionPlan`, `SubscriptionPlanInput`), feature and business docs, and the Developer 2 roadmap. Implementation and migrations follow in a later change.
+
+## ADR-028 Order item product name snapshot and single cancel reason
+
+**Status:** Accepted, 30 November 2026. Closes product decisions **O1** and **O2** for the Orders database cluster.
+
+**Context:** ERD v2 lists `OrderItem` without `product_name` and lists both `reject_reason` and `cancel_reason` on `Order`. The API already exposes `product_name` on `OrderItem` and records rejection through `cancel_reason` (ADR-020), but the database delta and `Order` response still mirrored the ERD's `reject_reason`.
+
+**Decision:**
+
+- **O1:** Persist `order_items.product_name` as `varchar(200) NOT NULL`, matching `products.name`. Copy the catalog name when the order row is created. Later renames do not change stored line items.
+- **O2:** Do not create or expose `reject_reason`. `orders.cancel_reason` is the only column for the reason associated with rejection or cancellation. Admin rejection (`POST /admin/orders/{orderId}/reject`) and admin cancellation write it. Customer cancellation may leave it null when the reason is omitted.
+
+**Consequences:** Update [DATABASE_DESIGN.md](../database/DATABASE_DESIGN.md), [swagger.yaml](../api/swagger.yaml) (`OrderItem`, `Order`), [orders.md](../features/orders.md), and [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md). Record O1 and O2 in [OPEN_QUESTIONS.md](../planning/OPEN_QUESTIONS.md). The Orders migration cluster adds `product_name` and omits `reject_reason`.
+
+## ADR-029 Optional product reviews within seven days of delivery
+
+**Status:** Accepted, 1 December 2026. Supersedes ADR-018 and its grandma-rating aggregation rule.
+
+**Decision:** A customer may review any subset of products in an owned delivered order: one or more unreviewed order items per submission, with an independent integer rating 1–5 and optional comment (maximum 2000 characters) for each. Reviewing every product is not required. Other unreviewed items may be submitted later within the same window. Each order item can be reviewed once; duplicate items in one batch or previously reviewed items return 409 REVIEW_ALREADY_EXISTS. Batches are atomic. The server derives product_id from the order item and verifies ownership and membership in the specified order.
+
+The review window is 7 × 24 hours from the first transition to delivered, using its OrderStatusHistory timestamp. Submission is allowed while server time is strictly before that timestamp plus 7 days; at or after the deadline it returns 409 REVIEW_WINDOW_EXPIRED. Before delivery it returns 409 ORDER_NOT_DELIVERED. A foreign/missing order or item returns 404. Deadline and eligibility are computed, not stored.
+
+Reviews publish immediately without moderation. No edit/delete or public comment-list endpoint is provided. Subscription deliveries are not reviewable. Product rating_avg is computed from reviews submitted for that product only. Grandma ratings are removed from all responses and UI.
+
+**Consequences:** POST /orders/{orderId}/reviews accepts a subset batch. Customer order detail returns item review/can_review and order review_deadline. Remove Order.review and Grandma.avg_rating. A new forward migration must replace unique order_id with unique order_item_id plus product_id, preserving applied migration history. Existing order-level review data needs an explicit backfill decision before implementation. No new permission key is required. Contract/documentation only in this change; the new behavior is not implemented or Verified.

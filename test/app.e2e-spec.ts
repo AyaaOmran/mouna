@@ -1,30 +1,190 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DataSource } from 'typeorm';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
-import { afterEach, beforeEach, describe, it } from 'vitest';
-import { AppModule } from './../src/app.module.js';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { createDataSourceOptions } from '../src/database/database.config.js';
+import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
+import { ActivityLog } from '../src/modules/identity/entities/activity-log.entity.js';
+import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
+import { Permission } from '../src/modules/identity/entities/permission.entity.js';
+import { UserPermission } from '../src/modules/identity/entities/user-permission.entity.js';
+import { Category } from '../src/modules/catalog/entities/category.entity.js';
+import { Product } from '../src/modules/catalog/entities/product.entity.js';
+import { Season } from '../src/modules/catalog/entities/season.entity.js';
+import { createValidationPipe } from '../src/common/create-validation-pipe.js';
+import { ConfiguredMediaStorage, MediaStorage } from '../src/common/storage/media-storage.js';
+import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+vi.mock('../src/common/throttler-redis.storage.js', () => ({
+  RedisThrottlerStorage: class {
+    increment() { throw new Error('Auth throttling is outside this suite'); }
+  },
+}));
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DATABASE?.endsWith('_test'))
+  && Boolean(process.env.DB_HOST) && Boolean(process.env.DB_USERNAME) && process.env.DB_PASSWORD !== undefined;
+if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2E requires a configured _test database');
 
-    app = moduleFixture.createNestApplication();
+(configured ? describe : describe.skip)('AppModule (e2e)', () => {
+  let app: INestApplication;
+  let mediaDirectory: string;
+
+  beforeAll(async () => {
+    mediaDirectory = await mkdtemp(join(tmpdir(), 'monat-app-media-'));
+    const storage = new ConfiguredMediaStorage(new ConfigService({
+      STORAGE_PROVIDER: 'local',
+      LOCAL_MEDIA_DIRECTORY: mediaDirectory,
+      MEDIA_DELIVERY_ORIGIN: 'https://media.example.test/',
+    }));
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MediaStorage).useValue(storage)
+      .overrideProvider('TypeOrmModuleOptions')
+      .useValue({ ...createDataSourceOptions(), entities: [], autoLoadEntities: true })
+      .compile();
+    app = module.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(createValidationPipe());
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  afterAll(async () => {
+    if (app) await app.close();
+    if (mediaDirectory) await rm(mediaDirectory, { recursive: true, force: true });
   });
 
-  afterEach(async () => {
-    await app.close();
+  it('starts without running migrations or exposing a removed root route', async () => {
+    const response = await request(app.getHttpServer()).get('/api/v1/').expect(404);
+    expect(response.body).toHaveProperty('statusCode', 404);
+  });
+
+  it('enforces catalog admin access and commits authorized activity', async () => {
+    const server = app.getHttpServer();
+    const db = app.get(DataSource);
+    const users = db.getRepository(User);
+    const fixture = { first_name: 'اختبار', last_name: 'اختبار', password_hash: 'fixture' };
+    const customer = await users.save({ ...fixture, role: UserRole.CUSTOMER, phone: randomUUID().slice(0, 18) });
+    let admin: User | undefined;
+    let editor: User | undefined;
+    let grandmaId: number | undefined;
+    let categoryId: number | undefined;
+    let seasonId: number | undefined;
+    const name = `اختبار ${randomUUID()}`;
+    const tokenFor = (id: number) => new JwtService().sign({ sub: id }, {
+      secret: app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET'),
+      algorithm: 'HS256',
+    });
+    try {
+      admin = await users.save({ ...fixture, role: UserRole.SUPER_ADMIN, phone: randomUUID().slice(0, 18) });
+      editor = await users.save({ ...fixture, role: UserRole.ADMIN, phone: randomUUID().slice(0, 18) });
+      const permissions = db.getRepository(Permission);
+      const grant = async (key: string) => {
+        await permissions.createQueryBuilder().insert().values({ key }).orIgnore().execute();
+        const permission = await permissions.findOneByOrFail({ key });
+        await db.getRepository(UserPermission).save({ user_id: editor.id, permission_id: permission.id });
+      };
+      await grant('grandmas.create_edit');
+      await grant('products.create_edit');
+      const customerToken = tokenFor(customer.id);
+      const adminToken = tokenFor(admin.id);
+      await request(server).get('/api/v1/categories').expect(200);
+      for (const path of ['/admin/categories', '/admin/seasons', '/admin/grandmas', '/admin/products']) {
+        await request(server).get(`/api/v1${path}`).expect(401);
+        await request(server).get(`/api/v1${path}`).auth(customerToken, { type: 'bearer' }).expect(403);
+        await request(server).get(`/api/v1${path}`).auth(adminToken, { type: 'bearer' }).expect(200);
+      }
+      for (const path of ['/admin/uploads/audio', '/admin/uploads/images']) {
+        await request(server).post(`/api/v1${path}`).expect(401);
+        await request(server).post(`/api/v1${path}`).auth(customerToken, { type: 'bearer' }).expect(403);
+      }
+      const created = await request(server).post('/api/v1/admin/grandmas').auth(adminToken, { type: 'bearer' })
+        .send({ name, status: 'pending' }).expect(201);
+      grandmaId = (created.body as { id: number }).id;
+      await request(server).put(`/api/v1/admin/grandmas/${grandmaId}`).auth(tokenFor(editor.id), { type: 'bearer' })
+        .send({ name, status: 'active' }).expect(403);
+      expect(await db.getRepository(Grandma).findOneBy({ id: grandmaId })).toMatchObject({ status: 'pending' });
+      await request(server).put(`/api/v1/admin/grandmas/${grandmaId}`).auth(adminToken, { type: 'bearer' })
+        .send({ name, status: 'active' }).expect(200);
+      const logs = await db.getRepository(ActivityLog).findBy({ user_id: admin.id, entity_type: 'grandma', entity_id: grandmaId });
+      expect(logs.map(({ action }) => action).sort()).toEqual(['grandma.create', 'grandma.update']);
+
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII=', 'base64');
+      const mp3 = Buffer.concat([Buffer.from('fffb9064', 'hex'), Buffer.alloc(8192)]);
+      const image = await request(server).post('/api/v1/admin/uploads/images').auth(tokenFor(editor.id), { type: 'bearer' })
+        .attach('file', png, 'fixture.png').expect(201);
+      const audio = await request(server).post('/api/v1/admin/uploads/audio').auth(tokenFor(editor.id), { type: 'bearer' })
+        .attach('file', mp3, 'fixture.mp3').expect(201);
+      const { url: imageUrl } = image.body as { url: string };
+      const { url: audioUrl } = audio.body as { url: string };
+      expect(imageUrl).toMatch(/^https:\/\/media\.example\.test\/images\/[\da-f-]+\.png$/);
+      expect(audioUrl).toMatch(/^https:\/\/media\.example\.test\/audio\/[\da-f-]+\.mp3$/);
+      expect(await readFile(join(mediaDirectory, new URL(imageUrl).pathname.slice(1)))).toEqual(png);
+      expect(await readFile(join(mediaDirectory, new URL(audioUrl).pathname.slice(1)))).toEqual(mp3);
+
+      const voicePath = `/api/v1/admin/grandmas/${grandmaId}/voice-messages`;
+      const voice = await request(server).post(voicePath).auth(tokenFor(editor.id), { type: 'bearer' })
+        .send({ title: name, status: 'active', audio_url: audioUrl }).expect(201);
+      const voiceId = (voice.body as { id: number }).id;
+      expect(await db.getRepository(ActivityLog).existsBy({ user_id: editor.id, action: 'voice_message.create', entity_id: voiceId })).toBe(true);
+      const qrPath = `/api/v1/admin/voice-messages/${voiceId}/qr`;
+      await request(server).get(qrPath).auth(tokenFor(editor.id), { type: 'bearer' }).expect(403);
+      await grant('grandmas.view');
+      await request(server).get(qrPath).auth(tokenFor(editor.id), { type: 'bearer' }).expect(200).expect('Content-Type', /image\/png/);
+
+      for (const path of ['categories', 'seasons']) {
+        await request(server).get(`/api/v1/admin/${path}`).auth(tokenFor(editor.id), { type: 'bearer' }).expect(200);
+      }
+      const category = await request(server).post('/api/v1/admin/categories').auth(tokenFor(editor.id), { type: 'bearer' })
+        .send({ name, status: 'active', allows_shipping: false }).expect(201);
+      categoryId = (category.body as { id: number }).id;
+      const season = await request(server).post('/api/v1/admin/seasons').auth(tokenFor(editor.id), { type: 'bearer' })
+        .send({ name, start_date: '2026-12-01', end_date: '2026-12-31' }).expect(201);
+      seasonId = (season.body as { id: number }).id;
+      const catalogLogs = await db.getRepository(ActivityLog).findBy({ user_id: editor.id });
+      expect(catalogLogs.map(({ action, entity_id }) => [action, entity_id])).toEqual(expect.arrayContaining([
+        ['category.create', categoryId], ['season.create', seasonId],
+      ]));
+      const product = {
+        grandma_id: grandmaId, category_id: categoryId, name, sale_unit: 'قطعة', price: 10, stock: 2,
+        status: 'draft', fulfillment_type: 'ready', allow_scheduling: false, season_id: seasonId,
+        channels: { regular: true, shipping: false, event: false },
+      };
+      await request(server).post('/api/v1/admin/products').auth(tokenFor(editor.id), { type: 'bearer' }).send(product).expect(403);
+      const productResponse = await request(server).post('/api/v1/admin/products').auth(adminToken, { type: 'bearer' }).send(product).expect(201);
+      expect(productResponse.body).toMatchObject({ season: { id: seasonId, status: expect.any(String) } });
+      expect(await db.getRepository(ActivityLog).existsBy({ user_id: admin.id, action: 'product.create' })).toBe(true);
+      const productUrl = `/api/v1/admin/products/${(productResponse.body as { id: number }).id}`;
+      for (const change of [{ price: 11 }, { status: 'active' }]) {
+        await request(server).put(productUrl).auth(tokenFor(editor.id), { type: 'bearer' }).send({ ...product, ...change }).expect(403);
+      }
+      expect(await db.getRepository(Product).findOneBy({ name })).toMatchObject({ price: '10.00', status: 'draft' });
+      await grant('products.manage_price_stock');
+      await grant('products.manage_availability_publish');
+      await request(server).put(productUrl).auth(tokenFor(editor.id), { type: 'bearer' })
+        .send({ ...product, price: 11, status: 'active' }).expect(200);
+      expect(await db.getRepository(Product).findOneBy({ name })).toMatchObject({ price: '11.00', status: 'active' });
+      await request(server).get('/api/v1/admin/products/2147483647').auth(adminToken, { type: 'bearer' }).expect(404);
+      await grant('grandmas.change_status');
+      await request(server).put(`/api/v1/admin/grandmas/${grandmaId}`).auth(tokenFor(editor.id), { type: 'bearer' })
+        .send({ name, status: 'unavailable' }).expect(200);
+    } finally {
+      if (admin) await db.getRepository(ActivityLog).delete({ user_id: admin.id });
+      if (editor) await db.getRepository(ActivityLog).delete({ user_id: editor.id });
+      if (categoryId) await db.getRepository(Product).delete({ category_id: categoryId });
+      if (categoryId) await db.getRepository(Category).delete(categoryId);
+      if (seasonId) await db.getRepository(Season).delete(seasonId);
+      if (grandmaId) await db.getRepository(VoiceMessage).delete({ grandma_id: grandmaId });
+      await db.getRepository(Grandma).delete({ name });
+      if (admin) await users.delete(admin.id);
+      if (editor) await users.delete(editor.id);
+      await users.delete(customer.id);
+    }
   });
 });

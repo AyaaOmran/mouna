@@ -16,7 +16,9 @@ import {
   validateDatabaseEnvironment,
 } from '../../src/database/database.config.js';
 
-type SpawnResult = ReturnType<typeof spawnSync>;
+import type { SpawnSyncReturns } from 'node:child_process';
+
+type SpawnResult = SpawnSyncReturns<string>;
 
 const syntheticEnvironment = {
   NODE_ENV: 'development',
@@ -105,7 +107,10 @@ function runNpm(
   overrides: Record<string, string | undefined> = {},
 ): SpawnResult {
   const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  return spawnSync(npmCommand, args, {
+  const commandArgs = process.platform === 'win32'
+    ? args.map((arg) => /\s/.test(arg) ? `"${arg}"` : arg)
+    : args;
+  return spawnSync(npmCommand, commandArgs, {
     cwd: process.cwd(),
     encoding: 'utf8',
     env: cleanEnvironment(overrides),

@@ -50,27 +50,39 @@ The ERD v2 is the base. These deltas are applied by migration.
 - Status set: `pending`, `confirmed`, `preparing`, `ready`, `out_for_delivery`, `delivered`, `cancelled` (ADR-020).
 - `payment_status` set: `unpaid`, `paid`, `refunded`.
 - Remove `payment_deadline`.
-- `cancel_reason` is required when an admin rejects a `pending` order.
+- Remove `reject_reason`. `cancel_reason` is the only stored reason field for rejection and cancellation (ADR-028, O2). It is required when an admin rejects a `pending` order or cancels with `POST /admin/orders/{orderId}/cancel` or `.../reject`. It is optional when a customer cancels and may be null if the customer omits a reason.
+
+### OrderItem
+
+| Column | Type | Notes |
+|---|---|---|
+| product_name | `varchar(200)` NOT NULL | Snapshot of `products.name` at order creation (ADR-028, O1). Same type and length as `products.name`. Does not change when the catalog name changes later. |
 
 ### Review
 
-Replace the per-order-item review with one review per delivered order (ADR-018).
+The target model is per-product/order-item reviews (ADR-029), replacing the applied order-level model through a new forward migration.
 
 | Column | Type | Notes |
 |---|---|---|
 | id | integer PK | |
-| order_id | integer FK | Unique, not null |
+| order_item_id | integer FK | Unique, not null; references OrderItem |
+| product_id | integer FK | Not null; derived from OrderItem, never trusted from request |
 | rating | integer | 1–5 |
 | comment | text | Nullable, maximum 2000 characters |
 | published_at | timestamptz | Set at creation |
-| created_at | timestamptz | |
-| updated_at | timestamptz | |
+| created_at, updated_at | timestamptz | Audit timestamps |
 
-`order_item_id` and `product_id` are removed from `Review`.
+Index product_id for aggregates. Replace the unique order_id constraint; do not edit applied migrations. Eligibility expires 7 days after the first delivered status-history entry and is computed, not a stored flag. Existing order-level rows require an explicit backfill/retention decision before migration; never copy a general order rating to all products silently.
 
 ### OrderShippingDetail
 
 Store `shipping_company_name` as free text next to `tracking_number`. Remove `shipping_company_id` and the `ShippingCompany` foreign key.
+
+### SubscriptionPlan
+
+- `subscription_plans.box_id` is `NOT NULL` and references `boxes.product_id` (the catalog box product's shared primary key). A plan cannot exist without a linked box (U12, A-02; ADR-027).
+- `subscription_plans.price` is stored on the plan and is independent of the linked box product's catalog `products.price`.
+- Plan contents are not stored on the plan. They are derived at read time from the linked box's `box_items` rows (and the nested box product on API responses). There is no `SubscriptionPlanItem` table.
 
 ### Removed entities
 
@@ -94,7 +106,22 @@ CHECK ((order_id IS NOT NULL) <> (subscription_id IS NOT NULL))
 
 Add the same check to `Refund`.
 
-`gateway_reference` stays unique. Multiple pending attempts may have a null reference until the gateway returns one. Use a partial unique index where `gateway_reference IS NOT NULL` if the gateway can omit it on creation.
+### Payment transactions and refunds (database cluster)
+
+`payment_transactions`:
+
+- `gateway_reference`: `varchar(255)`, nullable. A standard PostgreSQL `UNIQUE` constraint on `gateway_reference` (`UQ_payment_transactions_gateway_reference`); multiple `NULL` values are allowed.
+- `amount`: `numeric(10,2)` NOT NULL. No positive-amount CHECK on the table; amount rules stay in application logic.
+- No extra indexes beyond primary and unique keys on this cluster.
+- No database constraint that allows only one `succeeded` transaction per parent; that rule is application-level (409).
+
+`refunds`:
+
+- `reason`: `text` NOT NULL.
+- `recorded_by` → `users.id` with `ON DELETE RESTRICT`.
+- No `created_at` or `updated_at`. No `payment_transaction_id`.
+- `amount`: `numeric(10,2)` NOT NULL with `CHECK (amount > 0)` (`chk_refund_amount`).
+- Same XOR parent check as `payment_transactions` (`chk_refund_parent`).
 
 ## Address-book limit
 
@@ -126,7 +153,8 @@ Keep the ERD performance indexes. Add:
 - Money and fees: `numeric(10,2)`.
 - Stock and quantities: `numeric`, never floating point.
 - Timestamps: `timestamptz`.
-- Order item `unit_price` is a snapshot. Subscription `subtotal`, `fee_amount`, and `total_price` are snapshots.
+- Order item `product_name` and `unit_price` are snapshots. Subscription `subtotal`, `fee_amount`, and `total_price` are snapshots.
+- Order `cancel_reason` is `text`, nullable, maximum 1000 characters in the API (`RequiredReasonRequest` / `OptionalReasonRequest`).
 - Address edits that are already referenced create a new row and soft-delete the old row, as in the ERD.
 - Delete of a category, grandma, zone, or product that is still referenced returns 409.
 
@@ -137,14 +165,15 @@ These rows are prepared before launch and have no admin CRUD (`spec §22`, `§26
 | Table | Seed | Mechanism |
 |---|---|---|
 | `Permission` | The 26 keys in ADR-019 | Data migration |
-| `SystemSetting` | One row: platform name, `currency = SYP`, commission rate, subscription payment deadline | Data migration |
+| `SystemSetting` | One row: `platform_name`, `currency = SYP`. `payment_deadline_minutes` and `commission_rate` are nullable until the platform owner approves launch values (`spec §26`, Q23). The historical seed migration still inserts Swagger-example numerics only so its DDL can satisfy `NOT NULL`; migration `ClearSystemSettingLaunchNumericDefaults` clears them to `NULL`. | Data migration + corrective migration |
 | `DeliverySetting` | One row: `min_preparation_hours` (default 4) | Data migration |
 | `PaymentMethod` | Active methods | Reference seed |
 | `DeliveryZone` | Service zones with a fixed `fee` | Reference seed |
 | `DeliveryPeriod` | Fixed period list (`name`, `start_time`, `end_time`) | Reference seed |
 | `ShippingCountry` | Supported countries with a fixed `fee` | Reference seed |
+| `Category` | `طبخات` (`allows_shipping = false`), `مونة` and `صناديق` (`allows_shipping = true`), all `active` | Category seed (standalone; not part of reference seed) |
 
-Data migrations run with the schema and are idempotent. The reference seed runs after migrations and before traffic, upserts by natural key, and never truncates. Development sample data uses a separate development seed that never runs in production. See [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md#seeding).
+Data migrations run with the schema and are idempotent. The reference seed runs after migrations and before traffic, upserts by natural key, and never truncates. The category seed is a separate explicit step: it inserts missing names with `ON CONFLICT (name) DO NOTHING` and never overwrites admin edits or truncates. Development sample data uses a separate development seed that never runs in production. See [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md#seeding).
 
 ## Stock transaction
 

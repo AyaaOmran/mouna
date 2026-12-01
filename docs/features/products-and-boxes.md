@@ -18,7 +18,7 @@ Admin with `products.*` keys.
 
 ## 5. Business rules
 
-One price and one sale unit. No variants. Made to order requires lead time and scheduling. Shipping channel is forbidden for cooked food. Box stock is independent of contents. A shippable box requires shippable contents. Ratings are 1 to 5 and are not stored on the product.
+One price and one sale unit. No variants. Made to order requires lead time and scheduling. Shipping channel is forbidden when the product category disallows shipping. Box stock is independent of contents. A box uses its own category and channel for shipping; each referenced product item must also be shippable. Free-text items describe contents and do not represent separately fulfilled catalog products, so the box category and channel determine their shipping eligibility. Ratings are 1 to 5 and are not stored on the product.
 
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 
@@ -42,7 +42,7 @@ Ready products require stock. Made-to-order stock is null. Price is a non-negati
 
 ## 10. Security requirements
 
-Image upload goes through the storage port. Reject unexpected content types once the allow list is set. Until then the development adapter allows jpeg, png, and webp under a size configured in code and recorded here when chosen.
+Image upload goes through the shared `StorageModule` port. The local adapter stores files beneath the configured media directory and serves them at `/media`; production uses S3 and a stable configured media delivery origin. Accept JPEG, PNG, or WebP up to 5 MiB, and check file contents as well as the declared media type.
 
 Also apply [SECURITY.md](../engineering/SECURITY.md).
 
@@ -68,18 +68,24 @@ Channel and fulfillment checks match BUSINESS_LOGIC. Names are Arabic only; ther
 
 ## 16. Testing requirements
 
-Integration: cooked food cannot set shipping. Box shippable flag checks contents.
+Integration: categories that disallow shipping cannot set shipping. Free-text box contents are eligible when the box category and channel permit shipping; referenced product items must each also permit shipping.
 
 Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Implemented. Product, box and image admin routes are registered with route permissions and transactional activity logging for database mutations. Change checks for price, stock, availability and publishing run inside the product transaction.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Final local verification passed on 1 December 2026, including authenticated product field permissions, image upload, and PostgreSQL shipping and voice ownership rules. Q7 enforcement is deferred and live S3 delivery verification remains pending.
+
+1 December 2026: Product writes use manager-aware CategoryService and GrandmasService reads within the product transaction. PostgreSQL product integration tests passed.
+
+Product image upload uses shared media storage. Admin product creation requires price/stock permission because price is mandatory. Creating a product outside draft also requires publish permission.
+
+Schema migration apply, rollback, reapply, and drift checks passed against a `_test` PostgreSQL database. After the storage and shipping changes, build and lint passed; the full Vitest suite passed with the DB-backed spec separately run against `mouna_test`; product integration, upload/storage adapter, Swagger metadata, and AppModule smoke tests passed.
 
 ## 19. Known limitations
 
-ADR-026 selects Amazon S3 for production images and local disk for development. JPEG/PNG/WebP images have a 5 MiB cap. The upload contract is documented; implementation is pending. A box product may select one fixed voice message reused across orders; its QR is generated from that message's UUID, not stored on the box.
+ADR-026 selects Amazon S3 for production images and local disk for development. JPEG/PNG/WebP images have a 5 MiB cap. The protected upload controller validates content and size and writes through the shared configured local or S3 adapter. Local files are served under `/media`; production uses the configured stable media delivery origin. A box product may select one fixed voice message reused across orders; its recording and UUID-based QR URL are reused across units. No image, audio, or QR copy is stored per box unit or order.

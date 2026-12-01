@@ -74,11 +74,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+In Progress.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Database layer (Step 1): permission and `SystemSetting` seed migrations, corrective migration clearing unapproved launch numerics to `NULL`, `addresses` migration with partial indexes, `Address` entity, and Identity module registration. Address HTTP and transactional service logic are implemented at `GET/POST /me/addresses` and `GET/PUT/DELETE /me/addresses/{addressId}`. Create/update use the owning user row lock, the 5-address cap, active-zone validation, one-active-default handling, and direct order/subscription reference replacement. Account and customer controller prefixes are corrected to `/me` and `/admin/customers`. Vitest unit coverage is present, and database integration coverage exercises the limit, soft-deleted rows, concurrency, and defaults when `_test` PostgreSQL is configured.
 
 ## 19. Known limitations
 

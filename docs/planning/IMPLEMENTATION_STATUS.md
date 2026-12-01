@@ -1,26 +1,27 @@
 # Implementation status
 
-No feature is Implemented or Verified. No tests have been executed for these features.
+Most features in the table below remain Not Started. As of **1 December 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with `ProductLeadTimeResolver` wired for product-aware `min_date`. **Delivery availability is not Verified** until the real-product E2E passes on `mouna_test` (Q22 verification gate).
+Grandmas is Verified. Categories and seasons and Products and boxes are Implemented, with Q7 enforcement deferred. The progress and pending files record local verification and production media follow-up.
 
 | Feature | Status | Blocker |
 |---|---|---|
 | Authentication and OTP | Not Started | Live SMS vendor unresolved. The port can still be built. |
 | Account profile | Not Started | |
-| Addresses | Not Started | |
-| Notifications | Not Started | Arabic text only; no locale preference. |
-| Public catalog | Not Started | |
-| Grandmas | Not Started | Production file storage unresolved. |
-| Products and boxes | Not Started | Cooked-food category identification is an open question. |
-| Categories and seasons | Not Started | |
+| Addresses | In Progress | CRUD HTTP and transactional service implemented; required PostgreSQL/full HTTP verification remains pending |
+| Notifications | Implemented | HTTP and unit coverage added; database/full HTTP verification remains pending. Verified status requires executed PostgreSQL and HTTP suites. |
+| Public catalog | Not Started | Catalog database integration tests exist; feature routes and verification remain Not Started. |
+| Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |
+| Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
+| Categories and seasons | Implemented | Public and admin routes are registered. The permanent cooked-food shipping restriction is deferred. |
 | Cart boundary | Not Started | |
-| Orders and scheduling | Not Started | |
+| Orders and scheduling | In Progress | Stage 2 preview/create; Stage 3 list/detail and customer cancel implemented. Admin fulfillment, payments POST, webhooks, Socket.IO not started; feature not **Verified** |
 | Shipping orders | Not Started | |
 | Event orders | Not Started | |
 | Gifts | Not Started | |
-| Payments and refunds | Not Started | Live gateway unresolved. The port and fake adapter are in scope. |
-| Reviews | Not Started | |
-| Subscriptions | Not Started | |
-| Delivery reference data | Not Started | Seed values are prepared before launch. |
+| Payments and refunds | In Progress | DB cluster (`payment_transactions`, `refunds`) implemented; APIs, gateway port, and fake adapter not started |
+| Reviews | In Progress | ADR-029 contract updated; existing order-level database/entity needs a forward migration and item-level implementation. New behavior not Verified. |
+| Subscriptions | In Progress | P1 `subscription_plans` plus P2 `subscriptions` cluster (migration `1796002000005`, entities, DB integration spec). PostgreSQL suite **15/15 passed** 30 Nov 2026 (`subscriptions-database.integration.spec.ts`, including reversibility on disposable DB). APIs and G10 `AppModule` registration pending; feature not **Verified** |
+| Delivery reference data | Implemented | Public reference GETs including availability. `ProductLeadTimeResolver` wired. **Not Verified** for product `min_date` until Q22 E2E passes on `mouna_test`. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Not Started | |
 | Admin customers | Not Started | |
@@ -29,10 +30,14 @@ No feature is Implemented or Verified. No tests have been executed for these fea
 
 Status values allowed later: In Progress, Blocked, Implemented, Verified.
 
+30 November 2026: ADR-026 and the B1–B23 frontend handoff record accepted design decisions for `/me` permissions, Amazon S3 media storage with type/size limits, and a fixed box-product voice QR. Swagger now documents these additions, but backend endpoints and required tests are pending; feature statuses are unchanged.
+
 28 November 2026: Socket.IO order-status monitoring is an accepted design only (ADR-016); its package installation, gateway, and tests have not started. Feature statuses remain Not Started.
 
 28 November 2026: the package was synchronized with the Arabic v2 spec (ADRs 017–022). Statuses remain Not Started; no code or test was added.
 
-29 November 2026: migration architecture audit completed as documentation only (ADRs 023-025). `src/database/data-source.ts` remains empty, `package.json` has no migration scripts, and no migration or seed exists. Statuses remain Not Started.
+29 November 2026: migration architecture audit completed as documentation only (ADRs 023-025). `src/database/data-source.ts` remains empty, `package.json` has no migration scripts, and no migration or seed exists. Statuses remain Not Started. *(Superseded 30 November 2026 by migration infrastructure and reference/category seed scripts below.)*
 
-29 November 2026: migration infrastructure implemented under ADRs 023-025. `database.config.ts` and `data-source.ts` are populated, 11 npm scripts are wired, `tsx@4.23.15` is installed, and 14 migration infrastructure tests pass on disposable PostgreSQL. `app.enableShutdownHooks()` is wired. No application migration or feature was added. Feature statuses remain Not Started.
+29 November 2026: migration infrastructure implemented under ADRs 023-025. `database.config.ts` and `data-source.ts` are populated, 11 npm scripts are wired, `tsx@4.23.15` is installed, and 14 migration infrastructure tests pass on disposable PostgreSQL. `app.enableShutdownHooks()` is wired. No application migration or feature was added. Feature statuses remain Not Started. *(Superseded: additional migration, reference-seed, and category-seed scripts exist; see IMPLEMENTATION_PROGRESS.)*
+
+30 November 2026: Category reference seed npm scripts (`db:seed:categories`, `db:test:seed:categories`, `db:seed:categories:prod`) and PostgreSQL integration tests are wired. This does **not** mark the Public catalog feature or full Categories and seasons API Verified. Q7 remains open.

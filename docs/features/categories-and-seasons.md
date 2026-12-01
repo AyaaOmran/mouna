@@ -10,15 +10,19 @@ In: category and season writes. Out: automatic season status storage.
 
 ## 3. User roles
 
-Admins with `products.view` may read the category and season lists for product forms. Only admins with `products.create_edit` may create or update these records.
+Admins with `products.view` or `products.create_edit` may read the category and season lists for product forms. Only admins with `products.create_edit` may create or update these records.
 
 ## 4. Permissions
 
-Read: `products.view`. Mutations: `products.create_edit`.
+Read: `products.view` or `products.create_edit`. Mutations: `products.create_edit`.
 
 ## 5. Business rules
 
 Category status is `active` or `hidden`. Season status is computed from dates. A seasonal subscription does not require a season row.
+
+Season dates use the configured store timezone, which defaults to `Asia/Damascus`.
+
+The initial categories are `طبخات`, `مونة`, and `صناديق`. Their initial `allows_shipping` values are false, true, and true respectively. All three are initially active. Box contents must still satisfy the product shipping rules.
 
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 
@@ -74,12 +78,24 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Implemented.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Final local verification passed on 1 December 2026, including authenticated routes and PostgreSQL rollback for both category and season activity. Q7 enforcement is deferred.
+
+1 December 2026: public category and season controllers use the existing global guard's `@Public()` decorator. Admin controllers are registered with permission decorators and the transaction-aware Identity activity writer. Category mutation and audit commit/rollback passed against PostgreSQL; authenticated HTTP tests cover protected list access and activity records for both category and season creation.
+
+Category and season entities, migration, domain services, and unit tests are written. The migration was applied, reverted, and reapplied on the test database. Schema drift, constraint checks, and the migration infrastructure suite passed. Public and admin category and season controllers are registered. Admin category input and responses include `allows_shipping`. The admin season list follows Swagger's array response. PostgreSQL-backed tests cover public visibility, duplicate names, transactional rollback, missing IDs, season filtering and category activity logging. The controllers and services use shared timezone, pagination, and Arabic message helpers.
+
+The category reference seed is an explicit step: `npm run db:seed:categories` (development), `npm run db:test:seed:categories` (test), or `npm run db:seed:categories:prod` (production dist). It inserts missing names and preserves existing rows.
+
+HTTP validation and response mapping for the prepared admin controllers are exercised against PostgreSQL in a test-only application with fake audit and date providers. AppModule tests also exercise the real guards and activity writer.
+
+The E2E suite also checks the public category route through `AppModule` against the test database.
 
 ## 19. Known limitations
 
-The concept examples are cooked food, pantry, and boxes. They are seed data, not hard-coded checks, except the cooked-food shipping ban which keys off the category used for cooked food. How that category is identified is an open question if the name is editable.
+The seeded cooked-food category starts with shipping disabled. Admins can still edit shipping eligibility. Permanent protection of the cooked-food flag is deferred under Q7.
+
+The seed uses category names to identify existing rows. If an initial category is renamed, rerunning the seed can insert the original name again. Product writes enforce the stored `allows_shipping` value.

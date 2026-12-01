@@ -42,7 +42,7 @@ Password must match confirmation. Phone is required and unique. Terms acceptance
 
 ## 10. Security requirements
 
-Throttle OTP and login. No OTP or password in logs or responses. Refresh reuse revokes the user token family. Do not accept a role from the client.
+Throttle OTP and login. Login, register, OTP verify, and forgot-password allow 5 requests per phone per 10 minutes; the next request returns 429. No OTP or password in logs or responses. Refresh reuse revokes the user token family. Do not accept a role from the client.
 
 Also apply [SECURITY.md](../engineering/SECURITY.md).
 

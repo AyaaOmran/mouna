@@ -7,7 +7,7 @@ Each module owns its tables and its admin and customer controllers. A separate "
 | `IdentityModule` | User, Permission, UserPermission, RefreshToken, OtpChallenge, Address, ActivityLog | Notifications, OTP queue |
 | `CatalogModule` | Category, Season, Product, ProductImage, Box, BoxItem | Grandmas |
 | `GrandmasModule` | Grandma, Recipe, VoiceMessage | Catalog for public product lists by grandma |
-| `DeliveryModule` | DeliveryZone, DeliveryPeriod, DeliverySetting, ShippingCountry (seeded) | none |
+| `DeliveryModule` | DeliveryZone, DeliveryPeriod, DeliverySetting, ShippingCountry (seeded) | Catalog (`Product` read-only via `ProductLeadTimeResolver`) |
 | `OrdersModule` | Order, OrderItem, OrderShippingDetail, event and gift details, OrderStatusHistory; `OrdersGateway` | Catalog stock, Delivery, Payments, Notifications |
 | `PaymentsModule` | PaymentMethod, PaymentTransaction, Refund | Orders, Subscriptions, gateway interface |
 | `SubscriptionsModule` | Plan, Subscription, Delivery, CancellationRequest | Catalog, Delivery, Payments, Notifications |
@@ -22,6 +22,8 @@ Each module owns its tables and its admin and customer controllers. A separate "
 ## Dependency direction
 
 `Identity`, `Catalog`, `Grandmas`, and `Delivery` do not import `Orders`. `Orders` and `Subscriptions` may import catalog and delivery services. `Payments` receives order and subscription services through narrow methods (`markPaid`, `expire`) so payments do not become the owner of order rules. If that import cycle appears, move the status transition into the owning service and call it from the payment webhook handler.
+
+`SubscriptionsModule` owns both plan and subscription tables per the table above. Which developer lands `AppModule` registration and shared imports is an engineering coordination matter (roadmap **G10**). It does not block creating the `subscription_plans` schema or migrations (ADR-027).
 
 ## Controllers
 

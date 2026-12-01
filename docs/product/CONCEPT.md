@@ -13,7 +13,7 @@ Approved decisions made after the spec are in [ARCHITECTURE_DECISIONS.md](../arc
 - A refund belongs to an order or a subscription, never both.
 - Arabic is the only product language (ADR-017).
 - Pagination query names are `page` and `limit` (ADR-012, ADR-022).
-- One review per delivered order (ADR-018).
+- Optional per-product reviews within seven days of delivery (ADR-029); no grandma ratings.
 - Function-level permissions in seven sections (ADR-019).
 - Delivery reference data is seeded, not administered (ADR-021).
 

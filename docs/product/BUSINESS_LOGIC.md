@@ -18,13 +18,13 @@ The customer address book allows at most **5 active saved addresses** per custom
 
 - Public lists return `active` products and `active` grandmas only. Draft and hidden products, and pending or unavailable grandmas, are admin-only.
 - Availability shown to customers is computed: in stock, made to order, or unavailable. It is not a stored status.
-- Grandma `avg_rating` is the average of the ratings of her **delivered orders** (ADR-018). Customers do not rate a grandma directly.
-- Product `rating_avg` is the average of the ratings of delivered orders that contain the product. The product card shows it and the `rating` sort uses it (`spec §3.2`).
+- Grandma ratings are not exposed or calculated for the UI (ADR-029).
+- Product `rating_avg` is the average of submitted reviews for that product only (ADR-029). The product card shows it and the `rating` sort uses it (`spec §3.2`).
 - Review comments are stored but not exposed as a public list. The product page has no reviews list in the spec (`spec §3.4`).
 - Season status is computed from start and end dates: upcoming, active, ended.
 - Made to order requires `lead_time_days > 0` and `allow_scheduling = true`.
 - `channel_shipping` is the single shipping-eligibility field. It cannot be set when the category is cooked food (`spec §9.2`).
-- A box can be marked shippable only when every content item is shippable.
+- A box is eligible for shipping when its own category permits shipping. Each referenced Product item must also permit shipping. Free-text items describe the box contents and inherit the box's shipping eligibility; they are not separate fulfillment targets.
 - Exactly one grandma can be grandma of the month.
 - Home banners and static pages are not database content.
 
@@ -32,18 +32,21 @@ The customer address book allows at most **5 active saved addresses** per custom
 
 `POST /orders/preview` and `POST /orders` both re-check:
 
-- Products are active. Ready items and boxes have enough stock. Made-to-order items need no stock quantity.
-- Prices match the current catalog. A mismatch returns 409 with a fresh preview. The order is created only after the client accepts the new total.
+- Products are active. Ready items and boxes have enough stock. Made-to-order items need no stock quantity. Insufficient stock before any reservation returns `422 ORDER_VALIDATION_FAILED` with `details[].code = OUT_OF_STOCK`.
+- Prices match the current catalog. On `POST /orders`, a mismatch returns `409 PRICE_CHANGED` with an updated order preview in the response body. The order is created only after the client accepts the new total and retries with an updated `expected_total_amount`.
 - All items match the requested channel and the same grandma. That grandma is active.
 - Local orders use an active delivery zone with its fixed `fee`. Shipping orders use an active country with its fixed `fee`.
 - A gift is rejected on an event order.
 - A scheduled order's date is at or after `today + the longest lead_time_days` in the order, and the chosen period is deliverable under the fixed rule in ADR-021. There is no holiday check and no capacity check.
+- Scheduling fields are pairwise: provide both `delivery_date` and `delivery_period_id` or neither. Providing only one returns `422 ORDER_VALIDATION_FAILED`. The backend derives `is_scheduled`; clients do not send it.
 
 Preview creates nothing and reserves nothing.
 
 ## Inventory
 
-On order creation, lock ready-product and box rows with `SELECT ... FOR UPDATE`, then decrement stock, and set `Order.inventory_held`. Made-to-order lines do not change stock. This includes shipping and event orders while they are still `pending`.
+On order creation, lock ready-product and box rows with `SELECT ... FOR UPDATE`, then decrement stock, and set `Order.inventory_held`. Made-to-order lines do not change stock. This includes shipping and event orders while they are still `pending`. If two checkouts contend for the last units during creation, one succeeds and the other returns `409` with `OUT_OF_STOCK` (validation had passed, but reservation failed under the lock).
+
+Every new order starts `status = pending` and `payment_status = unpaid`. Creation does not confirm the order, mark it paid, or insert a `PaymentTransaction`.
 
 Release the same quantities once when the order is cancelled, then clear `inventory_held`. A second release is a no-op. Subscription deliveries do not decrement box stock in v1. Capacity stays a manual admin check.
 
@@ -68,21 +71,30 @@ There is no order payment deadline and no order-expiry job. Only subscriptions k
 
 Cash on delivery becomes `paid` only when an admin marks it paid through the existing `PATCH /admin/orders/{orderId}` route (`payment_status: paid`). The field is valid only for `cash_on_delivery` orders. The concept does not say this happens automatically at `delivered`.
 
+## Money rounding
+
+Line totals, fees, subtotals, and order totals are computed in the platform currency and rounded to two decimal places using **round half up** (`ROUND_HALF_UP`) before persistence and API responses.
+
 ## Cancellation and refunds
 
-`can_cancel` and `cancel_deadline` are computed and are not stored.
+`can_cancel` and `cancel_deadline` are computed and are not stored. `cancel_deadline` is always `null` in v1; eligibility depends on order status only (no time-based cancellation rule).
 
-- Regular or scheduled: the customer can cancel in `pending` or `confirmed`.
-- Shipping or event: the customer can cancel in `pending` only.
+- Every order type: the customer can cancel only while `status = pending`.
+- `confirmed` and later: customer cancellation is refused (`can_cancel = false`); admins may cancel with reason (and manual refund when paid).
 - `preparing` and later statuses are admin-only.
-- Rejection is allowed from `pending` only, requires a reason, and sets `cancelled` with `cancel_reason`. There is no `rejected` status.
+- Rejection is allowed from `pending` only, requires a reason, and sets `cancelled` with `cancel_reason`. There is no `rejected` status and no `reject_reason` column (ADR-028, O2).
+- `cancel_reason` is the single stored reason when an order becomes `cancelled`: admin rejection, required admin cancellation, or optional customer cancellation.
 - Refund rows are admin-recorded. The admin must enter both the amount and a non-empty reason. A refund has `order_id` or `subscription_id`, never both, and never neither.
 
 Subscription cancellation: the customer creates a request. Admin approval sets the subscription to `cancelled`, cancels remaining `scheduled` deliveries, and requires the admin to enter the refund amount and a non-empty reason in the same action. Rejection leaves the subscription `active`. There is no automatic proration.
 
 ## Reviews
 
-One review per `delivered` order (ADR-018). The customer submits `POST /orders/{orderId}/review` with a rating from 1 to 5 and an optional comment of at most 2000 characters. The review is published immediately. There is no moderation, edit, or delete route. Subscription deliveries are not reviewable because they are not orders.
+A customer may review any subset of products in an owned delivered order: one or more unreviewed order items per submission, with an independent integer rating 1–5 and optional comment (maximum 2000 characters) for each. Reviewing every product is not required. Other unreviewed items may be submitted later within the same window. Each order item can be reviewed once; duplicate items in one batch or previously reviewed items return 409 REVIEW_ALREADY_EXISTS. Batches are atomic. The server derives product_id from the order item and verifies ownership and membership in the specified order.
+
+The review window is 7 × 24 hours from the first transition to delivered, using its OrderStatusHistory timestamp. Submission is allowed while server time is strictly before that timestamp plus 7 days; at or after the deadline it returns 409 REVIEW_WINDOW_EXPIRED. Before delivery it returns 409 ORDER_NOT_DELIVERED. A foreign/missing order or item returns 404. Deadline and eligibility are computed, not stored.
+
+Reviews publish immediately without moderation. No edit/delete or public comment-list endpoint is provided. Subscription deliveries are not reviewable. Product rating_avg is computed from reviews submitted for that product only. Grandma ratings are removed from all responses and UI.
 
 ## Subscription dates
 

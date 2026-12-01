@@ -2,37 +2,12 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
-import {ValidationPipe,UnprocessableEntityException} from '@nestjs/common';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
+import { createValidationPipe } from './common/create-validation-pipe.js';
 import type { ValidationError } from 'class-validator';
+import express from 'express';
+import { resolve } from 'node:path';
 import { AppModule } from './app.module.js';
-
-function formatValidationErrors(
-  errors: ValidationError[],
-  parent = '',
-): { field: string; code: string; message: string }[] {
-  return errors.flatMap((error) => {
-    const field = parent
-      ? `${parent}.${error.property}`
-      : error.property;
-
-    const ownErrors = Object.entries(
-      error.constraints ?? {},
-    ).map(([constraint, message]) => ({
-      field,
-      code: constraint.toUpperCase(),
-      message,
-    }));
-
-    return [
-      ...ownErrors,
-      ...formatValidationErrors(
-        error.children ?? [],
-        field,
-      ),
-    ];
-  });
-}
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -40,6 +15,10 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const configService = app.get(ConfigService);
+
+  if (configService.get<string>('STORAGE_PROVIDER') === 'local') {
+    app.use('/media', express.static(resolve(configService.get<string>('LOCAL_MEDIA_DIRECTORY') ?? 'var/media'), { fallthrough: false, index: false }));
+  }
 
   // Global API Prefix
   app.setGlobalPrefix('api/v1');
@@ -60,24 +39,7 @@ async function bootstrap() {
   });
 
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: {
-        enableImplicitConversion: true,
-      },
-
-      exceptionFactory: (errors) => {
-        return new UnprocessableEntityException({
-          code: 'VALIDATION_ERROR',
-          message: 'Validation failed',
-          details: formatValidationErrors(errors),
-        });
-      },
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
 
   app.useGlobalFilters(
     new HttpExceptionFilter(),

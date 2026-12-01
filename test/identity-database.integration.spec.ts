@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource, IsNull, QueryFailedError } from 'typeorm';
 import { createDataSourceOptions } from '../src/database/database.config.js';
 import dataSource from '../src/database/data-source.js';
 import { ClearSystemSettingLaunchNumericDefaults1796002000002 } from '../src/database/migrations/1796002000002-ClearSystemSettingLaunchNumericDefaults.js';
@@ -12,6 +12,7 @@ import { CreateSubscriptionsTables1796002000005 } from '../src/database/migratio
 import { CreatePaymentTransactionsAndRefunds1796002000006 } from '../src/database/migrations/1796002000006-CreatePaymentTransactionsAndRefunds.js';
 import { CreateReviewsTable1796002000007 } from '../src/database/migrations/1796002000007-CreateReviewsTable.js';
 import { Address } from '../src/modules/identity/entities/address.entity.js';
+import { AddressesService } from '../src/modules/identity/addresses/addresses.service.js';
 import { PERMISSION_KEYS } from '../src/modules/identity/constants/permission-keys.js';
 import { SYSTEM_SETTING_SEED } from '../src/modules/identity/constants/system-setting-seed.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
@@ -180,6 +181,65 @@ describeDatabase('Identity database layer (Step 1)', () => {
     ).rejects.toBeInstanceOf(QueryFailedError);
 
     await repo.delete([first.id, second.id]);
+  });
+
+  it('enforces the sixth-address limit and excludes soft-deleted rows', async () => {
+    const service = new AddressesService(db);
+    const repo = db.getRepository(Address);
+    await repo.delete({ user_id: user.id });
+
+    for (let index = 1; index <= 5; index += 1) {
+      await service.create(user.id, {
+        delivery_zone_id: zone.id,
+        city: 'دمشق',
+        street: `عنوان ${index}`,
+        phone: user.phone,
+        access_details: null,
+        is_default: index === 1,
+      });
+    }
+
+    await expect(service.create(user.id, {
+      delivery_zone_id: zone.id,
+      city: 'دمشق',
+      street: 'العنوان السادس',
+      phone: user.phone,
+      is_default: false,
+    })).rejects.toMatchObject({ status: 409, response: { code: 'ADDRESS_LIMIT_REACHED' } });
+
+    const active = await repo.find({ where: { user_id: user.id, deleted_at: IsNull() } });
+    active[0].deleted_at = new Date();
+    await repo.save(active[0]);
+
+    await expect(service.create(user.id, {
+      delivery_zone_id: zone.id,
+      city: 'دمشق',
+      street: 'بعد الحذف',
+      phone: user.phone,
+      is_default: false,
+    })).resolves.toBeDefined();
+
+    await repo.delete({ user_id: user.id });
+  });
+
+  it('serializes simultaneous address creates without exceeding five', async () => {
+    const service = new AddressesService(db);
+    const repo = db.getRepository(Address);
+    await repo.delete({ user_id: user.id });
+
+    const results = await Promise.allSettled(Array.from({ length: 8 }, (_, index) => service.create(user.id, {
+      delivery_zone_id: zone.id,
+      city: 'دمشق',
+      street: `متزامن ${index + 1}`,
+      phone: user.phone,
+      is_default: false,
+    })));
+
+    const activeCount = await repo.count({ where: { user_id: user.id, deleted_at: IsNull() } });
+    expect(activeCount).toBeLessThanOrEqual(5);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(5);
+
+    await repo.delete({ user_id: user.id });
   });
 
   it('rejects invalid foreign keys on addresses', async () => {

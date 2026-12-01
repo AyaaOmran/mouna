@@ -1,4 +1,4 @@
 import { Controller } from '@nestjs/common';
 
-@Controller('customers')
+@Controller('admin/customers')
 export class CustomersController {}

@@ -1,5 +1,14 @@
 # Implementation progress
 
+## 2026-12-01 — Addresses HTTP and transaction implementation
+
+- Authority: `docs/features/addresses.md §§5-16`; ADR-015; `docs/database/DATABASE_DESIGN.md` address-book limit; Swagger `/me/addresses` contract v3.3.1.
+- Scope: Implemented unpaginated active-address list/get/create/update/delete, DTO validation, owner 404 handling, active-zone 422 rejection, sixth-address 409, user-row pessimistic locking, one-default clearing, and direct order/subscription referenced-address replacement. Corrected `AccountController` to `/me` and `CustomersController` to `/admin/customers`; no admin routes or entity response leaks added.
+- Contract/schema: `GET/POST /me/addresses`, `GET/PUT/DELETE /me/addresses/{addressId}`; no entity/schema change or migration.
+- Shared docs: Updated address feature progress and implementation status. `ADDRESS_LIMIT_REACHED` remains the existing documented code and Arabic message.
+- Verification: `npm run build` passed; `npm run lint` passed with warnings and no errors; `npm test` passed 244 tests with 10 skipped; `npm run api:lint` passed. `npm run test:e2e` with `NODE_ENV=test` and `MONAT_REQUIRE_DB=1` was attempted but the environment lacks a configured `*_test` database/required variables, so it could not verify the full HTTP suite.
+- Remaining: Full authenticated PostgreSQL/HTTP suite and expanded address lifecycle integration coverage; feature remains In Progress, not Verified.
+
 ## 2026-12-01 — Notifications HTTP and test implementation
 
 - Added the Notifications module to `AppModule` and removed duplicate controller/provider registration.

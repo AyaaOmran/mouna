@@ -1,5 +1,4 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { AccountService } from './account.service.js';
 import { OtpService } from '../auth/otp.service.js';
 import { OtpPurpose } from '../entities/otp-challenge.entity.js';

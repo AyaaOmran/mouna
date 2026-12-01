@@ -168,7 +168,7 @@ describeDatabase('Orders checkout integration', () => {
 
     const checkout = new OrderCheckoutService(
       productsService,
-      new AddressesService(db.getRepository(Address)),
+      new AddressesService(db),
       new DeliveryReferenceService(
         db.getRepository(DeliveryZone),
         db.getRepository(ShippingCountry),

@@ -7,7 +7,7 @@ Grandmas is Verified. Categories and seasons and Products and boxes are Implemen
 |---|---|---|
 | Authentication and OTP | Not Started | Live SMS vendor unresolved. The port can still be built. |
 | Account profile | Not Started | |
-| Addresses | In Progress | Database table, entity, and integration tests; API not implemented |
+| Addresses | In Progress | CRUD HTTP and transactional service implemented; required PostgreSQL/full HTTP verification remains pending |
 | Notifications | Implemented | HTTP and unit coverage added; database/full HTTP verification remains pending. Verified status requires executed PostgreSQL and HTTP suites. |
 | Public catalog | Not Started | Catalog database integration tests exist; feature routes and verification remain Not Started. |
 | Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |

@@ -1,5 +1,12 @@
 # Implementation progress
 
+## 2026-12-01 — Notifications HTTP and test implementation
+
+- Added the Notifications module to `AppModule` and removed duplicate controller/provider registration.
+- Completed `.js` relative imports, list ordering/filter behavior, page-overflow handling, idempotent mark-read behavior, ownership 404 handling, and manager-aware creation.
+- Added Vitest service and controller validation coverage. Focused run passed 8/8 tests.
+- Database-backed and full authenticated HTTP verification remain pending; feature remains not Verified.
+
 ## 2026-12-01 — Q7 implementation reverted
 
 - Reverted the Q7 implementation at the user's request. Rolled back the Q7 migration on `mouna_test` and restored the previous category schema, seed, and update behavior. Current product writes enforce the stored `allows_shipping` flag. Permanent cooked-food enforcement remains pending.

@@ -74,11 +74,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+In Progress.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Notification module, service, DTOs, HTTP controller, unit tests, and e2e-style validation tests are implemented. Required focused Vitest suites pass; database and full HTTP verification remain pending.
 
 ## 19. Known limitations
 

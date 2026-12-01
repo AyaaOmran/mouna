@@ -1,18 +1,181 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { AccountService } from './account.service.js';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { OtpService } from '../auth/otp.service.js';
+import { OtpPurpose } from '../entities/otp-challenge.entity.js';
+import { describe, it, expect, vi } from 'vitest';
+
+function makeUser(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 7,
+    role: 'customer',
+    status: 'active',
+    first_name: 'سارة',
+    last_name: 'علي',
+    phone: '+963900000000',
+    password_hash: '$argon2id$hash',
+    created_at: new Date('2026-01-01T00:00:00.000Z'),
+    updated_at: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+function createService() {
+  const user = makeUser();
+  const users = {
+    findOne: vi.fn().mockResolvedValue(user),
+    save: vi.fn(async (value) => value),
+  };
+  const challenges = {
+    delete: vi.fn().mockResolvedValue(undefined),
+    create: vi.fn((value) => value),
+    save: vi.fn(async (value) => ({ id: 11, ...value })),
+    findOne: vi.fn(),
+    remove: vi.fn().mockResolvedValue(undefined),
+  };
+  const refreshTokens = { update: vi.fn().mockResolvedValue(undefined) };
+  const userPermissions = { find: vi.fn().mockResolvedValue([]) };
+  const passwordService = {
+    verify: vi.fn().mockResolvedValue(true),
+    hash: vi.fn().mockResolvedValue('$argon2id$new'),
+  };
+  const otpService = new OtpService();
+  const smsSender = { send: vi.fn().mockResolvedValue(undefined) };
+  const txUsers = {
+    findOne: vi.fn().mockResolvedValue(user),
+    save: vi.fn(async (value) => value),
+  };
+  const txChallenges = {
+    delete: vi.fn().mockResolvedValue(undefined),
+    create: vi.fn((value) => value),
+    save: vi.fn(async (value) => value),
+    findOne: vi.fn(),
+  };
+  const txRefresh = { update: vi.fn().mockResolvedValue(undefined) };
+  const dataSource = {
+    transaction: vi.fn(async (callback) => callback({
+      getRepository: vi.fn((entity) => {
+        if (entity.name === 'User') return txUsers;
+        if (entity.name === 'RefreshToken') return txRefresh;
+        return txChallenges;
+      }),
+    })),
+  };
+  const service = new AccountService(
+    users as never,
+    challenges as never,
+    refreshTokens as never,
+    userPermissions as never,
+    passwordService as never,
+    otpService,
+    smsSender,
+    dataSource as never,
+  );
+  return { service, user, users, challenges, refreshTokens, userPermissions, passwordService, otpService, smsSender, txUsers, txChallenges, txRefresh, dataSource };
+}
+
 describe('AccountService', () => {
-  let service: AccountService;
+  it('returns no password_hash and includes admin permissions', async () => {
+    const mocks = createService();
+    mocks.user.role = 'admin';
+    mocks.userPermissions.find.mockResolvedValue([
+      { permission: { key: 'orders.view' } },
+      { permission: { key: 'products.view' } },
+    ]);
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [AccountService],
-    }).compile();
+    const profile = await mocks.service.getProfile(7);
 
-    service = module.get<AccountService>(AccountService);
+    expect(JSON.stringify(profile)).not.toContain('password_hash');
+    expect(profile.permissions).toEqual(['orders.view', 'products.view']);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  it('updates only first and last name', async () => {
+    const mocks = createService();
+    const profile = await mocks.service.updateProfile(7, { first_name: 'منى', last_name: 'حسن' });
+    expect(profile).toMatchObject({ first_name: 'منى', last_name: 'حسن', phone: '+963900000000' });
+  });
+
+  it('rejects same and duplicate phone changes', async () => {
+    const mocks = createService();
+    await expect(mocks.service.requestPhoneChange(7, { phone: '+963900000000' }))
+      .rejects.toBeInstanceOf(ConflictException);
+
+    mocks.users.findOne.mockResolvedValueOnce(makeUser()).mockResolvedValueOnce(makeUser({ id: 8, phone: '+963911111111' }));
+    await expect(mocks.service.requestPhoneChange(7, { phone: '+963911111111' }))
+      .rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('creates a hashed phone-change challenge and sends SMS to the new phone', async () => {
+    const mocks = createService();
+    mocks.users.findOne.mockResolvedValueOnce(makeUser()).mockResolvedValueOnce(null);
+
+    const result = await mocks.service.requestPhoneChange(7, { phone: '+963911111111' });
+
+    expect(result.phone).toBe('+963911111111');
+    expect(mocks.txChallenges.save).toHaveBeenCalledWith(expect.objectContaining({
+      purpose: OtpPurpose.PHONE_CHANGE,
+      new_phone: '+963911111111',
+      user_id: 7,
+      code_hash: expect.stringMatching(/^[a-f0-9]{64}$/),
+      attempt_count: 0,
+      consumed_at: null,
+    }));
+    expect(mocks.smsSender.send).toHaveBeenCalledWith('+963911111111', expect.stringContaining('رمز التحقق'));
+  });
+
+  it('rejects expired OTP and does not update the phone', async () => {
+    const mocks = createService();
+    mocks.txChallenges.findOne.mockResolvedValue({
+      code_hash: mocks.otpService.hashCode('123456'),
+      expires_at: new Date(Date.now() - 1000),
+      attempt_count: 0,
+      consumed_at: null,
+    });
+
+    await expect(mocks.service.verifyPhoneChange(7, { phone: '+963911111111', code: '123456' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(mocks.txUsers.save).not.toHaveBeenCalled();
+  });
+
+  it('updates phone and consumes challenge on successful OTP', async () => {
+    const mocks = createService();
+    mocks.txChallenges.findOne.mockResolvedValue({
+      code_hash: mocks.otpService.hashCode('123456'),
+      expires_at: new Date(Date.now() + 60_000),
+      attempt_count: 1,
+      consumed_at: null,
+    });
+    mocks.txUsers.findOne.mockResolvedValue(makeUser());
+
+    const result = await mocks.service.verifyPhoneChange(7, { phone: '+963911111111', code: '123456' });
+
+    expect(result.phone).toBe('+963911111111');
+    expect(mocks.txUsers.save).toHaveBeenCalledWith(expect.objectContaining({ phone: '+963911111111' }));
+    expect(mocks.txChallenges.save).toHaveBeenCalledWith(expect.objectContaining({ consumed_at: expect.any(Date) }));
+  });
+
+  it('changes password and revokes refresh tokens', async () => {
+    const mocks = createService();
+    await mocks.service.changePassword(7, {
+      current_password: 'old-password',
+      password: 'new-password',
+      confirm_password: 'new-password',
+    });
+
+    expect(mocks.passwordService.hash).toHaveBeenCalledWith('new-password');
+    expect(mocks.txUsers.save).toHaveBeenCalledWith(expect.objectContaining({ password_hash: '$argon2id$new' }));
+    expect(mocks.txRefresh.update).toHaveBeenCalledWith({ user_id: 7 }, { revoked_at: expect.any(Date) });
+  });
+
+  it('rejects wrong current password and mismatched confirmation', async () => {
+    const mocks = createService();
+    await expect(mocks.service.changePassword(7, {
+      current_password: 'old', password: 'new-password', confirm_password: 'different',
+    })).rejects.toBeInstanceOf(BadRequestException);
+
+    mocks.passwordService.verify.mockResolvedValue(false);
+    await expect(mocks.service.changePassword(7, {
+      current_password: 'wrong', password: 'new-password', confirm_password: 'new-password',
+    })).rejects.toBeInstanceOf(BadRequestException);
   });
 });

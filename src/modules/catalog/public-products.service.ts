@@ -57,12 +57,17 @@ export class PublicProductsService {
     else query.orderBy('product.created_at', 'DESC');
     query.addOrderBy('product.id', 'DESC');
     const [products, total] = await query.skip((filters.page - 1) * filters.limit).take(filters.limit).getManyAndCount();
-    return pageResult(products, filters.page, filters.limit, total);
+    const data = await Promise.all(products.map((product) => this.publicView(product.id)));
+    return pageResult(data, filters.page, filters.limit, total);
   }
 
   async detail(id: number) {
     const product = await this.products.findOneBy({ id, status: 'active' });
     if (!product) throw new NotFoundException('المنتج غير موجود');
+    return this.publicView(id);
+  }
+
+  private async publicView(id: number) {
     const view = await this.productViews.view(id);
     const { allows_shipping: _allowsShipping, ...category } = view.category;
     return { ...view, category };

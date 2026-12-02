@@ -76,6 +76,15 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('Public
     const regular = await repo.save({ ...common, name: `منتج ${suffix}`, status: 'active' });
     const shippingOnly = await repo.save({ ...common, name: `شحن ${suffix}`, status: 'active', channel_regular: false, channel_shipping: true });
     const hidden = await repo.save({ ...common, name: `مخفي ${suffix}`, status: 'hidden' });
+    const cookedCategory = await db.getRepository(Category).findOneByOrFail({ system_key: 'cooked_food' });
+    const legacyCookedShipping = await repo.save({
+      ...common,
+      category_id: cookedCategory.id,
+      name: `legacy-cooked-shipping-${suffix}`,
+      status: 'active',
+      channel_regular: false,
+      channel_shipping: true,
+    });
     try {
       const regularResponse = await request(app.getHttpServer()).get('/api/v1/products').expect(200);
       const regularRows = (regularResponse.body as { data: Array<Record<string, unknown>> }).data;
@@ -86,11 +95,12 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('Public
       const shippingResponse = await request(app.getHttpServer()).get('/api/v1/products').query({ channel: 'shipping' }).expect(200);
       const shippingRows = (shippingResponse.body as { data: Array<Record<string, unknown>> }).data;
       expect(shippingRows.some(({ id }) => id === shippingOnly.id)).toBe(true);
+      expect(shippingRows.some(({ id }) => id === legacyCookedShipping.id)).toBe(false);
       expect(shippingRows.some(({ id }) => id === hidden.id)).toBe(false);
       await request(app.getHttpServer()).get(`/api/v1/products/${hidden.id}`).expect(404);
       await request(app.getHttpServer()).get('/api/v1/products?limit=0').expect(422);
     } finally {
-      await repo.delete([regular.id, shippingOnly.id, hidden.id]);
+      await repo.delete([regular.id, shippingOnly.id, hidden.id, legacyCookedShipping.id]);
       await db.getRepository(Grandma).delete(grandma.id);
       await db.getRepository(Category).delete(category.id);
     }

@@ -54,3 +54,5 @@ Do not put provider secrets in the repository. Document the variable name in thi
 `ConfigService` is the only reader. Feature services do not read `process.env`.
 
 The currency code and platform name also exist as `SystemSetting` rows because they are read through the public settings endpoint. There is no locale setting; the product is Arabic only (ADR-017). Environment variables do not override those business settings.
+
+The approved initial subscription payment deadline is 30 minutes and the platform commission is 10%. Both are stored in the `system_settings` singleton, not environment variables. They are configured in `mouna_dev`; other environments require explicit provisioning. Check existing values before provisioning and do not overwrite intentional changes. A dashboard for later commission changes remains future work.

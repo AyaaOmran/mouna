@@ -132,7 +132,9 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
       await runner.query(`CREATE TEMP TABLE categories (
         name text NOT NULL UNIQUE,
         status text NOT NULL,
-        allows_shipping boolean NOT NULL
+        allows_shipping boolean NOT NULL,
+        system_key varchar(32) UNIQUE,
+        CONSTRAINT chk_cooked_category_no_shipping CHECK (system_key IS DISTINCT FROM 'cooked_food' OR allows_shipping = false)
       ) ON COMMIT DROP`);
       await seedCategories(runner.manager);
       await seedCategories(runner.manager);
@@ -143,6 +145,7 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
         { name: 'مونة', status: 'active', allows_shipping: true },
         { name: 'صناديق', status: 'active', allows_shipping: true },
       ]));
+      expect(await runner.query("SELECT system_key FROM categories WHERE system_key = 'cooked_food'")).toEqual([{ system_key: 'cooked_food' }]);
       await runner.query('UPDATE categories SET status = $1, allows_shipping = $2 WHERE name = $3', ['hidden', false, 'مونة']);
       await seedCategories(runner.manager);
       const updated = await runner.query('SELECT status, allows_shipping FROM categories WHERE name = $1', ['مونة']) as Array<{ status: string; allows_shipping: boolean }>;
@@ -193,6 +196,57 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
       .send({ ...input, allows_shipping: 'false' }).expect(422);
     await request(preparedApp.getHttpServer()).post('/api/v1/admin/categories')
       .send({ ...input, name: 42 }).expect(422);
+  });
+
+  it('keeps the cooked-food identity across rename and blocks shipping at HTTP and database layers', async () => {
+    const repository = dataSource.getRepository(Category);
+    const cooked = await repository.findOneByOrFail({ system_key: 'cooked_food' });
+    const originalName = cooked.name;
+    const renamed = `cooked-renamed-${suffix}`;
+
+    try {
+      await request(preparedApp.getHttpServer()).put(`/api/v1/admin/categories/${cooked.id}`)
+        .send({ name: renamed, status: cooked.status, allows_shipping: false }).expect(200);
+      expect(await repository.findOneByOrFail({ id: cooked.id })).toMatchObject({
+        id: cooked.id,
+        name: renamed,
+        system_key: 'cooked_food',
+        allows_shipping: false,
+      });
+
+      await request(preparedApp.getHttpServer()).put(`/api/v1/admin/categories/${cooked.id}`)
+        .send({ name: renamed, status: cooked.status, allows_shipping: true }).expect(422);
+      await expect(dataSource.query('UPDATE categories SET allows_shipping = true WHERE id = $1', [cooked.id]))
+        .rejects.toBeDefined();
+      expect(await repository.findOneByOrFail({ id: cooked.id })).toMatchObject({
+        name: renamed,
+        system_key: 'cooked_food',
+        allows_shipping: false,
+      });
+
+      await seedCategories(dataSource.manager);
+      await seedCategories(dataSource.manager);
+      const rows = await dataSource.query<Array<{ id: number; name: string }>>(
+        `SELECT id, name FROM categories WHERE system_key = 'cooked_food'`,
+      );
+      expect(rows).toEqual([{ id: cooked.id, name: renamed }]);
+    } finally {
+      for (let index = categoryIds.length - 1; index >= 0; index--) {
+        if (categoryIds[index] === cooked.id) categoryIds.splice(index, 1);
+      }
+      await repository.update(cooked.id, { name: originalName, allows_shipping: false });
+    }
+  });
+
+  it('allows shipping edits on categories without the cooked-food identity', async () => {
+    const input = { name: `shipping-edit-${suffix}`, status: 'active', allows_shipping: false };
+    const created = await request(preparedApp.getHttpServer()).post('/api/v1/admin/categories').send(input).expect(201);
+    const id = (created.body as { id: number }).id;
+    categoryIds.push(id);
+
+    const updated = await request(preparedApp.getHttpServer()).put(`/api/v1/admin/categories/${id}`)
+      .send({ ...input, allows_shipping: true }).expect(200);
+    expect(updated.body).toMatchObject({ id, allows_shipping: true });
   });
 
   it('maps prepared season writes and validates the public paginated list through HTTP', async () => {

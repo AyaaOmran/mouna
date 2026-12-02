@@ -1,5 +1,19 @@
 # Implementation progress
 
+## Cooked-food shipping and plan image upload
+
+- Implemented the user-approved permanent cooked-food shipping restriction using an internal category identity, a database check, category validation, and shipping catalog filtering. Forward migration 1796002000011 was applied to `mouna_test`. Existing databases with categories but no original cooked-food name require manual identity resolution before migration.
+- Allowed either product editing or subscription-plan management permission on the existing image upload route. Runtime Swagger metadata and the maintained contract now reflect both keys.
+- Final verification by the Luna testing agent: `npx.cmd vitest run --no-file-parallelism` passed 85 files and 647 tests; `npx.cmd vitest run --config ./vitest.config.e2e.ts --no-file-parallelism` passed 14 files and 105 tests, with one optional auth throttling test skipped. Isolated migration ambiguity and up/down tests passed; the test schema drift check found no changes. The persisted-product delivery-availability HTTP test passed, closing Q22. Build and lint passed, lint with warnings. No development database migration was run.
+- Contract reconciliation: Swagger 3.4.0 and the permission mapping now document the existing OR permission on image upload. `npm.cmd run api:lint` passed with 53 warnings; `npx.cmd vitest run src/common/guards/guards.spec.ts` passed 13 tests; `npx.cmd vitest run --config vitest.config.e2e.ts test/subscription-plans.e2e-spec.ts` passed 2 tests after starting Redis. The first HTTP attempt failed during setup because Redis was unavailable.
+- The owner approved a 10% commission and application of the pending migrations to `mouna_dev`. A pre-change check found no categories or reviews and the deadline already at 30 minutes. A custom PostgreSQL backup was created and verified, migrations 0010 and 0011 were applied, the three category reference rows were seeded, and the settings singleton was updated to 10% commission. Readback confirmed all values and both migration records. Local file storage was configured for development. Production S3 values and other environments remain unconfigured.
+- Local storage verification: `npx.cmd vitest run src/common/storage/media-storage.spec.ts` passed 3 tests. `npm.cmd run api:lint` validated Swagger with 53 existing warnings.
+
+## Reviews — verified status
+
+- Reviewed the required cases against the executed review unit, PostgreSQL and HTTP tests, including delivery-to-review, subset submissions, duplicate concurrency, ownership, deadlines and product-only aggregates. G8 and G9 are complete.
+- Marked Reviews Verified based on the recorded sequential `npm.cmd test -- --no-file-parallelism` (638 passed) and `npm.cmd run test:e2e -- --no-file-parallelism` (98 passed, one optional test skipped) runs. No new tests were run for this documentation change.
+
 ## Reviews and admin delivery merge verification
 
 - Merged the latest admin Orders fulfillment and refund changes with customer review submission and order-detail projection. A real HTTP scenario advanced an order through delivery, verified one delivery history row, and submitted a customer review.

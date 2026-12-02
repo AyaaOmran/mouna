@@ -77,6 +77,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
     const customer = await users.save({ ...fixture, role: UserRole.CUSTOMER, phone: randomUUID().slice(0, 18) });
     let admin: User | undefined;
     let editor: User | undefined;
+    let planEditor: User | undefined;
     let grandmaId: number | undefined;
     let categoryId: number | undefined;
     let seasonId: number | undefined;
@@ -88,14 +89,17 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
     try {
       admin = await users.save({ ...fixture, role: UserRole.SUPER_ADMIN, phone: randomUUID().slice(0, 18) });
       editor = await users.save({ ...fixture, role: UserRole.ADMIN, phone: randomUUID().slice(0, 18) });
+      planEditor = await users.save({ ...fixture, role: UserRole.ADMIN, phone: randomUUID().slice(0, 18) });
       const permissions = db.getRepository(Permission);
-      const grant = async (key: string) => {
+      const grantTo = async (userId: number, key: string) => {
         await permissions.createQueryBuilder().insert().values({ key }).orIgnore().execute();
         const permission = await permissions.findOneByOrFail({ key });
-        await db.getRepository(UserPermission).save({ user_id: editor.id, permission_id: permission.id });
+        await db.getRepository(UserPermission).save({ user_id: userId, permission_id: permission.id });
       };
+      const grant = (key: string) => grantTo(editor!.id, key);
       await grant('grandmas.create_edit');
       await grant('products.create_edit');
+      await grantTo(planEditor.id, 'subscriptions.manage_plans');
       const customerToken = tokenFor(customer.id);
       const adminToken = tokenFor(admin.id);
       await request(server).get('/api/v1/categories').expect(200);
@@ -123,13 +127,18 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
       const mp3 = Buffer.concat([Buffer.from('fffb9064', 'hex'), Buffer.alloc(8192)]);
       const image = await request(server).post('/api/v1/admin/uploads/images').auth(tokenFor(editor.id), { type: 'bearer' })
         .attach('file', png, 'fixture.png').expect(201);
+      const planImage = await request(server).post('/api/v1/admin/uploads/images').auth(tokenFor(planEditor.id), { type: 'bearer' })
+        .attach('file', png, 'plan-fixture.png').expect(201);
       const audio = await request(server).post('/api/v1/admin/uploads/audio').auth(tokenFor(editor.id), { type: 'bearer' })
         .attach('file', mp3, 'fixture.mp3').expect(201);
       const { url: imageUrl } = image.body as { url: string };
+      const { url: planImageUrl } = planImage.body as { url: string };
       const { url: audioUrl } = audio.body as { url: string };
       expect(imageUrl).toMatch(/^https:\/\/media\.example\.test\/images\/[\da-f-]+\.png$/);
+      expect(planImageUrl).toMatch(/^https:\/\/media\.example\.test\/images\/[\da-f-]+\.png$/);
       expect(audioUrl).toMatch(/^https:\/\/media\.example\.test\/audio\/[\da-f-]+\.mp3$/);
       expect(await readFile(join(mediaDirectory, new URL(imageUrl).pathname.slice(1)))).toEqual(png);
+      expect(await readFile(join(mediaDirectory, new URL(planImageUrl).pathname.slice(1)))).toEqual(png);
       expect(await readFile(join(mediaDirectory, new URL(audioUrl).pathname.slice(1)))).toEqual(mp3);
 
       const voicePath = `/api/v1/admin/grandmas/${grandmaId}/voice-messages`;
@@ -188,6 +197,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
       await db.getRepository(Grandma).delete({ name });
       if (admin) await users.delete(admin.id);
       if (editor) await users.delete(editor.id);
+      if (planEditor) await users.delete(planEditor.id);
       await users.delete(customer.id);
     }
   });

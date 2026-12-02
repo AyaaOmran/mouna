@@ -1,7 +1,7 @@
 # Implementation status
 
-Most features in the table below remain Not Started. As of **29 November 2026**, **checkout reference data** is **Implemented**: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`, with delivery-module unit tests and delivery-availability E2E tests recorded in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). **Delivery availability is not Verified** until Q22 closes (product `lead_time_days` via `product_ids`).
-Grandmas is Verified. Categories and seasons and Products and boxes are Implemented, with Q7 enforcement deferred. The progress and pending files record local verification and production media follow-up.
+Checkout reference data is Implemented: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`. The real-product lead-time availability E2E passed; see [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
+Grandmas and Categories and seasons are Verified. Products and boxes is Implemented. The progress and pending files record local verification and production media follow-up.
 
 | Feature | Status | Blocker |
 |---|---|---|
@@ -13,16 +13,16 @@ Grandmas is Verified. Categories and seasons and Products and boxes are Implemen
 | Public catalog | Verified | Public settings, product list and detail, filters and ranking passed PostgreSQL and HTTP tests. Item review submission remains Feature F work. |
 | Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |
 | Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
-| Categories and seasons | Implemented | Public and admin routes are registered. The permanent cooked-food shipping restriction is deferred. |
+| Categories and seasons | Verified | Cooked-food shipping protection and category/season operations passed local PostgreSQL and HTTP verification. Migration 0011 is applied to `mouna_test`. |
 | Cart boundary | Not Started | |
 | Orders and scheduling | In Progress | Customer checkout, list, detail, and cancel exist. Admin list, detail, `PATCH /admin/orders/{orderId}` (delivery note and cash paid), approve, reject, `POST /admin/orders/{orderId}/status`, `PUT /admin/orders/{orderId}/shipment`, `POST /admin/orders/{orderId}/cancel`, and `POST /admin/orders/{orderId}/refunds` are implemented. Socket.IO is not. Not **Verified**. |
 | Shipping orders | Not Started | |
 | Event orders | Not Started | |
 | Gifts | Not Started | |
-| Reviews | In Progress | Review submission, order details and admin delivery history are integrated; the merged delivery-to-review HTTP flow passed. |
+| Reviews | Verified | Required unit, PostgreSQL and HTTP checks passed, including the merged delivery-to-review flow. |
 | Payments and refunds | In Progress | Payment initiation, status, verified webhook, subscription refunds, and admin order refund recording are implemented with a development/test mock and tests passed. Real provider integration remains pending. |
 | Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
-| Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
+| Delivery reference data | Implemented | Public reference GETs including product-aware availability. The persisted-product lead-time HTTP case passed on `mouna_test`. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Not Started | |
 | Admin customers | Not Started | |
@@ -33,7 +33,7 @@ Feature E Subscription Plans: plan services and seven HTTP routes are implemente
 
 Plan input types, optional image URL nullability, and oversized-page handling were checked against Swagger. Shared validation and fallback HTTP error messages are localized in Arabic.
 
-Unavailable Grandmas and their active plans remain visible by user decision. New orders are blocked while Grandma is unavailable, while her unavailability alone does not block a new subscription to an active plan. Frontend messaging and order/subscription integration await those flows. Plan image upload works through the existing image route for an admin with both product-edit and plan-management permissions; frontend integration and plan-only upload access remain pending.
+Unavailable Grandmas and their active plans remain visible by user decision. New orders are blocked while Grandma is unavailable, while her unavailability alone does not block a new subscription to an active plan. Frontend messaging remains pending. Plan image upload accepts either product-edit or plan-management permission.
 
 The approved rule rejecting a Grandma change on a box referenced by a plan is implemented in the product update transaction. PostgreSQL product integration tests passed 6/6, and the full Redis-backed E2E run passed 56 tests with one opt-in auth throttling test skipped.
 

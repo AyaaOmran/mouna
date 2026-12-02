@@ -82,7 +82,7 @@ Implemented. Product, box and image admin routes are registered with route permi
 
 ## 18. Progress
 
-Final local verification passed on 1 December 2026, including authenticated product field permissions, image upload, and PostgreSQL shipping and voice ownership rules. Q7 enforcement is deferred and live S3 delivery verification remains pending.
+Local verification passed, including authenticated product field permissions, image upload, and PostgreSQL shipping and voice ownership rules. Q7 cooked-food shipping protection is implemented and tested. Live S3 delivery verification remains pending.
 
 1 December 2026: Product writes use manager-aware CategoryService and GrandmasService reads within the product transaction. PostgreSQL product integration tests passed.
 

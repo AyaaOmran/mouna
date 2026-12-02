@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.3.4
+  version: 3.4.0
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.4.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.4.0.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -2027,12 +2027,14 @@ paths:
     post:
       tags:
         - Admin - Catalog
-      summary: Upload a product image
+      summary: Upload a product or subscription plan image
       description: |
-        Stores the image in Amazon S3 in production and returns a stable URL for ProductImageInput.image_url.
+        Stores the image in Amazon S3 in production and returns a stable URL for a product or subscription plan image.
         Accepts JPEG, PNG, or WebP up to 5 MiB. The server checks actual file content and size and chooses the storage name (ADR-026).
       operationId: adminUploadProductImage
-      x-required-permission: products.create_edit
+      x-required-permission:
+        - products.create_edit
+        - subscriptions.manage_plans
       requestBody:
         required: true
         content:

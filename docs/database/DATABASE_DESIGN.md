@@ -41,6 +41,8 @@ Arabic is the only product language (ADR-017). There are no `*_en` columns. The 
 
 `SystemSetting.currency` is `SYP`. There is no `SystemSetting.language` column and no `language` field in the public settings payload.
 
+`Category.system_key` is a nullable internal identifier. The unique `cooked_food` key identifies the seeded cooked-food category across renames. A database check prevents that category from allowing shipping. Migration 1796002000011 identifies an existing cooked category by its seeded name and stops if categories exist but that identity is ambiguous.
+
 ## Changes to the base model
 
 The ERD v2 is the base. These deltas are applied by migration.
@@ -165,7 +167,7 @@ These rows are prepared before launch and have no admin CRUD (`spec §22`, `§26
 | Table | Seed | Mechanism |
 |---|---|---|
 | `Permission` | The 26 keys in ADR-019 | Data migration |
-| `SystemSetting` | One row: `platform_name`, `currency = SYP`. `payment_deadline_minutes` and `commission_rate` are nullable until the platform owner approves launch values (`spec §26`, Q23). The historical seed migration still inserts Swagger-example numerics only so its DDL can satisfy `NOT NULL`; migration `ClearSystemSettingLaunchNumericDefaults` clears them to `NULL`. | Data migration + corrective migration |
+| `SystemSetting` | One row: `platform_name`, `currency = SYP`. `payment_deadline_minutes` and `commission_rate` are nullable until configured per environment. The owner selected initial values of 30 minutes and 10%. The historical seed migration inserts Swagger-example numerics only so its DDL can satisfy `NOT NULL`; migration `ClearSystemSettingLaunchNumericDefaults` clears them to `NULL`. | Data migration + corrective migration; configure approved values per environment |
 | `DeliverySetting` | One row: `min_preparation_hours` (default 4) | Data migration |
 | `PaymentMethod` | Active methods | Reference seed |
 | `DeliveryZone` | Service zones with a fixed `fee` | Reference seed |

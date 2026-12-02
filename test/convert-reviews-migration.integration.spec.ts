@@ -60,4 +60,28 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A conf
       await runner.release();
     }
   });
+
+  it('refuses to revert while item-level review rows remain', async () => {
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.query(`CREATE TEMP TABLE reviews (
+        id serial PRIMARY KEY,
+        order_item_id integer NOT NULL,
+        product_id integer NOT NULL
+      ) ON COMMIT PRESERVE ROWS`);
+      await runner.query('INSERT INTO reviews (order_item_id, product_id) VALUES (30, 20)');
+
+      await expect(new ConvertReviewsToOrderItems1796002000010().down(runner))
+        .rejects.toThrow('Cannot revert item reviews while review rows exist');
+      const columns = await runner.query(`SELECT column_name FROM information_schema.columns
+        WHERE table_schema = (SELECT nspname FROM pg_namespace WHERE oid = pg_my_temp_schema())
+          AND table_name = 'reviews'`);
+      expect(columns.map((row: { column_name: string }) => row.column_name)).toEqual(['id', 'order_item_id', 'product_id']);
+      expect(await runner.query('SELECT count(*)::integer AS count FROM reviews')).toMatchObject([{ count: 1 }]);
+    } finally {
+      await runner.query('DROP TABLE IF EXISTS pg_temp.reviews');
+      await runner.release();
+    }
+  });
 });

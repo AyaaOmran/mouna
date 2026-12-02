@@ -1,9 +1,8 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource, In, QueryFailedError, type EntityManager } from 'typeorm';
 import { createDataSourceOptions } from '../src/database/database.config.js';
-import dataSource from '../src/database/data-source.js';
 import { ConvertReviewsToOrderItems1796002000010 } from '../src/database/migrations/1796002000010-ConvertReviewsToOrderItems.js';
 import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
@@ -17,7 +16,10 @@ import { OrderItem } from '../src/modules/orders/entities/order-item.entity.js';
 import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-history.entity.js';
 import { Order } from '../src/modules/orders/entities/order.entity.js';
 import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
+import { OrderReviewEligibility } from '../src/modules/reviews/order-review-eligibility.js';
+import { ProductRatingsService } from '../src/modules/reviews/product-ratings.service.js';
 import { Review } from '../src/modules/reviews/entities/review.entity.js';
+import { ReviewsService } from '../src/modules/reviews/reviews.service.js';
 
 const configured =
   process.env.NODE_ENV === 'test' &&
@@ -42,12 +44,14 @@ describeDatabase('Reviews database layer', () => {
   let category: Category;
   let grandma: Grandma;
   let product: Product;
+  let secondProduct: Product;
   let customer: User;
   let zone: DeliveryZone;
   let address: Address;
   let paymentMethod: PaymentMethod;
   let deliveredOrder: Order;
   let deliveredItem: OrderItem;
+  let reviewsService: ReviewsService;
 
   beforeAll(async () => {
     db = new DataSource({
@@ -85,6 +89,20 @@ describeDatabase('Reviews database layer', () => {
       category_id: category.id,
       price: '25.00',
       sale_unit: 'كيلو',
+      status: 'active',
+      fulfillment_type: 'ready',
+      stock: '10',
+      allow_scheduling: false,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
+    secondProduct = await db.getRepository(Product).save({
+      name: 'Ù…Ù†ØªØ¬ ØªÙ‚ÙŠÙŠÙ… Ø«Ø§Ù†ÙŠ',
+      grandma_id: grandma.id,
+      category_id: category.id,
+      price: '30.00',
+      sale_unit: 'ÙƒÙŠÙ„Ùˆ',
       status: 'active',
       fulfillment_type: 'ready',
       stock: '10',
@@ -138,6 +156,7 @@ describeDatabase('Reviews database layer', () => {
       quantity: '2',
       unit_price: '25.00',
     });
+    reviewsService = new ReviewsService(db, new DatabaseOrderReviewEligibility());
   });
 
   afterAll(async () => {
@@ -147,6 +166,7 @@ describeDatabase('Reviews database layer', () => {
     await db.getRepository(Address).delete({ user_id: customer.id });
     await db.getRepository(User).delete(customer.id);
     await db.getRepository(Product).delete(product.id);
+    await db.getRepository(Product).delete(secondProduct.id);
     await db.getRepository(Grandma).delete(grandma.id);
     await db.getRepository(Category).delete(category.id);
     await db.getRepository(PaymentMethod).delete(paymentMethod.id);
@@ -154,10 +174,46 @@ describeDatabase('Reviews database layer', () => {
     await db.destroy();
   });
 
+  async function makeDeliveredOrder(productIds: number[]): Promise<{ order: Order; items: OrderItem[] }> {
+    const order = await db.getRepository(Order).save({
+      customer_id: customer.id,
+      grandma_id: grandma.id,
+      order_type: 'regular',
+      status: 'delivered',
+      payment_method_id: paymentMethod.id,
+      address_id: address.id,
+      subtotal: '100.00',
+      fee_amount: '10.00',
+      total_amount: '110.00',
+    });
+    const items = await db.getRepository(OrderItem).save(productIds.map((productId) => ({
+      order_id: order.id,
+      product_id: productId,
+      product_name: productId === product.id ? product.name : secondProduct.name,
+      quantity: '1',
+      unit_price: '25.00',
+    })));
+    await db.getRepository(OrderStatusHistory).save({
+      order_id: order.id,
+      status: 'delivered',
+      changed_by: null,
+      note: null,
+      changed_at: new Date(Date.now() - 60_000),
+    });
+    return { order, items };
+  }
+
   it('discovers the reviews migration in the migrations directory', () => {
     expect(migrationFileExists('1796002000007-CreateReviewsTable')).toBe(true);
     expect(migrationFileExists('1796002000010-ConvertReviewsToOrderItems')).toBe(true);
-    const migrations = dataSource.options.migrations as string[];
+    const discoveryOptions = createDataSourceOptions((key) => ({
+      NODE_ENV: 'test',
+      DB_HOST: 'localhost',
+      DB_USERNAME: 'test',
+      DB_PASSWORD: '',
+      DB_DATABASE: 'reviews_test',
+    })[key], true);
+    const migrations = discoveryOptions.migrations as string[];
     expect(migrations.join('/')).toMatch(/migrations[/\\]\*\.ts$/);
     expect(ConvertReviewsToOrderItems1796002000010.name).toBe(
       'ConvertReviewsToOrderItems1796002000010',
@@ -366,4 +422,120 @@ describeDatabase('Reviews database layer', () => {
     expect(hasOrderItemColumn).toBe(true);
     expect(await db.getRepository(Order).countBy({ id: deliveredOrder.id })).toBe(1);
   });
+
+  it('submits a subset and the remaining item in a later service transaction', async () => {
+    const { order, items } = await makeDeliveredOrder([product.id, secondProduct.id]);
+    const first = await reviewsService.submit(customer.id, order.id, [{ order_item_id: items[0]!.id, rating: 5 }]);
+    const second = await reviewsService.submit(customer.id, order.id, [{ order_item_id: items[1]!.id, rating: 3 }]);
+
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    expect(first[0]).toMatchObject({ order_item_id: items[0]!.id, product_id: product.id, comment: null });
+    expect(second[0]).toMatchObject({ order_item_id: items[1]!.id, product_id: secondProduct.id, comment: null });
+    await db.getRepository(Review).delete({ order_item_id: In(items.map(({ id }) => id)) });
+  });
+
+  it('allows exactly one overlapping concurrent batch and rolls back every losing-only item', async () => {
+    const { order, items } = await makeDeliveredOrder([product.id, product.id, secondProduct.id]);
+    const eligibility = synchronizedEligibility(2);
+    const concurrentService = new ReviewsService(db, eligibility);
+    const [left, right] = await Promise.allSettled([
+      concurrentService.submit(customer.id, order.id, [
+        { order_item_id: items[0]!.id, rating: 5 },
+        { order_item_id: items[1]!.id, rating: 4 },
+      ]),
+      concurrentService.submit(customer.id, order.id, [
+        { order_item_id: items[1]!.id, rating: 2 },
+        { order_item_id: items[2]!.id, rating: 1 },
+      ]),
+    ]);
+
+    const winners = [left, right].filter((result) => result.status === 'fulfilled');
+    const losers = [left, right].filter((result) => result.status === 'rejected');
+    expect(winners).toHaveLength(1);
+    expect(losers).toHaveLength(1);
+    expect(losers[0]).toMatchObject({ status: 'rejected', reason: { response: { code: 'REVIEW_ALREADY_EXISTS' } } });
+    const persisted = await db.getRepository(Review).findBy({ order_item_id: In(items.map(({ id }) => id)) });
+    const winnerIds = (winners[0] as PromiseFulfilledResult<Review[]>).value.map(({ order_item_id }) => order_item_id).sort((a, b) => a - b);
+    expect(persisted.map(({ order_item_id }) => order_item_id).sort((a, b) => a - b)).toEqual(winnerIds);
+    expect(persisted).toHaveLength(2);
+    await db.getRepository(Review).delete({ order_item_id: In(items.map(({ id }) => id)) });
+  });
+
+  it('isolates product aggregates and uncommitted or rolled-back rows, and batches order-item reviews', async () => {
+    const { order, items } = await makeDeliveredOrder([product.id, product.id, secondProduct.id]);
+    const ratings = new ProductRatingsService(db.getRepository(Review));
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.startTransaction();
+      await runner.manager.getRepository(Review).save([
+        { order_item_id: items[0]!.id, product_id: product.id, rating: 5, published_at: new Date() },
+        { order_item_id: items[2]!.id, product_id: secondProduct.id, rating: 2, published_at: new Date() },
+      ]);
+      expect(await ratings.ratingsFor([product.id, secondProduct.id])).toEqual(new Map());
+      await runner.commitTransaction();
+
+      expect(await ratings.ratingsFor([product.id, secondProduct.id])).toEqual(new Map([
+        [product.id, 5],
+        [secondProduct.id, 2],
+      ]));
+      const beforeRollback = await ratings.ratingsFor([product.id]);
+      await runner.startTransaction();
+      await runner.manager.getRepository(Review).save({
+        order_item_id: items[1]!.id,
+        product_id: product.id,
+        rating: 1,
+        published_at: new Date(),
+      });
+      expect(await ratings.ratingsFor([product.id])).toEqual(beforeRollback);
+      await runner.rollbackTransaction();
+      expect(await ratings.ratingsFor([product.id])).toEqual(beforeRollback);
+
+      const byItem = await ratings.reviewsForOrderItems(items.map(({ id }) => id));
+      expect([...byItem.keys()].sort((a, b) => a - b)).toEqual([items[0]!.id, items[2]!.id].sort((a, b) => a - b));
+      expect(byItem.get(items[0]!.id)).toMatchObject({ order_item_id: String(items[0]!.id), product_id: String(product.id), rating: 5 });
+      expect(await ratings.reviewsForOrderItems([])).toEqual(new Map());
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
+    expect(await db.getRepository(Order).countBy({ id: order.id })).toBe(1);
+  });
 });
+
+class DatabaseOrderReviewEligibility extends OrderReviewEligibility {
+  async read(manager: EntityManager, customerId: number, orderId: number, itemIds: number[]) {
+    const order = await manager.getRepository(Order).findOneBy({ id: orderId, customer_id: customerId });
+    if (!order) return null;
+    const items = await manager.getRepository(OrderItem).find({
+      where: { order_id: orderId, id: In(itemIds) },
+      select: { id: true, product_id: true },
+    });
+    const [history] = await manager.query(
+      `SELECT MIN(changed_at) AS first_delivered_at FROM order_status_histories WHERE order_id = $1 AND status = 'delivered'`,
+      [orderId],
+    ) as [{ first_delivered_at: Date | null }];
+    return {
+      status: order.status,
+      firstDeliveredAt: history?.first_delivered_at ? new Date(history.first_delivered_at) : null,
+      items,
+    };
+  }
+}
+
+function synchronizedEligibility(participants: number): OrderReviewEligibility {
+  let arrived = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const delegate = new DatabaseOrderReviewEligibility();
+  return {
+    read: async (manager, customerId, orderId, itemIds) => {
+      const result = await delegate.read(manager, customerId, orderId, itemIds);
+      arrived += 1;
+      if (arrived === participants) release();
+      await gate;
+      return result;
+    },
+  } as OrderReviewEligibility;
+}

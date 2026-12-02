@@ -12,6 +12,8 @@ Reviews publish immediately without moderation. No edit/delete or public comment
 
 From My Orders, the customer opens a delivered order and selects Review products. GET /orders/{orderId} returns each item's nullable review and can_review, plus the order's review_deadline. Display the button while at least one item can_review. The rating screen allows selecting one or more eligible products, assigning separate stars and optional comments, then submitting POST /orders/{orderId}/reviews with a reviews array of order_item_id, rating, and optional comment. Refetch order detail after success. Server eligibility remains authoritative.
 
+Swagger 3.3.2 documents 403 FORBIDDEN for authenticated non-customers and 500 INTERNAL_SERVER_ERROR for an owned delivered order missing delivery history. In the latter state, order detail preserves any existing reviews, sets review_deadline to null, and sets can_review to false.
+
 ## Data and dependencies
 
 Reviews depends on Orders and OrderItem. Review has a unique order_item_id FK, product_id FK derived from that item, rating, comment, and audit timestamps. See DATABASE_DESIGN.md and ADR-029. No new admin permission is introduced; ownership authorizes the customer route.
@@ -26,4 +28,4 @@ Cover subset submission, later submission of remaining items, duplicate/concurre
 
 ## Implementation status
 
-In Progress. Forward migration 1796002000010 and the entity implement item-level review storage. The owner approved deletion of old order-level development reviews when this migration runs. The migration has been applied to `mouna_test`; verification is in progress. The review submission service and controller remain to be implemented; the feature is not Verified.
+In Progress — tests pending (testing agent). Forward migration `1796002000010` and the entity provide item-level storage. Reviews has a transactional submission service, a guarded controller, and a batched review lookup for Orders. Luna passed the available unit, validation, PostgreSQL and public catalog checks. G8 tracks Developer 3's transaction-aware eligibility read, production delivery-history writer, and order-detail projection. The controller awaits that integration before registration and full HTTP verification. Results are in [IMPLEMENTATION_PROGRESS.md](../planning/IMPLEMENTATION_PROGRESS.md).

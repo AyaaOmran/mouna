@@ -9,7 +9,7 @@ Grandmas is Verified. Categories and seasons and Products and boxes are Implemen
 | Account profile | Not Started | |
 | Addresses | In Progress | Database table, entity, and integration tests; API not implemented |
 | Notifications | Not Started | Arabic text only; no locale preference. |
-| Public catalog | In Progress | Public settings implemented; product list and detail, ranking and final verification remain pending. |
+| Public catalog | Verified | Public settings, product list and detail, filters and ranking passed PostgreSQL and HTTP tests. Item review submission remains Feature F work. |
 | Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |
 | Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
 | Categories and seasons | Implemented | Public and admin routes are registered. The permanent cooked-food shipping restriction is deferred. |

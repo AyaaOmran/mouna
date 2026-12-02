@@ -15,7 +15,10 @@ export class PublicProductsQuery {
   @IsOptional() @IsIn(['available', 'made_to_order', 'unavailable'])
   availability?: 'available' | 'made_to_order' | 'unavailable';
   @ApiPropertyOptional() @IsOptional()
-  @Transform(({ value }: { value: unknown }) => value === 'true' ? true : value === 'false' ? false : value)
+  @Transform(({ obj }: { obj: Record<string, unknown> }) => {
+    const value = obj.is_box;
+    return value === 'true' ? true : value === 'false' ? false : value;
+  })
   @IsBoolean()
   is_box?: boolean;
   @ApiPropertyOptional({ enum: ['newest', 'price_asc', 'price_desc', 'most_ordered', 'rating'], default: 'newest' })

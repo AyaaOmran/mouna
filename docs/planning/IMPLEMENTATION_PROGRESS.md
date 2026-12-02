@@ -2,9 +2,10 @@
 
 ## Public catalog — ranking and item reviews
 
-- The owner approved deleting development order-level reviews, counting delivered regular orders for popularity, and returning 404 for products in hidden categories. Prepared forward migration 1796002000010 and updated the review entity. The migration has not been applied.
+- The owner approved deleting development order-level reviews, counting delivered regular orders for popularity, and returning 404 for products in hidden categories. Prepared forward migration 1796002000010 and updated the review entity.
 - Registered the public product routes and added owning-module reads for popularity and product ratings. `npm.cmd run build` passed. Feature F review submission and final tests remain pending.
 - Applied migration 1796002000010 to `mouna_test`. Final verification identified an Orders/Payments module cycle in the merged application; extracted the payment-methods module to restore the dependency direction. Reverification is in progress.
+- Final verification used a separate Luna agent and `mouna_test`: `npm.cmd test -- --run --no-file-parallelism` passed 69 files and 334 tests; `npm.cmd run test:e2e -- --run --no-file-parallelism` passed 11 files and 82 tests with one opt-in auth throttling test skipped. Isolated migration up/down and database checks passed; migration check reported no schema changes. Additional filter coverage identified and verified a fix for implicit boolean conversion of `is_box=false`. Build and lint passed, lint with existing warnings. Feature F review writes remain pending.
 
 ## Public catalog — public settings
 

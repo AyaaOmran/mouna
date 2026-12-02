@@ -1,6 +1,6 @@
 # Dev2 Feature D — Public product catalog and settings
 
-Status: In Progress. Public settings, product routes, ranking and item-review schema are implemented. The forward migration and final tests are pending.
+Status: Verified for the catalog. Public settings, product routes and ranking passed local PostgreSQL and HTTP verification. The forward migration is applied to `mouna_test`. Feature F review submission remains pending.
 
 ## Contract and baseline
 

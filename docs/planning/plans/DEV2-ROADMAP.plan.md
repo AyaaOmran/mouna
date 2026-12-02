@@ -307,7 +307,7 @@ CONFIRMED — This draft does planning only. Terra records the branch, last phas
 | B Grandmas, recipes and voice | Not Started | | | |
 | C Admin products and boxes | In Progress | feature/products-and-boxes | P1; P2-P4 independent work prepared | G1, G2, G3, G4, G5, G9, U7-U9 |
 | E Subscription plans only | Not Started | | | |
-| D Public product catalog and settings | Not Started | | | |
+| D Public product catalog and settings | Verified | feature/public-product-catalog | P5 | Feature F review submission; deployment migration |
 | F Reviews and aggregates | Not Started | | | |
 
 ## 15. Deviations

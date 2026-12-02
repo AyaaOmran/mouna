@@ -3,10 +3,18 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { Review } from './entities/review.entity.js';
 import type { Product } from '../catalog/entities/product.entity.js';
+import { toReviewResponse } from './review-response.js';
 
 @Injectable()
 export class ProductRatingsService {
   constructor(@InjectRepository(Review) private readonly reviews: Repository<Review>) {}
+
+  async reviewsForOrderItems(itemIds: number[]) {
+    if (itemIds.length === 0) return new Map<number, ReturnType<typeof toReviewResponse>>();
+
+    const rows = await this.reviews.findBy({ order_item_id: In(itemIds) });
+    return new Map(rows.map((review) => [review.order_item_id, toReviewResponse(review)]));
+  }
 
   addRatingSort(query: SelectQueryBuilder<Product>): void {
     const ratings = this.reviews.createQueryBuilder('review')

@@ -223,6 +223,8 @@ There are three distinct kinds of data. Do not merge them.
 - The permission and singleton setting rows are security-critical. They must exist before any instance serves traffic, so they belong to a data migration.
 - Mutable reference data uses a dedicated idempotent seed. Fee and active-status changes do not require a schema migration. Upsert by natural key; never truncate.
 - The development seed never runs in production. Test fixtures are created per test; the reference seed is the only shared seed in tests.
+
+The Arabic catalog development seed runs with `npm run db:seed:arabic:dev` and is restricted to `NODE_ENV=development` and database `mouna_dev`. Apply migrations and run `npm run db:seed:categories` first. The seed adds marked Arabic demo data for a Grandma, recipe, season, products, a box and a subscription plan in one transaction. Re-running it preserves existing rows. It identifies demo rows by their marked names, so renaming demo rows can cause a new demo row to be inserted on a later run. Prices and descriptions are illustrative.
 - Seeds are explicit steps. They do not run from application boot.
 
 ### Category seed scripts

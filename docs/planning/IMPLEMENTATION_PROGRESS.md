@@ -1,5 +1,11 @@
 # Implementation progress
 
+## Arabic development catalog seed
+
+- Added a development-only Arabic sample seed for a Grandma, recipe, season, products, a box and a weekly subscription plan. It uses existing reference categories, runs in a transaction, and preserves existing rows. It is restricted to `mouna_dev` and never runs on application startup.
+- `npm.cmd run build` passed. The Luna testing agent ran `npx.cmd vitest run test/arabic-development-seed.integration.spec.ts` against `mouna_test`: 4 tests passed, including idempotence, reference integrity, shipping eligibility, rollback and environment guards.
+- Ran `npm.cmd run db:seed:arabic:dev` twice on `mouna_dev`. Readback confirmed one demo Grandma, season and recipe, four products including one box with two items, and one weekly subscription plan, without duplicates.
+
 ## Cooked-food shipping and plan image upload
 
 - Implemented the user-approved permanent cooked-food shipping restriction using an internal category identity, a database check, category validation, and shipping catalog filtering. Forward migration 1796002000011 was applied to `mouna_test`. Existing databases with categories but no original cooked-food name require manual identity resolution before migration.

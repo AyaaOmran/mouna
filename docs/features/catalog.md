@@ -84,4 +84,6 @@ Public settings and product list/detail routes are implemented. Product ratings 
 
 ## 19. Known limitations
 
+The development-only Arabic catalog seed supplies marked demo rows for local exploration. It is not production reference data.
+
 Home page composition is a frontend concern. There is no CMS API and no public review list.

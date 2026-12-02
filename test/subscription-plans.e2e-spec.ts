@@ -212,8 +212,9 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     await request(server).delete(`/api/v1/admin/subscription-plans/${planId}`).set(auth(editorToken)).expect(403);
     await grant('subscriptions.manage_plans');
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII=', 'base64');
-    await request(server).post('/api/v1/admin/uploads/images').set(auth(editorToken))
-      .attach('file', png, 'plan-image.png').expect(403);
+    const planOnlyUpload = await request(server).post('/api/v1/admin/uploads/images').set(auth(editorToken))
+      .attach('file', png, 'plan-image.png').expect(201);
+    expect(planOnlyUpload.body.url).toMatch(/^https:\/\/media\.example\.test\/images\/[\da-f-]+\.png$/);
     await grant('products.create_edit');
     const uploadedImage = await request(server).post('/api/v1/admin/uploads/images').set(auth(editorToken))
       .attach('file', png, 'plan-image.png').expect(201);
@@ -222,7 +223,7 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     expect(await readFile(join(mediaDirectory, decodeURIComponent(new URL(imageUrl).pathname.slice(1))))).toEqual(png);
     await request(server).post('/api/v1/admin/uploads/images').set(auth(editorToken))
       .attach('file', Buffer.from('not an image'), 'invalid.png').expect(415);
-    expect(await readdir(join(mediaDirectory, 'images'))).toHaveLength(1);
+    expect(await readdir(join(mediaDirectory, 'images'))).toHaveLength(2);
     const adminList = await request(server).get('/api/v1/admin/subscription-plans').set(auth(editorToken))
       .query({ page: 1, limit: 20, plan_type: 'weekly', grandma_id: grandma.id, availability_status: 'active' }).expect(200);
     expect(adminList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: planId, box: expect.objectContaining({ price: 99 }) })]));

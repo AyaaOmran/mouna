@@ -89,6 +89,7 @@ describe('OrdersService', () => {
       paymentMethods as unknown as PaymentMethodsService,
       { transaction } as unknown as DataSource,
       { findOne: vi.fn() } as never,
+      { reviewsForOrderItems: vi.fn().mockResolvedValue(new Map()) } as never,
     );
   });
 
@@ -255,6 +256,7 @@ describe('OrdersService', () => {
         getRepository: vi.fn(emptyReadRepositories),
       } as unknown as DataSource,
       ordersRepo as never,
+      { reviewsForOrderItems: vi.fn().mockResolvedValue(new Map()) } as never,
     );
 
     await createService.create(1, {
@@ -329,6 +331,7 @@ describe('OrdersService', () => {
         getRepository: vi.fn(emptyReadRepositories),
       } as unknown as DataSource,
       ordersRepo as never,
+      { reviewsForOrderItems: vi.fn().mockResolvedValue(new Map()) } as never,
     );
 
     await createService.create(1, {

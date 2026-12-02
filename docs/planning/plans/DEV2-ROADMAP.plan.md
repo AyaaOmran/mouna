@@ -350,7 +350,7 @@ CONFIRMED — This draft does planning only. Terra records the branch, last phas
 | C Admin products and boxes | In Progress | feature/products-and-boxes | P1; P2-P4 independent work prepared | G1, G2, G3, G4, G5, G9, U7-U9 |
 | E Subscription plans only | Not Started | | | |
 | D Public product catalog and settings | Verified | feature/public-product-catalog | P5 | Feature F review submission; deployment migration |
-| F Reviews and aggregates | In Progress. Approved; live tests pending (testing agent) | feature/reviews | P5 independent work and Luna verification | G8 live Orders integration and G9 catalog verification after POST. `docs/features/reviews.md § Implementation status` |
+| F Reviews and aggregates | Verified | develop | P5, merged delivery-to-review verification passed | No open Dev2 review integration items. `docs/features/reviews.md § Implementation status` |
 
 ## 15. Deviations
 

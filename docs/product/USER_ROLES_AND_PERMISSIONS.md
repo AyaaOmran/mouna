@@ -79,7 +79,7 @@ Insert these 26 rows in an idempotent data migration (ADR-025). Do not add keys 
 | `GET /admin/voice-messages/{id}/qr` | `grandmas.view` |
 | Grandma, recipe, voice-message create or edit | `grandmas.create_edit` |
 | `POST /admin/uploads/audio` | `grandmas.create_edit` |
-| `POST /admin/uploads/images` | `products.create_edit` |
+| `POST /admin/uploads/images` | `products.create_edit` or `subscriptions.manage_plans` |
 | Grandma status change | `grandmas.change_status` |
 | Grandma of the month | `grandmas.set_of_month` |
 | `GET /admin/subscription-plans*`, `/admin/subscriptions*`, cancellation requests | `subscriptions.view` |

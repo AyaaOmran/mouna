@@ -1,5 +1,34 @@
 # Implementation progress
 
+## Arabic development catalog seed
+
+- Added a development-only Arabic sample seed for a Grandma, recipe, season, products, a box and a weekly subscription plan. It uses existing reference categories, runs in a transaction, and preserves existing rows. It is restricted to `mouna_dev` and never runs on application startup.
+- `npm.cmd run build` passed. The Luna testing agent ran `npx.cmd vitest run test/arabic-development-seed.integration.spec.ts` against `mouna_test`: 4 tests passed, including idempotence, reference integrity, shipping eligibility, rollback and environment guards.
+- Ran `npm.cmd run db:seed:arabic:dev` twice on `mouna_dev`. Readback confirmed one demo Grandma, season and recipe, four products including one box with two items, and one weekly subscription plan, without duplicates.
+
+## Cooked-food shipping and plan image upload
+
+- Implemented the user-approved permanent cooked-food shipping restriction using an internal category identity, a database check, category validation, and shipping catalog filtering. Forward migration 1796002000011 was applied to `mouna_test`. Existing databases with categories but no original cooked-food name require manual identity resolution before migration.
+- Allowed either product editing or subscription-plan management permission on the existing image upload route. Runtime Swagger metadata and the maintained contract now reflect both keys.
+- Final verification by the Luna testing agent: `npx.cmd vitest run --no-file-parallelism` passed 85 files and 647 tests; `npx.cmd vitest run --config ./vitest.config.e2e.ts --no-file-parallelism` passed 14 files and 105 tests, with one optional auth throttling test skipped. Isolated migration ambiguity and up/down tests passed; the test schema drift check found no changes. The persisted-product delivery-availability HTTP test passed, closing Q22. Build and lint passed, lint with warnings. No development database migration was run.
+- Contract reconciliation: Swagger 3.4.0 and the permission mapping now document the existing OR permission on image upload. `npm.cmd run api:lint` passed with 53 warnings; `npx.cmd vitest run src/common/guards/guards.spec.ts` passed 13 tests; `npx.cmd vitest run --config vitest.config.e2e.ts test/subscription-plans.e2e-spec.ts` passed 2 tests after starting Redis. The first HTTP attempt failed during setup because Redis was unavailable.
+- The owner approved a 10% commission and application of the pending migrations to `mouna_dev`. A pre-change check found no categories or reviews and the deadline already at 30 minutes. A custom PostgreSQL backup was created and verified, migrations 0010 and 0011 were applied, the three category reference rows were seeded, and the settings singleton was updated to 10% commission. Readback confirmed all values and both migration records. Local file storage was configured for development. Production S3 values and other environments remain unconfigured.
+- Local storage verification: `npx.cmd vitest run src/common/storage/media-storage.spec.ts` passed 3 tests. `npm.cmd run api:lint` validated Swagger with 53 existing warnings.
+
+## Reviews — verified status
+
+- Reviewed the required cases against the executed review unit, PostgreSQL and HTTP tests, including delivery-to-review, subset submissions, duplicate concurrency, ownership, deadlines and product-only aggregates. G8 and G9 are complete.
+- Marked Reviews Verified based on the recorded sequential `npm.cmd test -- --no-file-parallelism` (638 passed) and `npm.cmd run test:e2e -- --no-file-parallelism` (98 passed, one optional test skipped) runs. No new tests were run for this documentation change.
+
+## Reviews and admin delivery merge verification
+
+- Merged the latest admin Orders fulfillment and refund changes with customer review submission and order-detail projection. A real HTTP scenario advanced an order through delivery, verified one delivery history row, and submitted a customer review.
+- Final sequential verification on `mouna_test`: `npm.cmd test -- --no-file-parallelism` passed 84 files and 638 tests; `npm.cmd run test:e2e -- --no-file-parallelism` passed 13 files and 98 tests, with one optional auth throttling test skipped. Build passed. An earlier E2E run exposed missing cleanup of the test admin activity log; the test was fixed and rerun successfully.
+
+## Reviews and Orders integration
+
+- Registered the guarded review submission route, bound an Orders-owned eligibility reader with a transaction-scoped order lock, and projected item reviews, deadlines and eligibility into customer order details.
+- Final verification by the Luna testing agent against `mouna_test`: `node ./node_modules/vitest/vitest.mjs run --no-file-parallelism` passed 73 files and 354 tests; `node ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts --no-file-parallelism` passed 11 files and 83 tests, with one optional auth throttling test skipped. Real HTTP coverage includes review ownership, role checks, deadlines, duplicate submissions, order details and product averages. PostgreSQL tests cover concurrency and aggregate rollback isolation. Build and lint passed with lint warnings. An earlier parallel E2E run had three shared-fixture and BullMQ timing failures; the sequential run passed. The production admin delivery transition and its delivery-history writer remain pending in Orders.
 ## 2026-12-02 — Orders: admin order refunds (Stage 7)
 
 - Authority: user-approved Stage 7 rules; `docs/features/orders.md § Business rules`; `docs/api/swagger.yaml § POST /admin/orders/{orderId}/refunds, RefundInput, Refund`; `docs/architecture/STATE_MACHINES.md § Payment status`; `docs/product/BUSINESS_LOGIC.md § Cancellation and refunds`; existing `SubscriptionRefundService` cents pattern and `refund.create` activity.
@@ -189,6 +218,15 @@
 - `npm run build` and `npm run lint` passed; lint reported 33 warnings. The focused PostgreSQL plan HTTP suite passed 2/2. With test DB settings, `MONAT_REQUIRE_DB=1`, and temporary Redis, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts` passed 8 files and 56 tests, with one opt-in auth throttling test skipped. Redis was stopped.
 - Shared global validation and fallback exception responses still include English messages. Arabic-only error closure requires shared error-handling work. The plan upload interface, frontend integration, and future customer subscription flow remain pending.
 
+## 2026-12-02 — Account profile, phone, password, and notification routes
+
+- Authority: `docs/features/account.md`; `docs/features/notifications.md`; ADR-015/ADR-026 and Swagger `/me*` paths.
+- Scope: Implemented profile GET/PATCH, admin assigned-permission profile fields, phone-change request/OTP verification, password change with refresh-token revocation, and existing notification list/mark-read routes. Responses exclude `password_hash`, and another user's notification returns 404.
+- Contract/schema: No migration or entity/schema change.
+- Verification: `npm run build` passed; focused unit run passed 17 tests across account and notifications; account E2E passed 5 tests on `mouna_test`.
+- Remaining: Live SMS vendor delivery and full production E2E verification remain unresolved; account feature is Implemented but not Verified until dedicated production verification is available.
+
+## 2026-12-01 — Notifications HTTP and test implementation
 ## 2026-12-01 — Referenced box update
 
 - Product update now returns an Arabic 422 validation error when an admin tries to remove the box extension from a product referenced by a subscription plan. The existing plan foreign key already restricts that removal.

@@ -34,6 +34,7 @@
     "db:migration:show:prod": "cross-env NODE_ENV=production node ./node_modules/typeorm/cli.js migration:show -d dist/database/data-source.js",
     "db:migration:run:prod": "cross-env NODE_ENV=production node ./node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "db:seed:reference": "node --import tsx src/database/seeds/run-reference-seed.ts",
+    "db:seed:arabic:dev": "cross-env NODE_ENV=development node --import tsx src/database/seeds/run-arabic-development-seed.ts",
     "db:test:seed:reference": "cross-env NODE_ENV=test node --import tsx src/database/seeds/run-reference-seed.ts",
     "db:seed:reference:prod": "cross-env NODE_ENV=production node dist/database/seeds/run-reference-seed.js",
     "db:seed:categories": "node --import tsx src/database/seeds/seed-categories.ts",

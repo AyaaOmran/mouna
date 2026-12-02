@@ -24,6 +24,8 @@ Season dates use the configured store timezone, which defaults to `Asia/Damascus
 
 The initial categories are `طبخات`, `مونة`, and `صناديق`. Their initial `allows_shipping` values are false, true, and true respectively. All three are initially active. Box contents must still satisfy the product shipping rules.
 
+The cooked-food category retains an internal identity when renamed and cannot have shipping enabled. Other categories remain editable.
+
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 
 ## 6. User workflows
@@ -78,11 +80,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Implemented.
+Verified. Cooked-food shipping protection, category and season operations passed PostgreSQL and HTTP verification.
 
 ## 18. Progress
 
-Final local verification passed on 1 December 2026, including authenticated routes and PostgreSQL rollback for both category and season activity. Q7 enforcement is deferred.
+The cooked-food category now has a protected internal identity and database constraint. Updating it with shipping enabled returns an Arabic validation error. Tests cover renaming, seed identity, direct database enforcement, and shipping catalog exclusion.
 
 1 December 2026: public category and season controllers use the existing global guard's `@Public()` decorator. Admin controllers are registered with permission decorators and the transaction-aware Identity activity writer. Category mutation and audit commit/rollback passed against PostgreSQL; authenticated HTTP tests cover protected list access and activity records for both category and season creation.
 
@@ -96,6 +98,4 @@ The E2E suite also checks the public category route through `AppModule` against 
 
 ## 19. Known limitations
 
-The seeded cooked-food category starts with shipping disabled. Admins can still edit shipping eligibility. Permanent protection of the cooked-food flag is deferred under Q7.
-
-The seed uses category names to identify existing rows. If an initial category is renamed, rerunning the seed can insert the original name again. Product writes enforce the stored `allows_shipping` value.
+The forward migration identifies an existing cooked-food category by its original seeded name. It refuses to run when categories exist but that name is absent, because a renamed category cannot be identified safely without operator input. The migration must be applied before running the updated category seed. Existing non-cooked category seeds still use names to identify rows.

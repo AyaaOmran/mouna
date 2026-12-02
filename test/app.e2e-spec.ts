@@ -25,6 +25,7 @@ import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.ent
 import { Order } from '../src/modules/orders/entities/order.entity.js';
 import { OrderItem } from '../src/modules/orders/entities/order-item.entity.js';
 import { Review } from '../src/modules/reviews/entities/review.entity.js';
+import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-history.entity.js';
 
 vi.mock('../src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
@@ -76,6 +77,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
     const customer = await users.save({ ...fixture, role: UserRole.CUSTOMER, phone: randomUUID().slice(0, 18) });
     let admin: User | undefined;
     let editor: User | undefined;
+    let planEditor: User | undefined;
     let grandmaId: number | undefined;
     let categoryId: number | undefined;
     let seasonId: number | undefined;
@@ -87,14 +89,17 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
     try {
       admin = await users.save({ ...fixture, role: UserRole.SUPER_ADMIN, phone: randomUUID().slice(0, 18) });
       editor = await users.save({ ...fixture, role: UserRole.ADMIN, phone: randomUUID().slice(0, 18) });
+      planEditor = await users.save({ ...fixture, role: UserRole.ADMIN, phone: randomUUID().slice(0, 18) });
       const permissions = db.getRepository(Permission);
-      const grant = async (key: string) => {
+      const grantTo = async (userId: number, key: string) => {
         await permissions.createQueryBuilder().insert().values({ key }).orIgnore().execute();
         const permission = await permissions.findOneByOrFail({ key });
-        await db.getRepository(UserPermission).save({ user_id: editor.id, permission_id: permission.id });
+        await db.getRepository(UserPermission).save({ user_id: userId, permission_id: permission.id });
       };
+      const grant = (key: string) => grantTo(editor!.id, key);
       await grant('grandmas.create_edit');
       await grant('products.create_edit');
+      await grantTo(planEditor.id, 'subscriptions.manage_plans');
       const customerToken = tokenFor(customer.id);
       const adminToken = tokenFor(admin.id);
       await request(server).get('/api/v1/categories').expect(200);
@@ -122,13 +127,18 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
       const mp3 = Buffer.concat([Buffer.from('fffb9064', 'hex'), Buffer.alloc(8192)]);
       const image = await request(server).post('/api/v1/admin/uploads/images').auth(tokenFor(editor.id), { type: 'bearer' })
         .attach('file', png, 'fixture.png').expect(201);
+      const planImage = await request(server).post('/api/v1/admin/uploads/images').auth(tokenFor(planEditor.id), { type: 'bearer' })
+        .attach('file', png, 'plan-fixture.png').expect(201);
       const audio = await request(server).post('/api/v1/admin/uploads/audio').auth(tokenFor(editor.id), { type: 'bearer' })
         .attach('file', mp3, 'fixture.mp3').expect(201);
       const { url: imageUrl } = image.body as { url: string };
+      const { url: planImageUrl } = planImage.body as { url: string };
       const { url: audioUrl } = audio.body as { url: string };
       expect(imageUrl).toMatch(/^https:\/\/media\.example\.test\/images\/[\da-f-]+\.png$/);
+      expect(planImageUrl).toMatch(/^https:\/\/media\.example\.test\/images\/[\da-f-]+\.png$/);
       expect(audioUrl).toMatch(/^https:\/\/media\.example\.test\/audio\/[\da-f-]+\.mp3$/);
       expect(await readFile(join(mediaDirectory, new URL(imageUrl).pathname.slice(1)))).toEqual(png);
+      expect(await readFile(join(mediaDirectory, new URL(planImageUrl).pathname.slice(1)))).toEqual(png);
       expect(await readFile(join(mediaDirectory, new URL(audioUrl).pathname.slice(1)))).toEqual(mp3);
 
       const voicePath = `/api/v1/admin/grandmas/${grandmaId}/voice-messages`;
@@ -187,6 +197,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
       await db.getRepository(Grandma).delete({ name });
       if (admin) await users.delete(admin.id);
       if (editor) await users.delete(editor.id);
+      if (planEditor) await users.delete(planEditor.id);
       await users.delete(customer.id);
     }
   });
@@ -230,6 +241,165 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
       await db.getRepository(Order).delete({ customer_id: customer.id });
       await users.delete(customer.id);
       await products.delete([lowRated.id, highRated.id]);
+      await db.getRepository(Grandma).delete(grandma.id);
+      await db.getRepository(Category).delete(category.id);
+    }
+  });
+
+  it('submits reviews over HTTP, projects eligibility, scopes ownership, enforces deadlines, and updates product rating', async () => {
+    const db = app.get(DataSource);
+    const suffix = randomUUID();
+    const users = db.getRepository(User);
+    const customer = await users.save({ role: UserRole.CUSTOMER, first_name: 'اختبار', last_name: suffix, phone: suffix.slice(0, 20), password_hash: 'test-hash' });
+    const foreignCustomer = await users.save({ role: UserRole.CUSTOMER, first_name: 'اختبار', last_name: `foreign-${suffix}`, phone: `f${suffix.slice(1, 19)}`, password_hash: 'test-hash' });
+    const nonCustomer = await users.save({ role: UserRole.ADMIN, first_name: 'اختبار', last_name: `admin-${suffix}`, phone: `a${suffix.slice(1, 19)}`, password_hash: 'test-hash' });
+    const grandma = await db.getRepository(Grandma).save({ name: `جدّة مراجعات ${suffix}`, status: 'active' });
+    const category = await db.getRepository(Category).save({ name: `فئة مراجعات ${suffix}`, status: 'active', allows_shipping: true });
+    const product = await db.getRepository(Product).save({
+      grandma_id: grandma.id,
+      category_id: category.id,
+      name: `منتج مراجعات ${suffix}`,
+      sale_unit: 'قطعة',
+      price: '12.00',
+      stock: '5',
+      fulfillment_type: 'ready',
+      status: 'active',
+      allow_scheduling: false,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
+    const orders = db.getRepository(Order);
+    const histories = db.getRepository(OrderStatusHistory);
+    const items = db.getRepository(OrderItem);
+    const order = await orders.save({ customer_id: customer.id, grandma_id: grandma.id, order_type: 'regular', status: 'delivered', subtotal: '24.00', fee_amount: '0.00', total_amount: '24.00' });
+    const reviewItems = await items.save([
+      { order_id: order.id, product_id: product.id, product_name: product.name, quantity: '1', unit_price: '12.00' },
+      { order_id: order.id, product_id: product.id, product_name: product.name, quantity: '1', unit_price: '12.00' },
+    ]);
+    const deliveredAt = new Date(Date.now() - 60_000);
+    await histories.save({ order_id: order.id, status: 'delivered', changed_by: null, note: null, changed_at: deliveredAt });
+
+    const secret = app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET');
+    const tokenFor = (id: number) => new JwtService().sign({ sub: id }, { secret, algorithm: 'HS256' });
+    const customerToken = tokenFor(customer.id);
+    const foreignToken = tokenFor(foreignCustomer.id);
+    const adminToken = tokenFor(nonCustomer.id);
+    const server = request(app.getHttpServer());
+    try {
+      const deadline = new Date(deliveredAt.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const detail = await server.get(`/api/v1/orders/${order.id}`).auth(customerToken, { type: 'bearer' }).expect(200);
+      expect(detail.body.review_deadline).toBe(deadline);
+      expect(detail.body.items).toMatchObject([
+        { id: String(reviewItems[0]!.id), review: null, can_review: true },
+        { id: String(reviewItems[1]!.id), review: null, can_review: true },
+      ]);
+      expect(detail.body.grandma).not.toHaveProperty('rating');
+      expect(detail.body.grandma).not.toHaveProperty('rating_avg');
+
+      const firstSubmit = await server.post(`/api/v1/orders/${order.id}/reviews`).auth(customerToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(reviewItems[0]!.id), rating: 5, comment: 'ممتاز' }] }).expect(201);
+      expect(firstSubmit.body).toMatchObject([{ order_item_id: String(reviewItems[0]!.id), product_id: String(product.id), rating: 5, comment: 'ممتاز' }]);
+      const afterFirst = await server.get(`/api/v1/orders/${order.id}`).auth(customerToken, { type: 'bearer' }).expect(200);
+      expect(afterFirst.body.items).toMatchObject([
+        { review: { rating: 5, comment: 'ممتاز' }, can_review: false },
+        { review: null, can_review: true },
+      ]);
+
+      await server.post(`/api/v1/orders/${order.id}/reviews`).auth(customerToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(reviewItems[0]!.id), rating: 2 }] }).expect(409)
+        .then(({ body }) => expect(body.code).toBe('REVIEW_ALREADY_EXISTS'));
+      await server.post(`/api/v1/orders/${order.id}/reviews`).auth(foreignToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(reviewItems[1]!.id), rating: 1 }] }).expect(404);
+      await server.post(`/api/v1/orders/${order.id}/reviews`).auth(adminToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(reviewItems[1]!.id), rating: 1 }] }).expect(403);
+
+      await server.post(`/api/v1/orders/${order.id}/reviews`).auth(customerToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(reviewItems[1]!.id), rating: 1 }] }).expect(201);
+      const productResponse = await server.get(`/api/v1/products/${product.id}`).expect(200);
+      expect(productResponse.body.rating_avg).toBe(3);
+      expect(productResponse.body.grandma).not.toHaveProperty('rating');
+
+      const pendingOrder = await orders.save({ customer_id: customer.id, grandma_id: grandma.id, order_type: 'regular', status: 'pending', subtotal: '12.00', fee_amount: '0.00', total_amount: '12.00' });
+      const pendingItem = await items.save({ order_id: pendingOrder.id, product_id: product.id, product_name: product.name, quantity: '1', unit_price: '12.00' });
+      const pending = await server.post(`/api/v1/orders/${pendingOrder.id}/reviews`).auth(customerToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(pendingItem.id), rating: 4 }] }).expect(409);
+      expect(pending.body.code).toBe('ORDER_NOT_DELIVERED');
+
+      const expiredOrder = await orders.save({ customer_id: customer.id, grandma_id: grandma.id, order_type: 'regular', status: 'delivered', subtotal: '12.00', fee_amount: '0.00', total_amount: '12.00' });
+      const expiredItem = await items.save({ order_id: expiredOrder.id, product_id: product.id, product_name: product.name, quantity: '1', unit_price: '12.00' });
+      await histories.save({ order_id: expiredOrder.id, status: 'delivered', changed_by: null, note: null, changed_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) });
+      const expired = await server.post(`/api/v1/orders/${expiredOrder.id}/reviews`).auth(customerToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(expiredItem.id), rating: 4 }] }).expect(409);
+      expect(expired.body.code).toBe('REVIEW_WINDOW_EXPIRED');
+      const expiredDetail = await server.get(`/api/v1/orders/${expiredOrder.id}`).auth(customerToken, { type: 'bearer' }).expect(200);
+      expect(expiredDetail.body.review_deadline).not.toBeNull();
+      expect(expiredDetail.body.items[0].can_review).toBe(false);
+    } finally {
+      await db.getRepository(Review).delete({ product_id: product.id });
+      await orders.delete({ customer_id: customer.id });
+      await items.delete({ order_id: order.id });
+      await db.getRepository(Product).delete(product.id);
+      await db.getRepository(Grandma).delete(grandma.id);
+      await db.getRepository(Category).delete(category.id);
+      await users.delete(customer.id);
+      await users.delete(foreignCustomer.id);
+      await users.delete(nonCustomer.id);
+    }
+  });
+
+  it('records admin delivery history and then accepts the customer review over HTTP', async () => {
+    const db = app.get(DataSource);
+    const suffix = randomUUID();
+    const users = db.getRepository(User);
+    const customer = await users.save({ role: UserRole.CUSTOMER, first_name: 'اختبار', last_name: suffix, phone: suffix.slice(0, 20), password_hash: 'test-hash' });
+    const admin = await users.save({ role: UserRole.ADMIN, first_name: 'اختبار', last_name: `admin-${suffix}`, phone: `a${suffix.slice(1, 19)}`, password_hash: 'test-hash' });
+    const permissions = db.getRepository(Permission);
+    await permissions.createQueryBuilder().insert().values({ key: 'orders.update_status' }).orIgnore().execute();
+    const permission = await permissions.findOneByOrFail({ key: 'orders.update_status' });
+    await db.getRepository(UserPermission).save({ user_id: admin.id, permission_id: permission.id });
+    const grandma = await db.getRepository(Grandma).save({ name: `جدّة تسليم ${suffix}`, status: 'active' });
+    const category = await db.getRepository(Category).save({ name: `فئة تسليم ${suffix}`, status: 'active', allows_shipping: true });
+    const product = await db.getRepository(Product).save({
+      grandma_id: grandma.id, category_id: category.id, name: `منتج تسليم ${suffix}`, sale_unit: 'قطعة',
+      price: '12.00', stock: '5', fulfillment_type: 'ready', status: 'active', allow_scheduling: false,
+      channel_regular: true, channel_shipping: false, channel_event: false,
+    });
+    const order = await db.getRepository(Order).save({
+      customer_id: customer.id, grandma_id: grandma.id, order_type: 'regular', status: 'ready',
+      subtotal: '12.00', fee_amount: '0.00', total_amount: '12.00',
+    });
+    const item = await db.getRepository(OrderItem).save({
+      order_id: order.id, product_id: product.id, product_name: product.name, quantity: '1', unit_price: '12.00',
+    });
+    const secret = app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET');
+    const tokenFor = (id: number) => new JwtService().sign({ sub: id }, { secret, algorithm: 'HS256' });
+    const server = request(app.getHttpServer());
+    try {
+      await server.post(`/api/v1/admin/orders/${order.id}/status`).auth(tokenFor(admin.id), { type: 'bearer' })
+        .send({ status: 'out_for_delivery' }).expect(200);
+      const deliveredResponse = await server.post(`/api/v1/admin/orders/${order.id}/status`).auth(tokenFor(admin.id), { type: 'bearer' })
+        .send({ status: 'delivered' }).expect(200);
+      expect(deliveredResponse.body.status).toBe('delivered');
+      const deliveredRows = await db.getRepository(OrderStatusHistory).findBy({ order_id: order.id, status: 'delivered' });
+      expect(deliveredRows).toHaveLength(1);
+      expect(deliveredRows[0]!.changed_by).toBe(admin.id);
+      expect(deliveredRows[0]!.changed_at).toBeInstanceOf(Date);
+
+      const customerToken = tokenFor(customer.id);
+      const detail = await server.get(`/api/v1/orders/${order.id}`).auth(customerToken, { type: 'bearer' }).expect(200);
+      expect(detail.body.items[0]).toMatchObject({ id: String(item.id), review: null, can_review: true });
+      const submitted = await server.post(`/api/v1/orders/${order.id}/reviews`).auth(customerToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(item.id), rating: 5 }] }).expect(201);
+      expect(submitted.body).toMatchObject([{ order_item_id: String(item.id), product_id: String(product.id), rating: 5 }]);
+    } finally {
+      await db.getRepository(Review).delete({ order_item_id: item.id });
+      await db.getRepository(Order).delete(order.id);
+      await db.getRepository(ActivityLog).delete({ user_id: admin.id });
+      await db.getRepository(UserPermission).delete({ user_id: admin.id });
+      await users.delete(admin.id);
+      await users.delete(customer.id);
+      await db.getRepository(Product).delete(product.id);
       await db.getRepository(Grandma).delete(grandma.id);
       await db.getRepository(Category).delete(category.id);
     }

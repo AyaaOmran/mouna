@@ -15,6 +15,7 @@ import { User, UserRole, UserStatus } from '../src/modules/identity/entities/use
 import { OrderItem } from '../src/modules/orders/entities/order-item.entity.js';
 import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-history.entity.js';
 import { Order } from '../src/modules/orders/entities/order.entity.js';
+import { OrderReviewEligibilityService } from '../src/modules/orders/order-review-eligibility.service.js';
 import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
 import { OrderReviewEligibility } from '../src/modules/reviews/order-review-eligibility.js';
 import { ProductRatingsService } from '../src/modules/reviews/product-ratings.service.js';
@@ -433,6 +434,59 @@ describeDatabase('Reviews database layer', () => {
     expect(first[0]).toMatchObject({ order_item_id: items[0]!.id, product_id: product.id, comment: null });
     expect(second[0]).toMatchObject({ order_item_id: items[1]!.id, product_id: secondProduct.id, comment: null });
     await db.getRepository(Review).delete({ order_item_id: In(items.map(({ id }) => id)) });
+  });
+
+  it('reads live eligibility from the owned order and its first delivered history entry', async () => {
+    const { order, items } = await makeDeliveredOrder([product.id, secondProduct.id]);
+    const firstDeliveredAt = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    await db.getRepository(OrderStatusHistory).delete({ order_id: order.id });
+    await db.getRepository(OrderStatusHistory).save([
+      {
+        order_id: order.id,
+        status: 'delivered',
+        changed_by: null,
+        note: null,
+        changed_at: firstDeliveredAt,
+      },
+      {
+        order_id: order.id,
+        status: 'delivered',
+        changed_by: null,
+        note: null,
+        changed_at: new Date(firstDeliveredAt.getTime() + 60_000),
+      },
+    ]);
+    const reader = new OrderReviewEligibilityService();
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.startTransaction();
+      const eligibility = await reader.read(
+        runner.manager,
+        customer.id,
+        order.id,
+        [items[0]!.id, items[1]!.id, deliveredItem.id],
+      );
+      expect(eligibility).toEqual({
+        status: 'delivered',
+        firstDeliveredAt,
+        items: [
+          { id: items[0]!.id, product_id: product.id },
+          { id: items[1]!.id, product_id: secondProduct.id },
+        ],
+      });
+
+      await expect(
+        reader.read(runner.manager, customer.id + 1, order.id, [items[0]!.id]),
+      ).resolves.toBeNull();
+      await expect(
+        reader.read(runner.manager, customer.id, order.id + 1_000_000, [items[0]!.id]),
+      ).resolves.toBeNull();
+      await runner.rollbackTransaction();
+    } finally {
+      if (runner.isTransactionActive) await runner.rollbackTransaction();
+      await runner.release();
+    }
   });
 
   it('allows exactly one overlapping concurrent batch and rolls back every losing-only item', async () => {

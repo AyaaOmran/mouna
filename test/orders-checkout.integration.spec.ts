@@ -195,6 +195,7 @@ describeDatabase('Orders checkout integration', () => {
       new PaymentMethodsService(db.getRepository(PaymentMethod)),
       db,
       db.getRepository(Order),
+      { reviewsForOrderItems: async () => new Map() } as never,
     );
   });
 

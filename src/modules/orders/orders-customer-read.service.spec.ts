@@ -128,6 +128,7 @@ describe('OrdersService customer list and detail', () => {
       {} as PaymentMethodsService,
       { getRepository } as unknown as DataSource,
       ordersRepo as never,
+      { reviewsForOrderItems: vi.fn().mockResolvedValue(new Map()) } as never,
     );
   });
 

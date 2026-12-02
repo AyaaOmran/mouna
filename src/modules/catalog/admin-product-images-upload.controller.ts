@@ -24,7 +24,7 @@ class MediaUploadResponse { @ApiProperty({ format: 'uri' }) url!: string; }
 export class AdminProductImagesUploadController {
   constructor(@Inject(MediaStorage) private readonly storage: MediaStorage) {}
 
-  @Post('images') @ApiOperation({ operationId: 'adminUploadProductImage' }) @RequirePermission('products.create_edit') @ApiExtension('x-required-permission', 'products.create_edit')
+  @Post('images') @ApiOperation({ operationId: 'adminUploadProductImage' }) @RequirePermission('products.create_edit', 'subscriptions.manage_plans') @ApiExtension('x-required-permission', ['products.create_edit', 'subscriptions.manage_plans'])
   @ApiConsumes('multipart/form-data') @ApiBody({ schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } })
   @ApiCreatedResponse({ type: MediaUploadResponse }) @UseInterceptors(ImageFileInterceptor)
   async upload(@UploadedFile() file?: { buffer: Buffer; size: number; mimetype: string }): Promise<MediaUploadResponse> {

@@ -118,6 +118,7 @@ describeDatabase('Admin order reads against PostgreSQL', () => {
       {} as never,
       db,
       db.getRepository(Order),
+      { reviewsForOrderItems: async () => new Map() } as never,
     );
 
     const person = {

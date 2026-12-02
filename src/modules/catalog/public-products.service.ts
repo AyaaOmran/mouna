@@ -55,6 +55,7 @@ export class PublicProductsService {
       event: 'product.channel_event',
     } as const;
     query.andWhere(`${channelColumns[channel]} = :enabled`, { enabled: true });
+    if (channel === 'shipping') query.andWhere('category.allows_shipping = :shippingAllowed', { shippingAllowed: true });
     if (filters.q) {
       const search = `%${filters.q.replace(/[\\%_]/g, '\\$&')}%`;
       query.andWhere("(product.name ILIKE :search ESCAPE '\\' OR grandma.name ILIKE :search ESCAPE '\\')", { search });

@@ -20,6 +20,7 @@ import { OrdersModule } from './modules/orders/orders.module.js';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { SubscriptionRemindersModule } from './modules/identity/subscription-reminders.module.js';
+import { ReviewsModule } from './modules/reviews/reviews.module.js';
 
 const environmentSchema = databaseJoiSchema
   .append({
@@ -142,6 +143,7 @@ const environmentSchema = databaseJoiSchema
     SubscriptionsModule,
     NotificationsModule,
     SubscriptionRemindersModule,
+    ReviewsModule,
   ],
 })
 export class AppModule {}

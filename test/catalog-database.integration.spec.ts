@@ -178,6 +178,7 @@ describeDatabase('Catalog database layer', () => {
       'allows_shipping',
       'created_at',
       'updated_at',
+      'system_key',
     ]);
 
     const enums = await db.query<{ typname: string }[]>(

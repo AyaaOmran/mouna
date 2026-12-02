@@ -17,6 +17,8 @@ import { AdminOrdersService } from './admin-orders.service.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 import { OrderPaymentService } from './order-payment.service.js';
+import { OrderReviewEligibilityService } from './order-review-eligibility.service.js';
+import { ProductRatingsModule } from '../reviews/product-ratings.module.js';
 
 @Module({
   imports: [
@@ -32,6 +34,7 @@ import { OrderPaymentService } from './order-payment.service.js';
     ProductsModule,
     DeliveryModule,
     PaymentMethodsModule,
+    ProductRatingsModule,
     OrderRefundModule,
   ],
   controllers: [OrdersController, AdminOrdersController],
@@ -40,7 +43,8 @@ import { OrderPaymentService } from './order-payment.service.js';
     OrdersService,
     OrderPaymentService,
     AdminOrdersService,
+    OrderReviewEligibilityService,
   ],
-  exports: [OrdersService, OrderPaymentService],
+  exports: [OrdersService, OrderPaymentService, OrderReviewEligibilityService],
 })
 export class OrdersModule {}

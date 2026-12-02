@@ -4,6 +4,7 @@
 
 - The owner approved deleting development order-level reviews, counting delivered regular orders for popularity, and returning 404 for products in hidden categories. Prepared forward migration 1796002000010 and updated the review entity. The migration has not been applied.
 - Registered the public product routes and added owning-module reads for popularity and product ratings. `npm.cmd run build` passed. Feature F review submission and final tests remain pending.
+- Applied migration 1796002000010 to `mouna_test`. Final verification identified an Orders/Payments module cycle in the merged application; extracted the payment-methods module to restore the dependency direction. Reverification is in progress.
 
 ## Public catalog — public settings
 

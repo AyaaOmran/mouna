@@ -80,7 +80,7 @@ In Progress. Public settings is implemented; public product list and detail rema
 
 ## 18. Progress
 
-Public settings and product list/detail routes are implemented. Product ratings use item-level reviews and popularity counts distinct delivered regular orders. Products in hidden categories are excluded from lists and return 404 on detail. Migration 1796002000010 and the required tests have not been executed; the feature remains In Progress.
+Public settings and product list/detail routes are implemented. Product ratings use item-level reviews and popularity counts distinct delivered regular orders. Products in hidden categories are excluded from lists and return 404 on detail. Migration 1796002000010 has been applied to `mouna_test`; required tests are in progress and the feature remains In Progress.
 
 ## 19. Known limitations
 

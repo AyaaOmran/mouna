@@ -26,4 +26,4 @@ Cover subset submission, later submission of remaining items, duplicate/concurre
 
 ## Implementation status
 
-In Progress. Forward migration 1796002000010 and the entity implement item-level review storage. The owner approved deletion of old order-level development reviews when this migration runs. The migration has not yet been applied or verified. The review submission service and controller remain to be implemented; the feature is not Verified.
+In Progress. Forward migration 1796002000010 and the entity implement item-level review storage. The owner approved deletion of old order-level development reviews when this migration runs. The migration has been applied to `mouna_test`; verification is in progress. The review submission service and controller remain to be implemented; the feature is not Verified.

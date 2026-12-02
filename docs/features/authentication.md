@@ -74,11 +74,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Implemented. Live UltraMsg delivery remains configuration-dependent; mock and fallback providers are available outside production.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+SMS sender factory, mock/fallback handling, timeout fallback, OTP demo-code support, and production environment guards are implemented. Focused Vitest unit coverage passed; live vendor and full integration verification remain pending.
 
 ## 19. Known limitations
 

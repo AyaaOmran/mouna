@@ -8,6 +8,8 @@ import type { PaymentMethodsService } from '../payments/payment-methods.service.
 import { Order } from './entities/order.entity.js';
 import { OrderItem } from './entities/order-item.entity.js';
 import { OrderStatusHistory } from './entities/order-status-history.entity.js';
+import { PaymentTransaction } from '../payments/entities/payment-transaction.entity.js';
+import { Refund } from '../payments/entities/refund.entity.js';
 import { OrdersService } from './orders.service.js';
 import { ORDER_LIST_STATUS_GROUPS } from './order-status-group.js';
 
@@ -78,6 +80,39 @@ describe('OrdersService customer list and detail', () => {
               changed_by: 11,
               changed_at: new Date('2026-12-01T10:00:00Z'),
               note: null,
+            },
+          ]),
+        };
+      }
+      if (entity === PaymentTransaction) {
+        return {
+          find: vi.fn().mockResolvedValue([
+            {
+              id: 70,
+              order_id: 42,
+              subscription_id: null,
+              payment_method_id: 4,
+              gateway_reference: 'gw-70',
+              amount: '15.00',
+              status: 'succeeded',
+              failure_reason: null,
+              created_at: new Date('2026-12-01T11:00:00Z'),
+              updated_at: new Date('2026-12-01T11:00:00Z'),
+            },
+          ]),
+        };
+      }
+      if (entity === Refund) {
+        return {
+          find: vi.fn().mockResolvedValue([
+            {
+              id: 80,
+              order_id: 42,
+              subscription_id: null,
+              amount: '1.00',
+              reason: 'جزء',
+              recorded_by: 3,
+              recorded_at: new Date('2026-12-01T12:00:00Z'),
             },
           ]),
         };
@@ -180,13 +215,33 @@ describe('OrdersService customer list and detail', () => {
       ],
       can_cancel: false,
       cancel_deadline: null,
-      payment_transactions: [],
-      refunds: [],
+      payment_transactions: [
+        expect.objectContaining({
+          id: '70',
+          order_id: '42',
+          amount: 15,
+          status: 'succeeded',
+        }),
+      ],
+      refunds: [
+        expect.objectContaining({
+          id: '80',
+          order_id: '42',
+          amount: 1,
+          reason: 'جزء',
+        }),
+      ],
       timeline: [
         expect.objectContaining({ status: 'pending', changed_by: '11' }),
       ],
     });
     expect(result).not.toHaveProperty('delivery_responsible_note');
+    for (const payment of result.payment_transactions) {
+      expect(payment).not.toHaveProperty('gateway_reference');
+    }
+    for (const refund of result.refunds) {
+      expect(refund).not.toHaveProperty('recorded_by');
+    }
   });
 
   it('returns 404 when the order is missing or belongs to another customer', async () => {

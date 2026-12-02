@@ -16,6 +16,10 @@ import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.ent
 import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { User, UserRole, UserStatus } from '../src/modules/identity/entities/user.entity.js';
 import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
+import { PaymentTransaction } from '../src/modules/payments/entities/payment-transaction.entity.js';
+import { Refund } from '../src/modules/payments/entities/refund.entity.js';
+import { SubscriptionPlan } from '../src/modules/subscriptions/entities/subscription-plan.entity.js';
+import { Subscription } from '../src/modules/subscriptions/entities/subscription.entity.js';
 import { Order } from '../src/modules/orders/entities/order.entity.js';
 import { OrderEventDetail } from '../src/modules/orders/entities/order-event-detail.entity.js';
 import { OrderGiftDetail } from '../src/modules/orders/entities/order-gift-detail.entity.js';
@@ -78,6 +82,10 @@ describeDatabase('Orders checkout integration', () => {
         OrderEventDetail,
         OrderGiftDetail,
         OrderStatusHistory,
+        SubscriptionPlan,
+        Subscription,
+        PaymentTransaction,
+        Refund,
       ],
     });
     await db.initialize();

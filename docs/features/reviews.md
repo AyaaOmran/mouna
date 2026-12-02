@@ -28,4 +28,4 @@ Cover subset submission, later submission of remaining items, duplicate/concurre
 
 ## Implementation status
 
-In Progress. The guarded Reviews controller is registered and uses an Orders-owned, transaction-aware eligibility read. Order details include existing item reviews and the calculated deadline and eligibility. PostgreSQL and HTTP integration tests passed. The admin delivery transition and its production delivery-history writer remain unfinished in Orders. Results are in [IMPLEMENTATION_PROGRESS.md](../planning/IMPLEMENTATION_PROGRESS.md).
+In Progress. The guarded Reviews controller uses an Orders-owned, transaction-aware eligibility read. Order details include item reviews, the deadline and eligibility. Admin order fulfillment records delivery history transactionally, and the merged delivery-to-review HTTP flow passed. Results are in [IMPLEMENTATION_PROGRESS.md](../planning/IMPLEMENTATION_PROGRESS.md).

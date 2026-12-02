@@ -9,26 +9,14 @@ import { DeliveryZone } from '../../delivery/entities/delivery-zone.entity.js';
 import { Address } from '../entities/address.entity.js';
 import { User } from '../entities/user.entity.js';
 import type { AddressInputDto } from './address-input.dto.js';
+import type { AddressResponseDto } from './address-response.dto.js';
 
-export interface AddressResponse {
-  id: number;
-  delivery_zone_id: number;
-  delivery_zone?: DeliveryZone;
-  city: string;
-  street: string;
-  access_details: string | null;
-  phone: string;
-  is_default: boolean;
-  created_at: Date;
-  updated_at: Date;
-  deleted_at?: Date | null;
-}
 
 @Injectable()
 export class AddressesService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async list(userId: number): Promise<AddressResponse[]> {
+  async list(userId: number): Promise<AddressResponseDto[]> {
     const rows = await this.dataSource.getRepository(Address).find({
       where: { user_id: userId, deleted_at: IsNull() },
       relations: { delivery_zone: true },
@@ -37,7 +25,7 @@ export class AddressesService {
     return rows.map((row) => this.map(row));
   }
 
-  async get(userId: number, addressId: number): Promise<AddressResponse> {
+  async get(userId: number, addressId: number): Promise<AddressResponseDto> {
     const row = await this.dataSource.getRepository(Address).findOne({
       where: { id: addressId, user_id: userId, deleted_at: IsNull() },
       relations: { delivery_zone: true },
@@ -46,7 +34,7 @@ export class AddressesService {
     return this.map(row);
   }
 
-  async create(userId: number, input: AddressInputDto): Promise<AddressResponse> {
+  async create(userId: number, input: AddressInputDto): Promise<AddressResponseDto> {
     return this.dataSource.transaction(async (manager) => {
       const user = await manager.getRepository(User).findOne({
         where: { id: userId },
@@ -91,7 +79,7 @@ export class AddressesService {
     });
   }
 
-  async update(userId: number, addressId: number, input: AddressInputDto): Promise<AddressResponse> {
+  async update(userId: number, addressId: number, input: AddressInputDto): Promise<AddressResponseDto> {
     return this.dataSource.transaction(async (manager) => {
       const user = await manager.getRepository(User).findOne({
         where: { id: userId },
@@ -153,6 +141,12 @@ export class AddressesService {
 
   async delete(userId: number, addressId: number): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
+      const user = await manager.getRepository(User).findOne({
+        where: { id: userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!user) throw this.notFound();
+
       const addresses = manager.getRepository(Address);
       const address = await addresses.findOne({
         where: { id: addressId, user_id: userId, deleted_at: IsNull() },
@@ -206,11 +200,18 @@ export class AddressesService {
     return new NotFoundException({ code: 'NOT_FOUND', message: 'العنوان غير موجود.' });
   }
 
-  private map(row: Address): AddressResponse {
+  private map(row: Address): AddressResponseDto {
     return {
       id: row.id,
       delivery_zone_id: row.delivery_zone_id,
-      ...(row.delivery_zone && { delivery_zone: row.delivery_zone }),
+      ...(row.delivery_zone && {
+        delivery_zone: {
+          id: String(row.delivery_zone.id),
+          name: row.delivery_zone.name,
+          fee: Number(row.delivery_zone.fee),
+          is_active: row.delivery_zone.isActive,
+        },
+      }),
       city: row.city,
       street: row.street,
       access_details: row.access_details,
@@ -218,7 +219,6 @@ export class AddressesService {
       is_default: row.is_default,
       created_at: row.created_at,
       updated_at: row.updated_at,
-      ...(row.deleted_at !== undefined && { deleted_at: row.deleted_at }),
     };
   }
 }

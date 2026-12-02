@@ -338,4 +338,61 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
     }
   });
 
+  it('records admin delivery history and then accepts the customer review over HTTP', async () => {
+    const db = app.get(DataSource);
+    const suffix = randomUUID();
+    const users = db.getRepository(User);
+    const customer = await users.save({ role: UserRole.CUSTOMER, first_name: 'اختبار', last_name: suffix, phone: suffix.slice(0, 20), password_hash: 'test-hash' });
+    const admin = await users.save({ role: UserRole.ADMIN, first_name: 'اختبار', last_name: `admin-${suffix}`, phone: `a${suffix.slice(1, 19)}`, password_hash: 'test-hash' });
+    const permissions = db.getRepository(Permission);
+    await permissions.createQueryBuilder().insert().values({ key: 'orders.update_status' }).orIgnore().execute();
+    const permission = await permissions.findOneByOrFail({ key: 'orders.update_status' });
+    await db.getRepository(UserPermission).save({ user_id: admin.id, permission_id: permission.id });
+    const grandma = await db.getRepository(Grandma).save({ name: `جدّة تسليم ${suffix}`, status: 'active' });
+    const category = await db.getRepository(Category).save({ name: `فئة تسليم ${suffix}`, status: 'active', allows_shipping: true });
+    const product = await db.getRepository(Product).save({
+      grandma_id: grandma.id, category_id: category.id, name: `منتج تسليم ${suffix}`, sale_unit: 'قطعة',
+      price: '12.00', stock: '5', fulfillment_type: 'ready', status: 'active', allow_scheduling: false,
+      channel_regular: true, channel_shipping: false, channel_event: false,
+    });
+    const order = await db.getRepository(Order).save({
+      customer_id: customer.id, grandma_id: grandma.id, order_type: 'regular', status: 'ready',
+      subtotal: '12.00', fee_amount: '0.00', total_amount: '12.00',
+    });
+    const item = await db.getRepository(OrderItem).save({
+      order_id: order.id, product_id: product.id, product_name: product.name, quantity: '1', unit_price: '12.00',
+    });
+    const secret = app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET');
+    const tokenFor = (id: number) => new JwtService().sign({ sub: id }, { secret, algorithm: 'HS256' });
+    const server = request(app.getHttpServer());
+    try {
+      await server.post(`/api/v1/admin/orders/${order.id}/status`).auth(tokenFor(admin.id), { type: 'bearer' })
+        .send({ status: 'out_for_delivery' }).expect(200);
+      const deliveredResponse = await server.post(`/api/v1/admin/orders/${order.id}/status`).auth(tokenFor(admin.id), { type: 'bearer' })
+        .send({ status: 'delivered' }).expect(200);
+      expect(deliveredResponse.body.status).toBe('delivered');
+      const deliveredRows = await db.getRepository(OrderStatusHistory).findBy({ order_id: order.id, status: 'delivered' });
+      expect(deliveredRows).toHaveLength(1);
+      expect(deliveredRows[0]!.changed_by).toBe(admin.id);
+      expect(deliveredRows[0]!.changed_at).toBeInstanceOf(Date);
+
+      const customerToken = tokenFor(customer.id);
+      const detail = await server.get(`/api/v1/orders/${order.id}`).auth(customerToken, { type: 'bearer' }).expect(200);
+      expect(detail.body.items[0]).toMatchObject({ id: String(item.id), review: null, can_review: true });
+      const submitted = await server.post(`/api/v1/orders/${order.id}/reviews`).auth(customerToken, { type: 'bearer' })
+        .send({ reviews: [{ order_item_id: String(item.id), rating: 5 }] }).expect(201);
+      expect(submitted.body).toMatchObject([{ order_item_id: String(item.id), product_id: String(product.id), rating: 5 }]);
+    } finally {
+      await db.getRepository(Review).delete({ order_item_id: item.id });
+      await db.getRepository(Order).delete(order.id);
+      await db.getRepository(ActivityLog).delete({ user_id: admin.id });
+      await db.getRepository(UserPermission).delete({ user_id: admin.id });
+      await users.delete(admin.id);
+      await users.delete(customer.id);
+      await db.getRepository(Product).delete(product.id);
+      await db.getRepository(Grandma).delete(grandma.id);
+      await db.getRepository(Category).delete(category.id);
+    }
+  });
+
 });

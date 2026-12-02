@@ -9,10 +9,44 @@ import type { DeliveryPeriod } from '../delivery/entities/delivery-period.entity
 import type { OrderGiftDetail } from './entities/order-gift-detail.entity.js';
 import type { OrderShippingDetail } from './entities/order-shipping-detail.entity.js';
 import type { OrderEventDetail } from './entities/order-event-detail.entity.js';
+import type { PaymentTransaction } from '../payments/entities/payment-transaction.entity.js';
+import type { Refund } from '../payments/entities/refund.entity.js';
 import {
   toDeliveryZoneResponse,
   toShippingCountryResponse,
 } from '../delivery/delivery-reference.mapper.js';
+
+export function toCustomerPaymentTransactionResponse(
+  transaction: PaymentTransaction,
+) {
+  return {
+    id: String(transaction.id),
+    order_id:
+      transaction.order_id == null ? null : String(transaction.order_id),
+    subscription_id:
+      transaction.subscription_id == null
+        ? null
+        : String(transaction.subscription_id),
+    payment_method_id: String(transaction.payment_method_id),
+    amount: Number(transaction.amount),
+    status: transaction.status,
+    failure_reason: transaction.failure_reason,
+    created_at: transaction.created_at.toISOString(),
+    updated_at: transaction.updated_at.toISOString(),
+  };
+}
+
+export function toCustomerRefundResponse(refund: Refund) {
+  return {
+    id: String(refund.id),
+    order_id: refund.order_id == null ? null : String(refund.order_id),
+    subscription_id:
+      refund.subscription_id == null ? null : String(refund.subscription_id),
+    amount: Number(refund.amount),
+    reason: refund.reason,
+    recorded_at: refund.recorded_at.toISOString(),
+  };
+}
 
 function deliveryPeriodResponse(period: DeliveryPeriod | null | undefined) {
   if (!period) {
@@ -79,6 +113,8 @@ export function mapOrderToResponse(input: {
   reviews?: Map<number, ReturnType<typeof toReviewResponse>>;
   reviewDeadline?: Date | null;
   reviewWindowOpen?: boolean;
+  payment_transactions?: ReturnType<typeof toCustomerPaymentTransactionResponse>[];
+  refunds?: ReturnType<typeof toCustomerRefundResponse>[];
 }) {
   const { order } = input;
   return {
@@ -168,8 +204,8 @@ export function mapOrderToResponse(input: {
       changed_at: entry.changed_at.toISOString(),
       note: entry.note,
     })),
-    payment_transactions: [],
-    refunds: [],
+    payment_transactions: input.payment_transactions ?? [],
+    refunds: input.refunds ?? [],
     review_deadline: input.reviewDeadline?.toISOString() ?? null,
   };
 }

@@ -68,9 +68,9 @@ Insert these 26 rows in an idempotent data migration (ADR-025). Do not add keys 
 | `GET /admin/dashboard` | Any of the three `dashboard.*` keys; blocks the caller cannot view are omitted |
 | `GET /admin/orders`, `GET /admin/orders/{id}` | `orders.view` |
 | `POST /admin/orders/{id}/approve`, `/reject` | `orders.accept_reject` |
-| `PATCH /admin/orders/{id}/status` | `orders.update_status` |
+| `POST /admin/orders/{id}/status` | `orders.update_status` |
 | `POST /admin/orders/{id}/cancel` | `orders.cancel` |
-| `PATCH /admin/orders/{id}` (payment status), `PUT /admin/orders/{id}/shipping`, `POST /admin/orders/{id}/refunds` | `orders.manage_payment_shipping` |
+| `PATCH /admin/orders/{id}` (payment status), `PUT /admin/orders/{id}/shipment`, `POST /admin/orders/{id}/refunds` | `orders.manage_payment_shipping` |
 | `GET /admin/products*`, `/admin/categories*`, `/admin/seasons*` | `products.view` |
 | `POST`/`PUT` product, box, category, season | `products.create_edit` |
 | Product or box price and stock fields | `products.manage_price_stock` |

@@ -32,6 +32,22 @@ import { Address } from '../identity/entities/address.entity.js';
 import { PaymentMethod } from '../payments/entities/payment-method.entity.js';
 import { ProductRatingsService } from '../reviews/product-ratings.service.js';
 import { isReviewWindowOpen, reviewDeadline } from '../reviews/order-review-eligibility.js';
+import { PaymentTransaction } from '../payments/entities/payment-transaction.entity.js';
+import { Refund } from '../payments/entities/refund.entity.js';
+import {
+  toCustomerPaymentTransactionResponse,
+  toCustomerRefundResponse,
+} from './order-response.mapper.js';
+import type { ResolvedCheckout } from './order-checkout.types.js';
+
+function orderReservesReadyStock(
+  resolved: Pick<ResolvedCheckout, 'stockLines' | 'snapshotsByProductId'>,
+): boolean {
+  return resolved.stockLines.some((line) => {
+    const snapshot = resolved.snapshotsByProductId.get(line.productId);
+    return snapshot?.fulfillment_type === 'ready';
+  });
+}
 
 @Injectable()
 export class OrdersService {
@@ -184,7 +200,7 @@ export class OrdersService {
           customer_notes: resolved.customerNotes,
           delivery_responsible_note: null,
           cancel_reason: null,
-          inventory_held: true,
+          inventory_held: orderReservesReadyStock(resolved),
         }),
       );
 
@@ -318,6 +334,8 @@ export class OrdersService {
       paymentMethod,
       deliveryPeriod,
       address,
+      transactions,
+      refunds,
     ] = await Promise.all([
       this.dataSource.getRepository(OrderItem).find({
         where: { order_id: orderId },
@@ -354,6 +372,14 @@ export class OrdersService {
             where: { id: order.address_id },
           })
         : Promise.resolve(null),
+      this.dataSource.getRepository(PaymentTransaction).find({
+        where: { order_id: orderId },
+        order: { created_at: 'ASC', id: 'ASC' },
+      }),
+      this.dataSource.getRepository(Refund).find({
+        where: { order_id: orderId },
+        order: { recorded_at: 'ASC', id: 'ASC' },
+      }),
     ]);
 
     const reviews = await this.ratings.reviewsForOrderItems(items.map((item) => item.id));
@@ -372,6 +398,8 @@ export class OrdersService {
       reviews,
       reviewDeadline: deadline,
       reviewWindowOpen: deadline !== null && isReviewWindowOpen(deadline, new Date()),
+      payment_transactions: transactions.map(toCustomerPaymentTransactionResponse),
+      refunds: refunds.map(toCustomerRefundResponse),
     });
   }
 }

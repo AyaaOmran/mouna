@@ -26,4 +26,4 @@ Cover subset submission, later submission of remaining items, duplicate/concurre
 
 ## Implementation status
 
-In Progress. The existing database/entity implements the superseded order-level model. A new forward migration and entity/service/controller changes are required; do not modify the applied CreateReviewsTable migration. Existing order-level rows cannot be assigned to individual products without an explicit migration/backfill decision. Feature tests for this new contract have not been run; not Verified.
+In Progress. Forward migration 1796002000010 and the entity implement item-level review storage. The owner approved deletion of old order-level development reviews when this migration runs. The migration has been applied to `mouna_test`; verification is in progress. The review submission service and controller remain to be implemented; the feature is not Verified.

@@ -160,7 +160,7 @@ INDEPENDENT work can be verified with its own fixtures. PARTIAL rows identify th
 2. **B.** DERIVED — Grandma and VoiceMessage keys unblock products, boxes and plans. Profile/recipe work can proceed while media, visibility, guard and aggregate work waits. `docs/features/products-and-boxes.md § 7`, `docs/features/subscriptions.md § 7`, `docs/api/swagger.yaml § Box, SubscriptionPlanInput`.
 3. **C.** DERIVED — Product/box schema unblocks Developer 3 checkout, D reads and E box links. Shipping identification, permission integration and media wait. `docs/product/FEATURE_CATALOG.md § Feature catalog`, `docs/product/BUSINESS_LOGIC.md § Checkout validation, Inventory`.
 4. **E.** DERIVED — Plan schema unblocks Developer 3's inbound `Subscription.plan_id`; independent plan work starts once the A/B/C keys are available. DELETE and shared module integration have separate gates. `originals/Monat_AlJaddat_ERD_v2.md § 1.4`, `docs/features/subscriptions.md § 7, 13`.
-5. **D.** DERIVED — A/B/C data supports public browsing. Integrate settings once Developer 1 lands the reader, and popularity/ratings after the order and review inputs. `docs/product/FEATURE_CATALOG.md § Feature catalog`, `docs/features/catalog.md § 5, 7, 9`.
+5. **D.** Start with seeded public settings and the base public product reads. Finish product ranking and rating after the documented decisions and data dependencies. See the [Feature D implementation plan](DEV2-PUBLIC-CATALOG.plan.md).
 6. **F.** DERIVED — Orders depend on C, and real review writes and aggregate verification depend on Orders. Prepare DTO, policy and fixtures whenever available; finish real integration once G8 lands. `docs/product/FEATURE_CATALOG.md § Feature catalog`, `docs/features/reviews.md § 5, 7, 16`.
 
 ## 8. Per-feature phases
@@ -225,13 +225,7 @@ INDEPENDENT work can be verified with its own fixtures. PARTIAL rows identify th
 
 ### D — Public product catalog and settings
 
-| Phase | Deliverables, endpoint scope, files and exit |
-|---|---|
-| P1 | INDEPENDENT assessment. DERIVED — Owns no tables. Confirm A/B/C schema and indexes and baseline `SystemSetting`; no D entity, migration or rollback. Verify contract with H. All D routes. `docs/features/catalog.md § 2, 7`, `docs/architecture/MODULES.md § Modules`, `docs/database/DATABASE_DESIGN.md § Seed data`. |
-| P2 | INDEPENDENT for base catalog reads after C; PARTIAL for ratings and settings; BLOCKED for real `most_ordered`. DERIVED — Extend Catalog services/unit specs to compute availability, filter active/channel/category/box/search, sort by approved local fields, and map product detail. Apply A's hidden category list rule. Draft settings mapping and order-dependent sorts with fixtures where rules exist, no fake deployed rankings. Exit U and track G3/G6/G8/G9 and U5/U10/U11. `docs/features/catalog.md § 5, 9–11, 13–16`, `docs/api/swagger.yaml § /products, /products/{productId}, PublicSettings`. |
-| P3 | INDEPENDENT for public DTOs; PARTIAL for full three-op registration. DERIVED — Catalog public controllers and DTOs for list, detail and settings; strict filter validation, paginated product list, hidden product 404, settings projection only after G6. Adopt `@Public()` when global G1 arrives. Hold intermediate public product publication if U5/U10 leave supported sorts unimplemented. Exit H. `docs/api/swagger.yaml § D paths, ProductPage, PublicSettings`, `docs/features/catalog.md § 9–10, 13–16`. |
-| P4 | PARTIAL. DERIVED — Catalog and `test/**` specs for guest browse, filters, availability, hidden category exclusion, detail 404, stable pagination, all supported sorts, aggregates, settings seeded shape, no private fields and Arabic errors. Exit V. Close G3/G4/G6/G8/G9 and U5/U10/U11 when verified. `docs/features/catalog.md § 10–16`, `docs/architecture/ARCHITECTURE_DECISIONS.md § ADR-018, ADR-022`. |
-| P5 | PARTIAL. CONFIRMED — All D operations and planning records after Close and security review. Re-check merged A/B/C schemas, settings reader/seed, order ranking data and F aggregate wiring before affected phases. `docs/features/catalog.md § 15–19`, `AGENTS.md § Invariants`. |
+The [Feature D implementation plan](DEV2-PUBLIC-CATALOG.plan.md) defines the current phases and release gates. Follow the final testing phase in that plan and the Luna handoff rule in [AGENTS.md](../../../AGENTS.md).
 
 ### F — Reviews and aggregates
 
@@ -313,7 +307,7 @@ CONFIRMED — This draft does planning only. Terra records the branch, last phas
 | B Grandmas, recipes and voice | Not Started | | | |
 | C Admin products and boxes | In Progress | feature/products-and-boxes | P1; P2-P4 independent work prepared | G1, G2, G3, G4, G5, G9, U7-U9 |
 | E Subscription plans only | Not Started | | | |
-| D Public product catalog and settings | Not Started | | | |
+| D Public product catalog and settings | Verified | feature/public-product-catalog | P5 | Feature F review submission; deployment migration |
 | F Reviews and aggregates | Not Started | | | |
 
 ## 15. Deviations

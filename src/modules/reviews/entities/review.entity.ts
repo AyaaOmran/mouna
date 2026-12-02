@@ -3,6 +3,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -10,24 +11,34 @@ import {
   UpdateDateColumn,
   type Relation,
 } from 'typeorm';
-import { Order } from '../../orders/entities/order.entity.js';
+import { OrderItem } from '../../orders/entities/order-item.entity.js';
+import { Product } from '../../catalog/entities/product.entity.js';
 
 @Entity('reviews')
-@Unique('UQ_reviews_order_id', ['order_id'])
+@Unique('UQ_reviews_order_item_id', ['order_item_id'])
+@Index('IDX_reviews_product_id', ['product_id'])
 @Check('CHK_reviews_rating', '"rating" BETWEEN 1 AND 5')
+@Check('CHK_reviews_comment_length', 'char_length(comment) <= 2000')
 export class Review {
   @PrimaryGeneratedColumn({ primaryKeyConstraintName: 'PK_reviews' })
   id!: number;
 
   @Column({ type: 'integer' })
-  order_id!: number;
+  order_item_id!: number;
 
-  @ManyToOne(() => Order, { nullable: false, onDelete: 'RESTRICT' })
+  @ManyToOne(() => OrderItem, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({
-    name: 'order_id',
-    foreignKeyConstraintName: 'FK_reviews_order',
+    name: 'order_item_id',
+    foreignKeyConstraintName: 'FK_reviews_order_item',
   })
-  order!: Relation<Order>;
+  order_item!: Relation<OrderItem>;
+
+  @Column({ type: 'integer' })
+  product_id!: number;
+
+  @ManyToOne(() => Product, { nullable: false, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'product_id', foreignKeyConstraintName: 'FK_reviews_product' })
+  product!: Relation<Product>;
 
   @Column({ type: 'integer' })
   rating!: number;

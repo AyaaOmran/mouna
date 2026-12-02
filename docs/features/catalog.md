@@ -76,11 +76,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Verified. Public settings and product list/detail routes passed local PostgreSQL and HTTP verification.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Public settings and product list/detail routes are implemented. Product ratings use item-level reviews and popularity counts distinct delivered regular orders. Products in hidden categories are excluded from lists and return 404 on detail. Migration 1796002000010 has been applied to `mouna_test`. Final verification passed 334 unit/integration tests and 82 HTTP tests, with one optional auth throttling test skipped. Product review submission remains Feature F work.
 
 ## 19. Known limitations
 

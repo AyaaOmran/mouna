@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource, QueryFailedError } from 'typeorm';
 import { createDataSourceOptions } from '../src/database/database.config.js';
 import dataSource from '../src/database/data-source.js';
-import { CreateReviewsTable1796002000007 } from '../src/database/migrations/1796002000007-CreateReviewsTable.js';
+import { ConvertReviewsToOrderItems1796002000010 } from '../src/database/migrations/1796002000010-ConvertReviewsToOrderItems.js';
 import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
 import { Season } from '../src/modules/catalog/entities/season.entity.js';
@@ -47,6 +47,7 @@ describeDatabase('Reviews database layer', () => {
   let address: Address;
   let paymentMethod: PaymentMethod;
   let deliveredOrder: Order;
+  let deliveredItem: OrderItem;
 
   beforeAll(async () => {
     db = new DataSource({
@@ -130,12 +131,19 @@ describeDatabase('Reviews database layer', () => {
       fee_amount: '10.00',
       total_amount: '110.00',
     });
+    deliveredItem = await db.getRepository(OrderItem).save({
+      order_id: deliveredOrder.id,
+      product_id: product.id,
+      product_name: product.name,
+      quantity: '2',
+      unit_price: '25.00',
+    });
   });
 
   afterAll(async () => {
     if (!db?.isInitialized) return;
-    await db.query(`DELETE FROM reviews WHERE order_id = $1`, [deliveredOrder.id]);
-    await db.getRepository(Order).delete(deliveredOrder.id);
+    await db.query(`DELETE FROM reviews WHERE order_item_id IN (SELECT id FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_id = $1))`, [customer.id]);
+    await db.getRepository(Order).delete({ customer_id: customer.id });
     await db.getRepository(Address).delete({ user_id: customer.id });
     await db.getRepository(User).delete(customer.id);
     await db.getRepository(Product).delete(product.id);
@@ -148,10 +156,11 @@ describeDatabase('Reviews database layer', () => {
 
   it('discovers the reviews migration in the migrations directory', () => {
     expect(migrationFileExists('1796002000007-CreateReviewsTable')).toBe(true);
+    expect(migrationFileExists('1796002000010-ConvertReviewsToOrderItems')).toBe(true);
     const migrations = dataSource.options.migrations as string[];
     expect(migrations.join('/')).toMatch(/migrations[/\\]\*\.ts$/);
-    expect(new CreateReviewsTable1796002000007().name).toBe(
-      'CreateReviewsTable1796002000007',
+    expect(ConvertReviewsToOrderItems1796002000010.name).toBe(
+      'ConvertReviewsToOrderItems1796002000010',
     );
   });
 
@@ -171,12 +180,13 @@ describeDatabase('Reviews database layer', () => {
     );
     expect(columns.map((row) => row.column_name)).toEqual([
       'id',
-      'order_id',
       'rating',
       'comment',
       'published_at',
       'created_at',
       'updated_at',
+      'order_item_id',
+      'product_id',
     ]);
 
     expect(columns.find((row) => row.column_name === 'rating')).toMatchObject({
@@ -187,7 +197,7 @@ describeDatabase('Reviews database layer', () => {
       data_type: 'text',
       is_nullable: 'YES',
     });
-    expect(columns.find((row) => row.column_name === 'order_id')).toMatchObject({
+    expect(columns.find((row) => row.column_name === 'order_item_id')).toMatchObject({
       data_type: 'integer',
       is_nullable: 'NO',
     });
@@ -212,19 +222,19 @@ describeDatabase('Reviews database layer', () => {
       `SELECT conname FROM pg_constraint
        WHERE conrelid = 'public.reviews'::regclass AND contype = 'u'`,
     );
-    expect(uniques.map((row) => row.conname)).toEqual(['UQ_reviews_order_id']);
+    expect(uniques.map((row) => row.conname)).toEqual(['UQ_reviews_order_item_id']);
 
     const foreignKeys = await db.query<{ conname: string }[]>(
       `SELECT conname FROM pg_constraint
        WHERE conrelid = 'public.reviews'::regclass AND contype = 'f'`,
     );
-    expect(foreignKeys.map((row) => row.conname)).toEqual(['FK_reviews_order']);
+    expect(foreignKeys.map((row) => row.conname).sort()).toEqual(['FK_reviews_order_item', 'FK_reviews_product']);
 
     const checks = await db.query<{ conname: string }[]>(
       `SELECT conname FROM pg_constraint
        WHERE conrelid = 'public.reviews'::regclass AND contype = 'c'`,
     );
-    expect(checks.map((row) => row.conname)).toEqual(['CHK_reviews_rating']);
+    expect(checks.map((row) => row.conname).sort()).toEqual(['CHK_reviews_comment_length', 'CHK_reviews_rating']);
 
     const nonPkIndexes = await db.query<{ indexname: string }[]>(
       `SELECT indexname FROM pg_indexes
@@ -233,13 +243,14 @@ describeDatabase('Reviews database layer', () => {
          AND indexname NOT LIKE 'PK_%'
        ORDER BY indexname`,
     );
-    expect(nonPkIndexes.map((row) => row.indexname)).toEqual(['UQ_reviews_order_id']);
+    expect(nonPkIndexes.map((row) => row.indexname)).toEqual(['IDX_reviews_product_id', 'UQ_reviews_order_item_id']);
   });
 
   it('inserts a valid review linked to an existing delivered order', async () => {
     const publishedAt = new Date('2026-11-30T10:00:00.000Z');
     const review = await db.getRepository(Review).save({
-      order_id: deliveredOrder.id,
+      order_item_id: deliveredItem.id,
+      product_id: product.id,
       rating: 5,
       comment: 'تجربة ممتازة',
       published_at: publishedAt,
@@ -249,29 +260,35 @@ describeDatabase('Reviews database layer', () => {
     await db.getRepository(Review).delete(review.id);
   });
 
-  it('rejects a second review for the same order', async () => {
+  it('rejects a second review for the same order item', async () => {
     const publishedAt = new Date('2026-11-30T11:00:00.000Z');
     const first = await db.getRepository(Review).save({
-      order_id: deliveredOrder.id,
+      order_item_id: deliveredItem.id,
+      product_id: product.id,
       rating: 4,
       published_at: publishedAt,
     });
     await expect(
       db.query(
-        `INSERT INTO reviews (order_id, rating, published_at)
-         VALUES ($1, 3, $2)`,
-        [deliveredOrder.id, publishedAt],
+        `INSERT INTO reviews (order_item_id, product_id, rating, published_at)
+         VALUES ($1, $2, 3, $3)`,
+        [deliveredItem.id, product.id, publishedAt],
       ),
     ).rejects.toBeInstanceOf(QueryFailedError);
     await db.getRepository(Review).delete(first.id);
   });
 
-  it('rejects a review referencing a nonexistent order', async () => {
+  it('rejects reviews referencing a nonexistent order item or product', async () => {
     await expect(
       db.query(
-        `INSERT INTO reviews (order_id, rating, published_at)
-         VALUES ($1, 5, now())`,
-        [deliveredOrder.id + 9_000_000],
+        `INSERT INTO reviews (order_item_id, product_id, rating, published_at) VALUES ($1, $2, 5, now())`,
+        [deliveredItem.id + 9_000_000, product.id],
+      ),
+    ).rejects.toBeInstanceOf(QueryFailedError);
+    await expect(
+      db.query(
+        `INSERT INTO reviews (order_item_id, product_id, rating, published_at) VALUES ($1, $2, 5, now())`,
+        [deliveredItem.id, product.id + 9_000_000],
       ),
     ).rejects.toBeInstanceOf(QueryFailedError);
   });
@@ -287,21 +304,26 @@ describeDatabase('Reviews database layer', () => {
       fee_amount: '5.00',
       total_amount: '55.00',
     });
+    const spareItem = await db.getRepository(OrderItem).save({
+      order_id: spareOrder.id,
+      product_id: product.id,
+      product_name: product.name,
+      quantity: '1',
+      unit_price: '50.00',
+    });
     const publishedAt = new Date('2026-11-30T12:00:00.000Z');
 
     await expect(
       db.query(
-        `INSERT INTO reviews (order_id, rating, published_at)
-         VALUES ($1, 0, $2)`,
-        [spareOrder.id, publishedAt],
+        `INSERT INTO reviews (order_item_id, product_id, rating, published_at) VALUES ($1, $2, 0, $3)`,
+        [spareItem.id, product.id, publishedAt],
       ),
     ).rejects.toBeInstanceOf(QueryFailedError);
 
     await expect(
       db.query(
-        `INSERT INTO reviews (order_id, rating, published_at)
-         VALUES ($1, 6, $2)`,
-        [spareOrder.id, publishedAt],
+        `INSERT INTO reviews (order_item_id, product_id, rating, published_at) VALUES ($1, $2, 6, $3)`,
+        [spareItem.id, product.id, publishedAt],
       ),
     ).rejects.toBeInstanceOf(QueryFailedError);
 
@@ -319,51 +341,29 @@ describeDatabase('Reviews database layer', () => {
       fee_amount: '8.00',
       total_amount: '88.00',
     });
-    const review = await db.getRepository(Review).save({
+    const guardedItem = await db.getRepository(OrderItem).save({
       order_id: guardedOrder.id,
+      product_id: product.id,
+      product_name: product.name,
+      quantity: '1',
+      unit_price: '80.00',
+    });
+    const review = await db.getRepository(Review).save({
+      order_item_id: guardedItem.id,
+      product_id: product.id,
       rating: 3,
       published_at: new Date('2026-11-30T13:00:00.000Z'),
     });
 
-    await expect(orderRepo.delete(guardedOrder.id)).rejects.toBeInstanceOf(QueryFailedError);
+    await expect(db.getRepository(OrderItem).delete(guardedItem.id)).rejects.toBeInstanceOf(QueryFailedError);
 
     await db.getRepository(Review).delete(review.id);
     await orderRepo.delete(guardedOrder.id);
   });
 
-  it('rolls back the migration down and up without dropping parent tables', async () => {
-    const runner = db.createQueryRunner();
-    await runner.connect();
-    const migration = new CreateReviewsTable1796002000007();
-    let tableRestored = true;
-    try {
-      await migration.down(runner);
-      tableRestored = false;
-      expect(
-        (
-          await db.query<{ exists: boolean }[]>(
-            `SELECT to_regclass('public.reviews') IS NOT NULL AS exists`,
-          )
-        )[0]?.exists,
-      ).toBe(false);
-
-      expect(await db.getRepository(Order).countBy({ id: deliveredOrder.id })).toBe(1);
-
-      await migration.up(runner);
-      tableRestored = true;
-
-      expect(
-        (
-          await db.query<{ exists: boolean }[]>(
-            `SELECT to_regclass('public.reviews') IS NOT NULL AS exists`,
-          )
-        )[0]?.exists,
-      ).toBe(true);
-    } finally {
-      if (!tableRestored) {
-        await migration.up(runner);
-      }
-      await runner.release();
-    }
+  it('preserves the migrated review link and parent order rows', async () => {
+    const [{ hasOrderItemColumn }] = await db.query(`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'reviews' AND column_name = 'order_item_id') AS "hasOrderItemColumn"`);
+    expect(hasOrderItemColumn).toBe(true);
+    expect(await db.getRepository(Order).countBy({ id: deliveredOrder.id })).toBe(1);
   });
 });

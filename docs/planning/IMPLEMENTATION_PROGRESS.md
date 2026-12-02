@@ -1,5 +1,22 @@
 # Implementation progress
 
+## Public catalog — ranking and item reviews
+
+- The owner approved deleting development order-level reviews, counting delivered regular orders for popularity, and returning 404 for products in hidden categories. Prepared forward migration 1796002000010 and updated the review entity.
+- Registered the public product routes and added owning-module reads for popularity and product ratings. `npm.cmd run build` passed. Feature F review submission and final tests remain pending.
+- Applied migration 1796002000010 to `mouna_test`. Final verification identified an Orders/Payments module cycle in the merged application; extracted the payment-methods module to restore the dependency direction. Reverification is in progress.
+- Final verification used a separate Luna agent and `mouna_test`: `npm.cmd test -- --run --no-file-parallelism` passed 69 files and 334 tests; `npm.cmd run test:e2e -- --run --no-file-parallelism` passed 11 files and 82 tests with one opt-in auth throttling test skipped. Isolated migration up/down and database checks passed; migration check reported no schema changes. Additional filter coverage identified and verified a fix for implicit boolean conversion of `is_box=false`. Build and lint passed, lint with existing warnings. Feature F review writes remain pending.
+
+## Public catalog — public settings
+
+- Added the public settings endpoint in Identity using the existing seeded singleton. It returns platform name and currency.
+- Verification deferred until the final testing phase at the user's request. Product list and detail, popularity policy, product ratings and hidden-category detail decision remain pending.
+- Prepared an internal Catalog service for active-product filtering, channel selection, pagination, basic sorting and detail lookup. It is not exposed through public product controllers yet. Rating, popularity, hidden-category detail policy and efficient response mapping remain to be completed.
+- Batched public product images, boxes and items, and added a Grandma-owned read for active linked voices. The public product routes and final verification remain pending.
+- Added Swagger response metadata for public settings and prepared public product query metadata and bounded integer IDs. Build passed; tests remain deferred.
+- Prepared an unregistered public products controller with query and path validation. The service explicitly refuses unsupported popularity and rating sorts rather than returning an unrelated order. Product release gates and tests remain pending.
+- Prepared public product response DTOs for the controller, including category, season, box, voice and pagination shapes. Build passed; controller registration and testing remain pending.
+
 ## 2026-12-01 — Subscription delivery reminders
 
 - Implemented one in-app reminder per scheduled delivery of an active subscription, due at 09:00 Asia/Damascus the day before. A five-minute BullMQ sweep recovers missing jobs before delivery day. A nullable delivery foreign key and partial unique index deduplicate database inserts.

@@ -26,6 +26,6 @@ import { AdminAudioController } from './admin-audio.controller.js';
         activity.record(manager, adminActor(request).id, action, action.split('.')[0], entity.id),
     }),
   }],
-  exports: [GrandmasService],
+  exports: [GrandmasService, VoicePageUrl],
 })
 export class GrandmasModule {}

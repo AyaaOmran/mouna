@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.3.1
+  version: 3.3.2
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.1.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.2.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -3271,6 +3271,8 @@ paths:
         The batch commits atomically. Published immediately; no moderation, edit or delete route (ADR-029).
         Returns 409 ORDER_NOT_DELIVERED before delivery, REVIEW_WINDOW_EXPIRED at/after the deadline,
         or REVIEW_ALREADY_EXISTS for repeated items in the batch or items already reviewed. Foreign/missing resources return 404.
+        Authenticated non-customers receive 403 FORBIDDEN. Missing delivery history on an owned delivered order
+        returns 500 INTERNAL_SERVER_ERROR and leaves the batch unwritten.
       operationId: createOrderItemReviews
       requestBody:
         required: true
@@ -3289,12 +3291,20 @@ paths:
                   $ref: '#/components/schemas/Review'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '500':
+          description: The delivered order is missing delivery history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:
@@ -5900,7 +5910,7 @@ components:
               format: date-time
               nullable: true
               readOnly: true
-              description: First delivered status timestamp plus 7 days; null before delivery. Used with item can_review for the My Orders rating button.
+              description: First delivered status timestamp plus 7 days. Null before delivery or if delivery history is missing. In either case all item can_review values are false.
     AdminOrder:
       allOf:
         - $ref: '#/components/schemas/Order'

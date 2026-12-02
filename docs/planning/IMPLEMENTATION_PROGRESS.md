@@ -1,5 +1,34 @@
 # Implementation progress
 
+## 2026-12-02 — Reviews: independent verification complete
+
+- Authority: `docs/features/reviews.md § Acceptance and required tests` and `docs/planning/plans/DEV2-ROADMAP.plan.md § F — Reviews and aggregates`.
+- Luna verified real PostgreSQL service writes through a test-owned eligibility port. The overlapping-batch test confirmed one winner, a `409 REVIEW_ALREADY_EXISTS` loser, and no losing-only rows. The added cases also cover subset follow-up, product rating isolation, invisible uncommitted and rolled-back rows, batched item review lookup, and refusal to revert a populated review table.
+- Set `$env:NODE_ENV='test'; $env:DB_DATABASE='mouna_test'; $env:MONAT_REQUIRE_DB='1'`. `node --env-file=.env ./node_modules/vitest/vitest.mjs run test/reviews-database.integration.spec.ts test/convert-reviews-migration.integration.spec.ts test/reviews.service.spec.ts test/reviews.dto.spec.ts test/reviews.controller.spec.ts` passed 5 files and 26 tests. `node --env-file=.env ./node_modules/vitest/vitest.mjs run` passed 72 files and 351 tests.
+- Full E2E first failed on missing test-only configuration and subscription reminder timing. With temporary Redis on `127.0.0.1:16379`, a synthetic test JWT secret, `SMS_PROVIDER=console`, and `PUBLIC_WEB_ORIGIN=http://localhost:3000`, `node --env-file=.env ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts --no-file-parallelism --maxWorkers=1` passed 11 files and 82 tests with one skip. The Redis container was stopped after verification.
+- `npx.cmd oxlint --type-aware test/reviews-database.integration.spec.ts test/convert-reviews-migration.integration.spec.ts` and `git diff --check` passed.
+- Remaining: G8 delivery-history and Orders integration gates the live Reviews POST and order detail. G9 tracks Catalog ratings after a live POST. Feature F remains In Progress.
+
+## 2026-12-02 — Reviews: Luna verification
+
+- Authority: `docs/features/reviews.md § Acceptance and required tests` and `docs/planning/plans/DEV2-ROADMAP.plan.md § F — Reviews and aggregates`.
+- Luna added `test/reviews.service.spec.ts`, `test/reviews.dto.spec.ts`, and `test/reviews.controller.spec.ts`. The database spec retains migration discovery assertions and can skip safely when test database configuration is absent.
+- The first `npm.cmd test` run without test database overrides failed at import in seven database suites because `.env` defaults to `mouna_dev`. The configured rerun passed. For the commands below, set `$env:NODE_ENV='test'; $env:DB_DATABASE='mouna_test'; $env:MONAT_REQUIRE_DB='1'`. Node loaded the remaining connection settings via `--env-file=.env`.
+- `node --env-file=.env ./node_modules/vitest/vitest.mjs run` — 72 files, 347 tests passed. The focused service, DTO and controller checks accounted for 13 tests.
+- `node --env-file=.env ./node_modules/vitest/vitest.mjs run test/reviews-database.integration.spec.ts test/convert-reviews-migration.integration.spec.ts` — 2 files, 9 tests passed.
+- `node --env-file=.env ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts test/public-products.e2e-spec.ts` — 1 file, 4 tests passed.
+- `node --env-file=.env --import tsx ./node_modules/typeorm/cli.js migration:show -d src/database/data-source.ts` confirmed `1796002000010` was latest. After confirming zero `reviews` rows, the same CLI invocation with `migration:revert` and then `migration:run` succeeded. `node --env-file=.env --import tsx ./node_modules/typeorm/cli.js migration:generate src/database/migrations/.drift-check -d src/database/data-source.ts --check` found no drift.
+- `npm.cmd run build`, `npm.cmd run lint`, `npm.cmd run api:lint`, and `git diff --check` passed. Lint and API lint reported warnings.
+- Remaining: G8 still gates live review submission and order-detail verification, and G9 tracks Catalog updates after a live POST. Full E2E was deferred because Redis was unavailable. Reviews remains In Progress.
+
+## 2026-12-02 — Reviews: submission service and controller prepared
+
+- Authority: `docs/features/reviews.md § Feature and business rules, HTTP contract and customer flow`; ADR-029; `docs/api/swagger.yaml § POST /orders/{orderId}/reviews`; `docs/engineering/SECURITY.md § Authorization, Input and data`.
+- Scope: transaction-aware eligibility boundary, deadline/duplicate rules, atomic review writes, response mapping, guarded controller and batched review reads. G8 gates route registration and Orders detail integration.
+- Contract/schema: Swagger 3.3.2 adds approved 403/500 cases and missing-history detail behavior. Existing item-level migration `1796002000010` is unchanged.
+- Verification: `npm.cmd run build` exited 0; `npm.cmd run lint` exited 0 with warnings outside Reviews; `npm.cmd run api:lint` exited 0 with 49 warnings. `git grep -n 'TODO(dev'` found one source marker, covered by tracker G8. Tests and migration execution are pending the testing agent.
+- Remaining: Developer 3's owner-scoped eligibility adapter, production delivery history, and detail projection. The roadmap records the integration and live acceptance cases.
+
 ## Public catalog — ranking and item reviews
 
 - The owner approved deleting development order-level reviews, counting delivered regular orders for popularity, and returning 404 for products in hidden categories. Prepared forward migration 1796002000010 and updated the review entity.

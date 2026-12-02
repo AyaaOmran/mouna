@@ -3,6 +3,7 @@ import type { PaymentMethod } from '../payments/entities/payment-method.entity.j
 import { toPaymentMethodResponse } from '../payments/payment-method.mapper.js';
 import type { Order } from './entities/order.entity.js';
 import type { OrderItem } from './entities/order-item.entity.js';
+import type { toReviewResponse } from '../reviews/review-response.js';
 import type { OrderStatusHistory } from './entities/order-status-history.entity.js';
 import type { DeliveryPeriod } from '../delivery/entities/delivery-period.entity.js';
 import type { OrderGiftDetail } from './entities/order-gift-detail.entity.js';
@@ -75,6 +76,9 @@ export function mapOrderToResponse(input: {
   gift: OrderGiftDetail | null;
   shipping: OrderShippingDetail | null;
   event: OrderEventDetail | null;
+  reviews?: Map<number, ReturnType<typeof toReviewResponse>>;
+  reviewDeadline?: Date | null;
+  reviewWindowOpen?: boolean;
 }) {
   const { order } = input;
   return {
@@ -98,8 +102,8 @@ export function mapOrderToResponse(input: {
       product_name: item.product_name,
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
-      review: null,
-      can_review: false,
+      review: input.reviews?.get(item.id) ?? null,
+      can_review: Boolean(input.reviewWindowOpen && !input.reviews?.has(item.id)),
     })),
     payment_method: input.paymentMethod
       ? toPaymentMethodResponse(input.paymentMethod)
@@ -166,6 +170,6 @@ export function mapOrderToResponse(input: {
     })),
     payment_transactions: [],
     refunds: [],
-    review_deadline: null,
+    review_deadline: input.reviewDeadline?.toISOString() ?? null,
   };
 }

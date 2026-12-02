@@ -19,7 +19,7 @@ Grandmas is Verified. Categories and seasons and Products and boxes are Implemen
 | Event orders | Not Started | |
 | Gifts | Not Started | |
 | Payments and refunds | In Progress | Payment initiation, status, verified webhook and subscription refunds are implemented with a development/test mock and tests passed. Real provider integration and the order refund endpoint remain pending. |
-| Reviews | In Progress | Independent Reviews work passed Luna verification, including PostgreSQL concurrency and rollback. G8 gates route registration and Orders detail integration. Live Reviews HTTP tests and G9 verification are pending (testing agent). |
+| Reviews | In Progress | Review submission and order-detail integration passed local tests. The Orders delivery transition/history writer remains pending. |
 | Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
 | Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |

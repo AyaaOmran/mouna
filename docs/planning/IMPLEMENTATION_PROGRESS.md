@@ -1,5 +1,10 @@
 # Implementation progress
 
+## Reviews and Orders integration
+
+- Registered the guarded review submission route, bound an Orders-owned eligibility reader with a transaction-scoped order lock, and projected item reviews, deadlines and eligibility into customer order details.
+- Final verification by the Luna testing agent against `mouna_test`: `node ./node_modules/vitest/vitest.mjs run --no-file-parallelism` passed 73 files and 354 tests; `node ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts --no-file-parallelism` passed 11 files and 83 tests, with one optional auth throttling test skipped. Real HTTP coverage includes review ownership, role checks, deadlines, duplicate submissions, order details and product averages. PostgreSQL tests cover concurrency and aggregate rollback isolation. Build and lint passed with lint warnings. An earlier parallel E2E run had three shared-fixture and BullMQ timing failures; the sequential run passed. The production admin delivery transition and its delivery-history writer remain pending in Orders.
+
 ## 2026-12-02 — Reviews: independent verification complete
 
 - Authority: `docs/features/reviews.md § Acceptance and required tests` and `docs/planning/plans/DEV2-ROADMAP.plan.md § F — Reviews and aggregates`.

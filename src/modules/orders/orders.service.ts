@@ -30,6 +30,8 @@ import type { OrderPreviewResponse } from './order-checkout.types.js';
 import { DeliveryPeriod } from '../delivery/entities/delivery-period.entity.js';
 import { Address } from '../identity/entities/address.entity.js';
 import { PaymentMethod } from '../payments/entities/payment-method.entity.js';
+import { ProductRatingsService } from '../reviews/product-ratings.service.js';
+import { isReviewWindowOpen, reviewDeadline } from '../reviews/order-review-eligibility.js';
 
 @Injectable()
 export class OrdersService {
@@ -39,6 +41,7 @@ export class OrdersService {
     private readonly paymentMethods: PaymentMethodsService,
     private readonly dataSource: DataSource,
     @InjectRepository(Order) private readonly orders: Repository<Order>,
+    private readonly ratings: ProductRatingsService,
   ) {}
 
   async preview(
@@ -353,6 +356,9 @@ export class OrdersService {
         : Promise.resolve(null),
     ]);
 
+    const reviews = await this.ratings.reviewsForOrderItems(items.map((item) => item.id));
+    const firstDelivered = timeline.find((entry) => entry.status === 'delivered');
+    const deadline = order.status === 'delivered' ? reviewDeadline(firstDelivered?.changed_at ?? null) : null;
     return mapOrderToResponse({
       order,
       items,
@@ -363,6 +369,9 @@ export class OrdersService {
       gift,
       shipping,
       event,
+      reviews,
+      reviewDeadline: deadline,
+      reviewWindowOpen: deadline !== null && isReviewWindowOpen(deadline, new Date()),
     });
   }
 }

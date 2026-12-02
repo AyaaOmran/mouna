@@ -84,6 +84,7 @@ describe('OrdersService', () => {
       paymentMethods as unknown as PaymentMethodsService,
       { transaction } as unknown as DataSource,
       { findOne: vi.fn() } as never,
+      { reviewsForOrderItems: vi.fn().mockResolvedValue(new Map()) } as never,
     );
   });
 

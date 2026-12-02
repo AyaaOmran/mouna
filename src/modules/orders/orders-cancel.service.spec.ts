@@ -106,6 +106,7 @@ describe('OrdersService.cancelMyOrder', () => {
       {} as PaymentMethodsService,
       { transaction, getRepository: vi.fn() } as unknown as DataSource,
       ordersRepo as never,
+      { reviewsForOrderItems: vi.fn().mockResolvedValue(new Map()) } as never,
     );
     ordersRepo.findOne.mockResolvedValue(
       makeOrder({ status: 'cancelled', inventory_held: false, cancel_reason: 'سبب' }),

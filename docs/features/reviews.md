@@ -28,4 +28,4 @@ Cover subset submission, later submission of remaining items, duplicate/concurre
 
 ## Implementation status
 
-In Progress — tests pending (testing agent). Forward migration `1796002000010` and the entity provide item-level storage. Reviews has a transactional submission service, a guarded controller, and a batched review lookup for Orders. Luna passed the available unit, validation, PostgreSQL and public catalog checks. G8 tracks Developer 3's transaction-aware eligibility read, production delivery-history writer, and order-detail projection. The controller awaits that integration before registration and full HTTP verification. Results are in [IMPLEMENTATION_PROGRESS.md](../planning/IMPLEMENTATION_PROGRESS.md).
+In Progress. The guarded Reviews controller is registered and uses an Orders-owned, transaction-aware eligibility read. Order details include existing item reviews and the calculated deadline and eligibility. PostgreSQL and HTTP integration tests passed. The admin delivery transition and its production delivery-history writer remain unfinished in Orders. Results are in [IMPLEMENTATION_PROGRESS.md](../planning/IMPLEMENTATION_PROGRESS.md).

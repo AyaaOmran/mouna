@@ -14,6 +14,8 @@ import { OrderCheckoutService } from './order-checkout.service.js';
 import { OrdersController } from './orders.controller.js';
 import { OrdersService } from './orders.service.js';
 import { OrderPaymentService } from './order-payment.service.js';
+import { OrderReviewEligibilityService } from './order-review-eligibility.service.js';
+import { ProductRatingsModule } from '../reviews/product-ratings.module.js';
 
 @Module({
   imports: [
@@ -29,9 +31,10 @@ import { OrderPaymentService } from './order-payment.service.js';
     ProductsModule,
     DeliveryModule,
     PaymentMethodsModule,
+    ProductRatingsModule,
   ],
   controllers: [OrdersController],
-  providers: [OrderCheckoutService, OrdersService, OrderPaymentService],
-  exports: [OrdersService, OrderPaymentService],
+  providers: [OrderCheckoutService, OrdersService, OrderPaymentService, OrderReviewEligibilityService],
+  exports: [OrdersService, OrderPaymentService, OrderReviewEligibilityService],
 })
 export class OrdersModule {}

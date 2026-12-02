@@ -14,6 +14,7 @@ import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation }
 import type { Request } from 'express';
 import { adminActor } from '../activity-log.service.js';
 import { AddressInputDto } from './address-input.dto.js';
+import { AddressResponseDto } from './address-response.dto.js';
 import { AddressesService } from './addresses.service.js';
 
 @Controller('me/addresses')
@@ -22,28 +23,28 @@ export class AddressesController {
 
   @Get()
   @ApiOperation({ operationId: 'listMyAddresses' })
-  @ApiOkResponse()
+  @ApiOkResponse({ type: AddressResponseDto, isArray: true })
   list(@Req() request: Request) {
     return this.addresses.list(adminActor(request).id);
   }
 
   @Post()
   @ApiOperation({ operationId: 'createMyAddress' })
-  @ApiCreatedResponse()
+  @ApiCreatedResponse({ type: AddressResponseDto })
   create(@Req() request: Request, @Body() input: AddressInputDto) {
     return this.addresses.create(adminActor(request).id, input);
   }
 
   @Get(':addressId')
   @ApiOperation({ operationId: 'getMyAddress' })
-  @ApiOkResponse()
+  @ApiOkResponse({ type: AddressResponseDto })
   get(@Req() request: Request, @Param('addressId', ParseIntPipe) addressId: number) {
     return this.addresses.get(adminActor(request).id, addressId);
   }
 
   @Put(':addressId')
   @ApiOperation({ operationId: 'updateMyAddress' })
-  @ApiOkResponse()
+  @ApiOkResponse({ type: AddressResponseDto })
   update(
     @Req() request: Request,
     @Param('addressId', ParseIntPipe) addressId: number,

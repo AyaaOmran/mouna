@@ -1,0 +1,185 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { DataSource, IsNull } from 'typeorm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppModule } from '../../src/app.module.js';
+import { createDataSourceOptions } from '../../src/database/database.config.js';
+import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
+import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
+import { Address } from '../../src/modules/identity/entities/address.entity.js';
+import { User, UserRole, UserStatus } from '../../src/modules/identity/entities/user.entity.js';
+import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
+
+vi.mock('../../src/common/throttler-redis.storage.js', () => ({
+  RedisThrottlerStorage: class {
+    increment() { throw new Error('Address E2E does not use auth throttling'); }
+  },
+}));
+
+const configured =
+  process.env.NODE_ENV === 'test' &&
+  Boolean(process.env.DB_DATABASE?.endsWith('_test')) &&
+  Boolean(process.env.DB_HOST) &&
+  Boolean(process.env.DB_USERNAME) &&
+  process.env.DB_PASSWORD !== undefined;
+
+if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
+  throw new Error('Addresses E2E requires a configured _test database');
+}
+
+(configured ? describe : describe.skip)('Addresses E2E', () => {
+  let app: INestApplication;
+  let db: DataSource;
+  let customer: User;
+  let anotherCustomer: User;
+  let zone: DeliveryZone;
+  const api = () => request(app.getHttpServer());
+  const tokenFor = (id: number) => new JwtService().sign({ sub: id }, {
+    secret: app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET'),
+    algorithm: 'HS256',
+  });
+
+  const addressInput = (street: string, isDefault = false) => ({
+    delivery_zone_id: zone.id,
+    city: 'دمشق',
+    street,
+    phone: '+963900000000',
+    is_default: isDefault,
+  });
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider('TypeOrmModuleOptions')
+      .useValue({ ...createDataSourceOptions(), entities: [], autoLoadEntities: true })
+      .compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(createValidationPipe());
+    app.useGlobalFilters(new HttpExceptionFilter());
+    await app.init();
+    db = app.get(DataSource);
+
+    zone = await db.getRepository(DeliveryZone).save({
+      name: `e2e-addresses-${randomUUID()}`,
+      fee: '500.00',
+      isActive: true,
+    });
+    customer = await db.getRepository(User).save({
+      role: UserRole.CUSTOMER,
+      status: UserStatus.ACTIVE,
+      first_name: 'اختبار',
+      last_name: 'عنوان',
+      phone: `+9639${randomUUID().replace(/[^0-9]/g, '').padEnd(8, '1').slice(0, 8)}`,
+      password_hash: 'fixture',
+    });
+    anotherCustomer = await db.getRepository(User).save({
+      role: UserRole.CUSTOMER,
+      status: UserStatus.ACTIVE,
+      first_name: 'عميل',
+      last_name: 'آخر',
+      phone: `+9639${randomUUID().replace(/[^0-9]/g, '').padEnd(8, '2').slice(0, 8)}`,
+      password_hash: 'fixture',
+    });
+  });
+
+  beforeEach(async () => {
+    await db.getRepository(Address).delete({ user_id: customer.id });
+    await db.getRepository(Address).delete({ user_id: anotherCustomer.id });
+  });
+
+  afterAll(async () => {
+    if (db?.isInitialized) {
+      await db.getRepository(Address).delete({ user_id: customer?.id });
+      await db.getRepository(Address).delete({ user_id: anotherCustomer?.id });
+      if (customer?.id) await db.getRepository(User).delete(customer.id);
+      if (anotherCustomer?.id) await db.getRepository(User).delete(anotherCustomer.id);
+      if (zone?.id) await db.getRepository(DeliveryZone).delete(zone.id);
+    }
+    await app?.close();
+  });
+
+  it('creates five addresses and rejects a sixth', async () => {
+    const token = tokenFor(customer.id);
+    for (let index = 1; index <= 5; index += 1) {
+      await request(app.getHttpServer())
+        .post('/api/v1/me/addresses')
+        .auth(token, { type: 'bearer' })
+        .send(addressInput(`عنوان ${index}`, index === 1))
+        .expect(201);
+    }
+
+    const sixth = await request(app.getHttpServer())
+      .post('/api/v1/me/addresses')
+      .auth(token, { type: 'bearer' })
+      .send(addressInput('العنوان السادس'))
+      .expect(409);
+
+    expect(sixth.body.error.code).toBe('ADDRESS_LIMIT_REACHED');
+    expect(sixth.body.error.message).toBe('وصلت إلى الحد الأقصى وهو 5 عناوين نشطة.');
+  });
+
+  it('soft-deleted rows do not count toward the limit', async () => {
+    const token = tokenFor(customer.id);
+    for (let index = 1; index <= 5; index += 1) {
+      await request(app.getHttpServer()).post('/api/v1/me/addresses')
+        .auth(token, { type: 'bearer' }).send(addressInput(`عنوان ${index}`)).expect(201);
+    }
+    const first = (await request(app.getHttpServer()).get('/api/v1/me/addresses')
+      .auth(token, { type: 'bearer' }).expect(200)).body[0];
+
+    await request(app.getHttpServer()).delete(`/api/v1/me/addresses/${first.id}`)
+      .auth(token, { type: 'bearer' }).expect(204);
+
+    await request(app.getHttpServer()).post('/api/v1/me/addresses')
+      .auth(token, { type: 'bearer' }).send(addressInput('عنوان بديل')).expect(201);
+  });
+
+  it('returns 404 for another customer address', async () => {
+    const owned = await request(app.getHttpServer()).post('/api/v1/me/addresses')
+      .auth(tokenFor(anotherCustomer.id), { type: 'bearer' })
+      .send(addressInput('عنوان عميل آخر'))
+      .expect(201);
+
+    await request(app.getHttpServer()).get(`/api/v1/me/addresses/${owned.body.id}`)
+      .auth(tokenFor(customer.id), { type: 'bearer' })
+      .expect(404);
+  });
+
+  it('switches the default and keeps only one active default', async () => {
+    const token = tokenFor(customer.id);
+    const first = await request(app.getHttpServer()).post('/api/v1/me/addresses')
+      .auth(token, { type: 'bearer' }).send(addressInput('افتراضي أول', true)).expect(201);
+    const second = await request(app.getHttpServer()).post('/api/v1/me/addresses')
+      .auth(token, { type: 'bearer' }).send(addressInput('افتراضي ثان', true)).expect(201);
+
+    expect(second.body.is_default).toBe(true);
+    const rows = await db.getRepository(Address).find({
+      where: { user_id: customer.id },
+    });
+    expect(rows.filter((row) => row.deleted_at === null && row.is_default)).toHaveLength(1);
+    expect(rows.find((row) => row.id === first.body.id)?.is_default).toBe(false);
+  });
+
+  it('serializes concurrent creates so active rows never exceed five', async () => {
+    const token = tokenFor(customer.id);
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, (_, index) =>
+        api()
+          .post('/api/v1/me/addresses')
+          .set('Authorization', `Bearer ${token}`)
+          .send(addressInput(`متزامن ${index + 1}`)),
+      ),
+    );
+
+    expect(responses.filter((response) => response.status === 201)).toHaveLength(5);
+    expect(responses.filter((response) => response.status === 409)).toHaveLength(3);
+    const activeCount = await db.getRepository(Address).count({
+      where: { user_id: customer.id, deleted_at: IsNull() },
+    });
+    expect(activeCount).toBe(5);
+  });
+});

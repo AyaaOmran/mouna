@@ -8,6 +8,9 @@ import { BoxItem } from './entities/box-item.entity.js';
 import { ProductsService } from './products.service.js';
 import { ProductRulesService } from './product-rules.service.js';
 import { PublicProductsService } from './public-products.service.js';
+import { PublicProductsController } from './public-products.controller.js';
+import { ProductRatingsModule } from '../reviews/product-ratings.module.js';
+import { ProductPopularityModule } from '../orders/product-popularity.module.js';
 import { CatalogModule } from './catalog.module.js';
 import { GrandmasModule } from '../grandmas/grandmas.module.js';
 import { ActivityLogModule } from '../identity/activity-log.module.js';
@@ -17,8 +20,8 @@ import { AdminProductImagesUploadController } from './admin-product-images-uploa
 import { PlanBoxReferenceModule } from '../subscriptions/plan-box-reference.module.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, ProductImage, Box, BoxItem]), StorageModule, ActivityLogModule, CatalogModule, GrandmasModule, PlanBoxReferenceModule],
-  controllers: [AdminProductsController, AdminProductImagesUploadController],
+  imports: [TypeOrmModule.forFeature([Product, ProductImage, Box, BoxItem]), StorageModule, ActivityLogModule, CatalogModule, GrandmasModule, PlanBoxReferenceModule, ProductRatingsModule, ProductPopularityModule],
+  controllers: [AdminProductsController, AdminProductImagesUploadController, PublicProductsController],
   providers: [ProductsService, ProductRulesService, PublicProductsService, {
     provide: ProductActivityWriter,
     inject: [ActivityLogService],

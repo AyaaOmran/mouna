@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { pageResult } from '../../common/pagination.js';
@@ -10,6 +10,8 @@ import { BoxItem } from './entities/box-item.entity.js';
 import { SeasonService } from './season.service.js';
 import { GrandmasService } from '../grandmas/grandmas.service.js';
 import { VoicePageUrl } from '../grandmas/voice-page-url.js';
+import { ProductRatingsService } from '../reviews/product-ratings.service.js';
+import { ProductPopularityService } from '../orders/product-popularity.service.js';
 
 export interface PublicProductFilters {
   page: number;
@@ -35,15 +37,11 @@ export class PublicProductsService {
     @Inject(StoreDate) private readonly storeDate: StoreDate,
     private readonly grandmas: GrandmasService,
     @Inject(VoicePageUrl) private readonly voiceUrls: VoicePageUrl,
+    private readonly ratings: ProductRatingsService,
+    private readonly popularity: ProductPopularityService,
   ) {}
 
   async list(filters: PublicProductFilters) {
-    if (filters.sort === 'most_ordered' || filters.sort === 'rating') {
-      throw new ServiceUnavailableException({
-        code: 'SERVICE_UNAVAILABLE',
-        message: 'الترتيب المطلوب غير متاح حالياً',
-      });
-    }
     const query = this.products.createQueryBuilder('product')
       .innerJoinAndSelect('product.category', 'category')
       .innerJoinAndSelect('product.grandma', 'grandma')
@@ -71,7 +69,9 @@ export class PublicProductsService {
     if (filters.availability === 'available') query.andWhere('product.fulfillment_type = :kind AND product.stock > 0', { kind: 'ready' });
     if (filters.availability === 'unavailable') query.andWhere('product.fulfillment_type = :kind AND product.stock <= 0', { kind: 'ready' });
 
-    if (filters.sort === 'price_asc') query.orderBy('product.price', 'ASC');
+    if (filters.sort === 'rating') this.ratings.addRatingSort(query);
+    else if (filters.sort === 'most_ordered') this.popularity.addPopularitySort(query);
+    else if (filters.sort === 'price_asc') query.orderBy('product.price', 'ASC');
     else if (filters.sort === 'price_desc') query.orderBy('product.price', 'DESC');
     else query.orderBy('product.created_at', 'DESC');
     query.addOrderBy('product.id', 'DESC');
@@ -82,7 +82,7 @@ export class PublicProductsService {
 
   async detail(id: number) {
     const product = await this.products.findOne({
-      where: { id, status: 'active' },
+      where: { id, status: 'active', category: { status: 'active' } },
       relations: { category: true, grandma: true, season: true },
     });
     if (!product) throw new NotFoundException('المنتج غير موجود');
@@ -93,10 +93,11 @@ export class PublicProductsService {
   private async publicViews(products: Product[]) {
     if (products.length === 0) return [];
     const ids = products.map(({ id }) => id);
-    const [images, boxes, items] = await Promise.all([
+    const [images, boxes, items, ratings] = await Promise.all([
       this.images.find({ where: { product_id: In(ids) }, order: { id: 'ASC' } }),
       this.boxes.find({ where: { product_id: In(ids) } }),
       this.boxItems.find({ where: { box_id: In(ids) }, order: { id: 'ASC' } }),
+      this.ratings.ratingsFor(ids),
     ]);
     const voiceIds = boxes.flatMap((box) => box.voice_message_id === null ? [] : [box.voice_message_id]);
     const voices = await this.grandmas.findActiveVoicesByIds(voiceIds);
@@ -112,6 +113,7 @@ export class PublicProductsService {
         lead_time_days: product.lead_time_days, allow_scheduling: product.allow_scheduling,
         created_at: product.created_at, updated_at: product.updated_at,
         price: Number(product.price), stock: product.stock === null ? null : Number(product.stock),
+        rating_avg: ratings.get(product.id) ?? null,
         grandma: { id: product.grandma.id, name: product.grandma.name },
         category: {
           id: product.category.id, name: product.category.name, status: product.category.status,

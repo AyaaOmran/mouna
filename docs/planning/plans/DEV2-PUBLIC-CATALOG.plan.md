@@ -1,6 +1,6 @@
 # Dev2 Feature D — Public product catalog and settings
 
-Status: In Progress. Public settings and part of the internal product reads are implemented. Full product route release depends on the decisions and review data below. Tests are deferred to the final phase.
+Status: In Progress. Public settings, product routes, ranking and item-review schema are implemented. The forward migration and final tests are pending.
 
 ## Contract and baseline
 
@@ -26,11 +26,11 @@ Use the [catalog feature](../../features/catalog.md), [Business Logic](../../pro
 
 | Gate | Decision or dependency | Suggested policy |
 |---|---|---|
-| [Q31](../OPEN_QUESTIONS.md) | Confirm how `most_ordered` counts general-store purchases and which order statuses qualify. | Count distinct delivered regular orders containing each product. This measures how often customers ordered the product. Confirm before adopting it. |
-| [Q32](../OPEN_QUESTIONS.md) | Confirm whether an active product in a hidden category remains accessible by direct URL. | Return 404 for consistent visibility across browse and detail. Confirm before adopting it. |
-| [Feature F and Q29](../OPEN_QUESTIONS.md) | Product rating and rating sort require product-level review data. Q29 concerns existing order-level rows. | Keep Feature F responsible for review persistence and expose the aggregate through a narrow read interface. |
+| Q31 | Count distinct delivered regular orders containing each product. | Approved and implemented. |
+| Q32 | An active product in a hidden category returns 404 on detail. | Approved and implemented. |
+| Feature F and Q29 | Product rating and sort use item-level reviews. The owner approved deleting old development order-level reviews. | Forward migration prepared. Feature F review writes remain pending. |
 
-P1 and the independent P2 work can proceed while these gates are open. Keep the public list and detail on the feature branch until their respective contracts are ready for release.
+The product routes are registered on the feature branch. Apply the forward migration to the test database and complete final verification before marking the feature Verified.
 
 ## Final test scope
 

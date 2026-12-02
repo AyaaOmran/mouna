@@ -80,7 +80,7 @@ In Progress. Public settings is implemented; public product list and detail rema
 
 ## 18. Progress
 
-The public settings endpoint reads the seeded singleton through Identity and returns platform name and currency. Internal public product filtering, basic sorting and detail reads are in progress. Product HTTP routes, popularity and rating integration remain pending. Tests for these changes have not been executed.
+Public settings and product list/detail routes are implemented. Product ratings use item-level reviews and popularity counts distinct delivered regular orders. Products in hidden categories are excluded from lists and return 404 on detail. Migration 1796002000010 and the required tests have not been executed; the feature remains In Progress.
 
 ## 19. Known limitations
 

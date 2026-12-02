@@ -1,5 +1,10 @@
 # Implementation progress
 
+## Public catalog — ranking and item reviews
+
+- The owner approved deleting development order-level reviews, counting delivered regular orders for popularity, and returning 404 for products in hidden categories. Prepared forward migration 1796002000010 and updated the review entity. The migration has not been applied.
+- Registered the public product routes and added owning-module reads for popularity and product ratings. `npm.cmd run build` passed. Feature F review submission and final tests remain pending.
+
 ## Public catalog — public settings
 
 - Added the public settings endpoint in Identity using the existing seeded singleton. It returns platform name and currency.

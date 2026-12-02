@@ -72,7 +72,7 @@ The target model is per-product/order-item reviews (ADR-029), replacing the appl
 | published_at | timestamptz | Set at creation |
 | created_at, updated_at | timestamptz | Audit timestamps |
 
-Index product_id for aggregates. Replace the unique order_id constraint; do not edit applied migrations. Eligibility expires 7 days after the first delivered status-history entry and is computed, not a stored flag. Existing order-level rows require an explicit backfill/retention decision before migration; never copy a general order rating to all products silently.
+Index product_id for aggregates. Replace the unique order_id constraint; do not edit applied migrations. Eligibility expires 7 days after the first delivered status-history entry and is computed, not a stored flag. The owner approved deleting old order-level development reviews rather than assigning them to products. Forward migration 1796002000010 implements this decision and has not yet been applied.
 
 ### OrderShippingDetail
 

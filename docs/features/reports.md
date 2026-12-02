@@ -74,11 +74,17 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Verified.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Reports implementation and verification are complete.
+
+Verification:
+- `npm.cmd run build` — passed.
+- `npm.cmd run lint` — passed, 0 errors.
+- `npm.cmd test -- test/reports --maxWorkers=1` — 7/7 passed.
+- `vitest e2e test/reports/reports.e2e-spec.ts on mouna_test` — 5/5 passed.
 
 ## 19. Known limitations
 

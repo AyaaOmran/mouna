@@ -23,8 +23,8 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Payments and refunds | In Progress | Payment initiation, status, verified webhook, subscription refunds, and admin order refund recording are implemented with a development/test mock and tests passed. Real provider integration remains pending. |
 | Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
 | Delivery reference data | Implemented | Public reference GETs including product-aware availability. The persisted-product lead-time HTTP case passed on `mouna_test`. |
-| Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |
-| Reports | Not Started | |
+| Dashboard | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. "Preparation approaching" uses the 7-day default in Q16. |
+| Reports | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. |
 | Admin customers | Not Started | |
 | Super Admin | Not Started | |
 | Static pages | Not Started | Backend has no work beyond refusing a CMS. |

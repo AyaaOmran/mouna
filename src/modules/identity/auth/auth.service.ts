@@ -86,7 +86,7 @@ export class AuthService {
       }),
     );
 
-    await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+    await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
 
     return { phone: dto.phone, expires_at: expiresAt.toISOString() };
   }
@@ -292,6 +292,14 @@ export class AuthService {
     };
   }
 
+  private async sendOtpSafely(phone: string, message: string): Promise<void> {
+    try {
+      await this.smsSender.send(phone, message);
+    } catch {
+      // SMS delivery is isolated from the OTP HTTP contract.
+    }
+  }
+
   private invalidCredentials(): UnauthorizedException {
     return new UnauthorizedException({
       code: 'UNAUTHORIZED',
@@ -334,7 +342,7 @@ export class AuthService {
         }),
       );
 
-      await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+      await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
     }
 
     return { phone: dto.phone, expires_at: expiresAt.toISOString() };

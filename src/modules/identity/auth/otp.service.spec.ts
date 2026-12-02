@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ConfigService } from '@nestjs/config';
 import { OtpService } from './otp.service.js';
 
 describe('OtpService', () => {
@@ -6,6 +7,15 @@ describe('OtpService', () => {
 
   it('generates a six-digit numeric code', () => {
     expect(service.generateCode()).toMatch(/^\d{6}$/);
+  });
+
+  it('accepts and hashes the configured demo code', () => {
+    const config = { get: vi.fn((key: string) => key === 'OTP_DEMO_CODE' ? '123456' : undefined) } as unknown as ConfigService;
+    const demoService = new OtpService(config);
+
+    expect(demoService.generateCode()).toBe('123456');
+    const hash = demoService.hashCode(demoService.generateCode());
+    expect(demoService.verifyCode('123456', hash)).toBe(true);
   });
 
   it('hashes and verifies a code in constant-time comparison', () => {

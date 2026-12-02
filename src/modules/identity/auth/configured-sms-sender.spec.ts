@@ -30,13 +30,15 @@ describe('ConfiguredSmsSender', () => {
     vi.unstubAllGlobals();
   });
 
-  it('fails closed for an empty or unknown provider', async () => {
+  it('fails closed for an empty or unknown provider', () => {
     const emptyConfig = { get: vi.fn(() => '') } as unknown as ConfigService;
-    await expect(new ConfiguredSmsSender(emptyConfig).send('+963900000000', 'message'))
-      .rejects.toMatchObject({ response: { code: 'SMS_PROVIDER_UNAVAILABLE' } });
+    expect(() => new ConfiguredSmsSender(emptyConfig)).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ code: 'SMS_PROVIDER_UNAVAILABLE' }) }),
+    );
 
     const unknownConfig = { get: vi.fn(() => 'vendor') } as unknown as ConfigService;
-    await expect(new ConfiguredSmsSender(unknownConfig).send('+963900000000', 'message'))
-      .rejects.toMatchObject({ response: { code: 'SMS_PROVIDER_UNAVAILABLE' } });
+    expect(() => new ConfiguredSmsSender(unknownConfig)).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ code: 'SMS_PROVIDER_UNAVAILABLE' }) }),
+    );
   });
 });

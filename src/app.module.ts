@@ -23,13 +23,16 @@ import { SubscriptionRemindersModule } from './modules/identity/subscription-rem
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 
-const environmentSchema = databaseJoiSchema
+export const environmentSchema = databaseJoiSchema
   .append({
     PORT: Joi.number().default(3000),
     CORS_ORIGIN: Joi.string().default('http://localhost:5173'),
     JWT_ACCESS_SECRET: Joi.string().min(32).required(),
     REDIS_URL: Joi.string().uri().required(),
-    SMS_PROVIDER: Joi.string().valid('console', 'ultramsg').required(),
+    SMS_PROVIDER: Joi.string().valid('console', 'ultramsg', 'mock').required(),
+    SMS_FALLBACK: Joi.string().valid('mock').allow('').optional(),
+    OTP_DEMO_CODE: Joi.string().pattern(/^\d{6}$/).allow('').optional(),
+    SMS_TIMEOUT_MS: Joi.number().integer().min(1).allow('').optional(),
     PAYMENT_PROVIDER: Joi.string().valid('unconfigured', 'mock').default('unconfigured'),
     MOCK_PAYMENT_SECRET: Joi.string().min(32).when('PAYMENT_PROVIDER', {
       is: 'mock',
@@ -57,6 +60,9 @@ const environmentSchema = databaseJoiSchema
     }
     if (environment.NODE_ENV === 'production') {
       if (environment.PAYMENT_PROVIDER === 'mock') return helpers.error('any.invalid');
+      if (environment.SMS_PROVIDER === 'mock') return helpers.error('any.invalid');
+      if (environment.SMS_FALLBACK) return helpers.error('any.invalid');
+      if (environment.OTP_DEMO_CODE) return helpers.error('any.invalid');
       const mediaUrl = new URL(environment.MEDIA_DELIVERY_ORIGIN);
       if (
         environment.STORAGE_PROVIDER !== 's3' ||

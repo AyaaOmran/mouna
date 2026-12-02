@@ -97,7 +97,7 @@ export class AccountService {
     const code = this.otpService.generateCode();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
-    const challenge = await this.dataSource.transaction(async (manager) => {
+    await this.dataSource.transaction(async (manager) => {
       const repository = manager.getRepository(OtpChallenge);
       await repository.delete({
         user_id: userId,
@@ -118,9 +118,8 @@ export class AccountService {
 
     try {
       await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
-    } catch (error) {
-      await this.challenges.remove(challenge);
-      throw error;
+    } catch {
+      // SMS delivery is isolated from the OTP HTTP contract.
     }
 
     return { phone: dto.phone, expires_at: expiresAt.toISOString() };

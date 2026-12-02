@@ -198,6 +198,15 @@
 - `npm run build` and `npm run lint` passed; lint reported 33 warnings. The focused PostgreSQL plan HTTP suite passed 2/2. With test DB settings, `MONAT_REQUIRE_DB=1`, and temporary Redis, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts` passed 8 files and 56 tests, with one opt-in auth throttling test skipped. Redis was stopped.
 - Shared global validation and fallback exception responses still include English messages. Arabic-only error closure requires shared error-handling work. The plan upload interface, frontend integration, and future customer subscription flow remain pending.
 
+## 2026-12-02 — Account profile, phone, password, and notification routes
+
+- Authority: `docs/features/account.md`; `docs/features/notifications.md`; ADR-015/ADR-026 and Swagger `/me*` paths.
+- Scope: Implemented profile GET/PATCH, admin assigned-permission profile fields, phone-change request/OTP verification, password change with refresh-token revocation, and existing notification list/mark-read routes. Responses exclude `password_hash`, and another user's notification returns 404.
+- Contract/schema: No migration or entity/schema change.
+- Verification: `npm run build` passed; focused unit run passed 17 tests across account and notifications; account E2E passed 5 tests on `mouna_test`.
+- Remaining: Live SMS vendor delivery and full production E2E verification remain unresolved; account feature is Implemented but not Verified until dedicated production verification is available.
+
+## 2026-12-01 — Notifications HTTP and test implementation
 ## 2026-12-01 — Referenced box update
 
 - Product update now returns an Arabic 422 validation error when an admin tries to remove the box extension from a product referenced by a subscription plan. The existing plan foreign key already restricts that removal.

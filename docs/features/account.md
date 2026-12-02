@@ -76,11 +76,11 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Implemented.
 
 ## 18. Progress
 
-No implementation work has been done. No tests have been executed.
+Account controller and service implement profile reads/updates, OTP phone changes, and password changes. Unit and `_test` database E2E coverage pass.
 
 ## 19. Known limitations
 

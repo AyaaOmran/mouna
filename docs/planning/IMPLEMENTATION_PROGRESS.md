@@ -655,3 +655,14 @@
 - Permissions: confirmed MyProfile.permissions references PermissionKey; all 26 official keys remain present. Customer review ownership requires no new admin key.
 - Verification: npm.cmd run api:lint -- docs/api/swagger.yaml --format=stylish passed with 49 warnings and no errors. Permission-key comparison found 26 unique official keys, no missing keys, and the correct MyProfile reference. git diff --check passed. No application feature tests executed for this documentation change.
 - Remaining: implement the forward migration, entity, ownership/deadline checks, response mapping and required tests. No feature marked Verified.
+
+## 2026-12-02 — Dashboard and reports implementation
+
+- Authority: Dashboard and reports feature files, Commission report business logic, role permissions, ADR-022, and Swagger contract.
+- Scope: Added `ReportsModule` with dashboard and three read-only report endpoints, DTO whitelist validation, permission metadata, Damascus store-date calculations, SQL aggregates, pagination, and commission half-up rounding.
+- Verification:
+  - `npm.cmd run build` — passed.
+  - `npm.cmd run lint` — passed, 0 errors.
+  - `npm.cmd test -- test/reports --maxWorkers=1` — 7/7 passed.
+  - `vitest e2e test/reports/reports.e2e-spec.ts on mouna_test` — 5/5 passed.
+- Remaining: None; Dashboard and Reports are Verified.

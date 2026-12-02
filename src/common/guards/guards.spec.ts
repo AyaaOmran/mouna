@@ -19,6 +19,7 @@ import { AdminVoicesController } from '../../modules/grandmas/admin-voices.contr
 import { AdminAudioController } from '../../modules/grandmas/admin-audio.controller.js';
 import { AdminProductsController } from '../../modules/catalog/admin-products.controller.js';
 import { AdminProductImagesUploadController } from '../../modules/catalog/admin-product-images-upload.controller.js';
+import { AdminOrdersController } from '../../modules/orders/admin-orders.controller.js';
 
 function context(request: Record<string, unknown>): ExecutionContext {
   return {
@@ -146,6 +147,15 @@ describe('PermissionsGuard', () => {
       [AdminProductsController, AdminProductsController.prototype.addImage, 'products.create_edit'],
       [AdminProductsController, AdminProductsController.prototype.deleteImage, 'products.create_edit'],
       [AdminProductImagesUploadController, AdminProductImagesUploadController.prototype.upload, 'products.create_edit'],
+      [AdminOrdersController, AdminOrdersController.prototype.list, 'orders.view'],
+      [AdminOrdersController, AdminOrdersController.prototype.get, 'orders.view'],
+      [AdminOrdersController, AdminOrdersController.prototype.update, 'orders.manage_payment_shipping'],
+      [AdminOrdersController, AdminOrdersController.prototype.approve, 'orders.accept_reject'],
+      [AdminOrdersController, AdminOrdersController.prototype.reject, 'orders.accept_reject'],
+      [AdminOrdersController, AdminOrdersController.prototype.cancel, 'orders.cancel'],
+      [AdminOrdersController, AdminOrdersController.prototype.updateStatus, 'orders.update_status'],
+      [AdminOrdersController, AdminOrdersController.prototype.setShipment, 'orders.manage_payment_shipping'],
+      [AdminOrdersController, AdminOrdersController.prototype.createRefund, 'orders.manage_payment_shipping'],
     ] as const;
     for (const [controller, handler, key] of handlers) {
       const repository = { find: vi.fn().mockResolvedValue([{ permission: { key } }]) };

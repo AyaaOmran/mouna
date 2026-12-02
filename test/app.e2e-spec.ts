@@ -22,6 +22,9 @@ import { Season } from '../src/modules/catalog/entities/season.entity.js';
 import { createValidationPipe } from '../src/common/create-validation-pipe.js';
 import { ConfiguredMediaStorage, MediaStorage } from '../src/common/storage/media-storage.js';
 import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
+import { Order } from '../src/modules/orders/entities/order.entity.js';
+import { OrderItem } from '../src/modules/orders/entities/order-item.entity.js';
+import { Review } from '../src/modules/reviews/entities/review.entity.js';
 
 vi.mock('../src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
@@ -187,4 +190,49 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
       await users.delete(customer.id);
     }
   });
+
+  it('sorts public products by submitted item ratings and delivered regular order counts with pagination', async () => {
+    const db = app.get(DataSource);
+    const suffix = randomUUID();
+    const users = db.getRepository(User);
+    const customer = await users.save({ role: UserRole.CUSTOMER, first_name: 'اختبار', last_name: suffix, phone: suffix.slice(0, 20), password_hash: 'test-hash' });
+    const grandma = await db.getRepository(Grandma).save({ name: `جدّة ${suffix}`, status: 'active' });
+    const category = await db.getRepository(Category).save({ name: `فئة ${suffix}`, status: 'active', allows_shipping: true });
+    const products = db.getRepository(Product);
+    const common = {
+      grandma_id: grandma.id, category_id: category.id, sale_unit: 'قطعة', price: '12.00', stock: '3',
+      fulfillment_type: 'ready' as const, allow_scheduling: false,
+      channel_regular: true, channel_shipping: false, channel_event: false,
+    };
+    const lowRated = await products.save({ ...common, name: `منتج أ ${suffix}`, status: 'active' });
+    const highRated = await products.save({ ...common, name: `منتج ب ${suffix}`, status: 'active' });
+    const reviewOrder = await db.getRepository(Order).save({ customer_id: customer.id, grandma_id: grandma.id, order_type: 'regular', status: 'delivered', subtotal: '12.00', fee_amount: '0.00', total_amount: '12.00' });
+    const lowItem = await db.getRepository(OrderItem).save({ order_id: reviewOrder.id, product_id: lowRated.id, product_name: lowRated.name, quantity: '1', unit_price: '12.00' });
+    const highItem = await db.getRepository(OrderItem).save({ order_id: reviewOrder.id, product_id: highRated.id, product_name: highRated.name, quantity: '1', unit_price: '12.00' });
+    const reviewRepo = db.getRepository(Review);
+    await reviewRepo.save([
+      { order_item_id: lowItem.id, product_id: lowRated.id, rating: 2, published_at: new Date() },
+      { order_item_id: highItem.id, product_id: highRated.id, rating: 5, published_at: new Date() },
+    ]);
+    const popularOrder = await db.getRepository(Order).save({ customer_id: customer.id, grandma_id: grandma.id, order_type: 'regular', status: 'delivered', subtotal: '12.00', fee_amount: '0.00', total_amount: '12.00' });
+    await db.getRepository(OrderItem).save({ order_id: popularOrder.id, product_id: lowRated.id, product_name: lowRated.name, quantity: '1', unit_price: '12.00' });
+    try {
+      const base = `/api/v1/products?grandma_id=${grandma.id}&limit=1`;
+      const byRating = await request(app.getHttpServer()).get(`${base}&sort=rating&page=1`).expect(200);
+      expect(byRating.body).toMatchObject({ data: [{ id: highRated.id, rating_avg: 5 }], meta: { page: 1, limit: 1, total: 2, total_pages: 2 } });
+      const ratingPageTwo = await request(app.getHttpServer()).get(`${base}&sort=rating&page=2`).expect(200);
+      expect(ratingPageTwo.body.data[0]).toMatchObject({ id: lowRated.id, rating_avg: 2 });
+      const byPopularity = await request(app.getHttpServer()).get(`${base}&sort=most_ordered&page=1`).expect(200);
+      expect(byPopularity.body.data[0].id).toBe(lowRated.id);
+    } finally {
+      await reviewRepo.delete({ product_id: lowRated.id });
+      await reviewRepo.delete({ product_id: highRated.id });
+      await db.getRepository(Order).delete({ customer_id: customer.id });
+      await users.delete(customer.id);
+      await products.delete([lowRated.id, highRated.id]);
+      await db.getRepository(Grandma).delete(grandma.id);
+      await db.getRepository(Category).delete(category.id);
+    }
+  });
+
 });

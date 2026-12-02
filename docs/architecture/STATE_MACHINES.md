@@ -73,7 +73,7 @@ There is no `failed` value on the order. A failed attempt is recorded on `Paymen
 
 A cash-on-delivery order may transition `unpaid` → `paid` only when an admin records cash collection through `PATCH /admin/orders/{orderId}` (ADR-013); if the order is still `pending`, this also moves it to `confirmed` and writes an `OrderStatusHistory` row.
 
-A partial refund still uses `refunded`, because the concept has no separate partial value. The `Refund.amount` holds the figure.
+Partial refunds are allowed. `payment_status` stays `paid` (or otherwise unchanged) after a partial refund. It becomes `refunded` only when cumulative recorded refunds equal the full eligible refundable amount. There is no `partially_refunded` value. A late succeeded electronic capture may be refunded while the order is still `unpaid`; a full refund of that captured amount sets `refunded` and does not reopen a cancelled order. Fulfillment status is not changed by recording a refund.
 
 ## Payment transaction
 

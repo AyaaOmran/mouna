@@ -32,6 +32,8 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 import { ActivityLogModule } from './activity-log.module.js';
 import { SubscriptionCheckoutReader } from './subscription-checkout-reader.service.js';
 import { NotificationWriter } from './notification-writer.service.js';
+import { PublicSettingsController } from './public-settings.controller.js';
+import { PublicSettingsService } from './public-settings.service.js';
 
 @Module({
   imports: [
@@ -56,6 +58,7 @@ import { NotificationWriter } from './notification-writer.service.js';
     AddressesController,
     CustomersController,
     SuperAdminController,
+    PublicSettingsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
@@ -73,6 +76,7 @@ import { NotificationWriter } from './notification-writer.service.js';
     smsSenderProvider,
     SubscriptionCheckoutReader,
     NotificationWriter,
+    PublicSettingsService,
   ],
   exports: [ActivityLogModule, AddressesService, SubscriptionCheckoutReader, NotificationWriter],
 })

@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.3.1
+  version: 3.3.4
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.1.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.3.4.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -36,12 +36,12 @@ info:
     **Resolved by the ADRs and applied here:** token format and lifetime, OTP length, payment ordering and ownership,
     cash-paid timing, rating scale, the 26 function keys (grandmas, products, categories, orders,
     subscriptions, events, delivery, gifts, customers, reports), pagination, localization, and subscription plan
-    box linkage and contents (ADR-027, closes A-02). Arrays in
+    box linkage and contents (ADR-027, closes A-02). Partial refunds keep `payment_status = paid` until cumulative
+    refunds equal the eligible amount, then `refunded`; there is no `partially_refunded` value (C-04). Arrays in
     `x-required-permission` mean that any one listed section is sufficient for the scoped read-only view.
 
     **Open questions that still affect this contract** (not resolved by ERD v2, so not decided here):
     - Payment gateway provider and its handoff data (redirect URL, client secret) and webhook signature scheme (M-05).
-    - Partial refunds vs the single `refunded` value (C-04).
     - Customer cancellation is allowed only while `status = pending` (ADR-006, amended). `cancel_deadline` is always `null` in v1; eligibility is status-based, not time-based.
     - Box contents (A-03) and `delivery_date` meaning per order type (A-05).
     - The public website origin used to build voice-message page URLs is deployment configuration.
@@ -987,7 +987,8 @@ paths:
           description: |
             Order created as `pending` / `unpaid` with an initial `timeline` entry for `pending` in the same transaction.
             No `PaymentTransaction` is created. Upon payment (electronic webhook or cash marked `paid`), the order
-            automatically moves to `confirmed` / `paid`.
+            automatically moves to `confirmed` / `paid`. Embedded payment and refund items use the customer `Order` shapes
+            (`gateway_reference` and `recorded_by` omitted when present).
           headers:
             Location:
               description: URL of the new order.
@@ -1021,6 +1022,7 @@ paths:
       description: |
         Items, type details, timeline, reasons, refunds, and the backend-computed `can_cancel` and `cancel_deadline`
         (§3.9-ج, §16). Admin-only fields (`delivery_responsible_note`, `grandma_contact`) are omitted.
+        Embedded `payment_transactions` and `refunds` omit `gateway_reference` and `recorded_by`, respectively.
       operationId: getMyOrder
       responses:
         '200':
@@ -1043,6 +1045,7 @@ paths:
       description: |
         Allowed only while `status = pending` (`can_cancel = true`). Once an order is `confirmed` or later, customers
         cannot cancel it (`can_cancel = false`); only an admin may cancel a `confirmed` order. The reason is optional for customers.
+        The response `Order` embeds customer-scoped payment and refund items (`gateway_reference` and `recorded_by` omitted).
       operationId: cancelMyOrder
       requestBody:
         required: false
@@ -1633,8 +1636,9 @@ paths:
         - Admin - Orders
       summary: Record a refund (full or partial)
       description: |
-        Refunds are made manually and recorded here (spec §11.2, §10.3). `amount` > 0, and the total refunded must not exceed the paid
-        amount. When `payment_status` becomes `refunded` after a partial refund is open (C-04).
+        Refunds are made manually and recorded here (spec §11.2, §10.3). `amount` > 0, and the cumulative refunded total must not
+        exceed the eligible captured amount. Partial refunds are allowed. `payment_status` stays `paid` after a partial refund and
+        becomes `refunded` only when cumulative refunds equal the full eligible amount. There is no `partially_refunded` value (C-04).
       operationId: adminCreateOrderRefund
       x-required-permission: orders.manage_payment_shipping
       requestBody:
@@ -3271,6 +3275,8 @@ paths:
         The batch commits atomically. Published immediately; no moderation, edit or delete route (ADR-029).
         Returns 409 ORDER_NOT_DELIVERED before delivery, REVIEW_WINDOW_EXPIRED at/after the deadline,
         or REVIEW_ALREADY_EXISTS for repeated items in the batch or items already reviewed. Foreign/missing resources return 404.
+        Authenticated non-customers receive 403 FORBIDDEN. Missing delivery history on an owned delivered order
+        returns 500 INTERNAL_SERVER_ERROR and leaves the batch unwritten.
       operationId: createOrderItemReviews
       requestBody:
         required: true
@@ -3289,12 +3295,20 @@ paths:
                   $ref: '#/components/schemas/Review'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '500':
+          description: The delivered order is missing delivery history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:
@@ -5150,6 +5164,44 @@ components:
           $ref: '#/components/schemas/Timestamp'
         updated_at:
           $ref: '#/components/schemas/Timestamp'
+    CustomerOrderPaymentTransaction:
+      type: object
+      description: |
+        Payment row embedded on customer `Order` responses. Same as `PaymentTransaction` except `gateway_reference`
+        (provider idempotency key) is omitted for customers.
+      required:
+        - id
+        - payment_method_id
+        - amount
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        order_id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          nullable: true
+          description: Set when the target is an order; null when the target is a subscription.
+        subscription_id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          nullable: true
+          description: Set when the target is a subscription; null when the target is an order.
+        payment_method_id:
+          $ref: '#/components/schemas/Id'
+        amount:
+          $ref: '#/components/schemas/Money'
+        status:
+          $ref: '#/components/schemas/PaymentTransactionStatus'
+        failure_reason:
+          type: string
+          nullable: true
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        updated_at:
+          $ref: '#/components/schemas/Timestamp'
     CreatePaymentRequest:
       type: object
       additionalProperties: false
@@ -5227,6 +5279,33 @@ components:
           nullable: true
         recorded_by:
           $ref: '#/components/schemas/Id'
+        recorded_at:
+          $ref: '#/components/schemas/Timestamp'
+    CustomerOrderRefund:
+      type: object
+      description: |
+        Refund row embedded on customer `Order` responses. Same as `Refund` except `recorded_by` (admin staff id) is omitted
+        for customers.
+      required:
+        - id
+        - amount
+        - recorded_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        order_id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          nullable: true
+        subscription_id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          nullable: true
+        amount:
+          $ref: '#/components/schemas/Money'
+        reason:
+          type: string
+          nullable: true
         recorded_at:
           $ref: '#/components/schemas/Timestamp'
     RefundInput:
@@ -5873,11 +5952,11 @@ components:
             payment_transactions:
               type: array
               items:
-                $ref: '#/components/schemas/PaymentTransaction'
+                $ref: '#/components/schemas/CustomerOrderPaymentTransaction'
             refunds:
               type: array
               items:
-                $ref: '#/components/schemas/Refund'
+                $ref: '#/components/schemas/CustomerOrderRefund'
             grandma_contact:
               type: object
               nullable: true
@@ -5900,7 +5979,7 @@ components:
               format: date-time
               nullable: true
               readOnly: true
-              description: First delivered status timestamp plus 7 days; null before delivery. Used with item can_review for the My Orders rating button.
+              description: First delivered status timestamp plus 7 days. Null before delivery or if delivery history is missing. In either case all item can_review values are false.
     AdminOrder:
       allOf:
         - $ref: '#/components/schemas/Order'
@@ -5935,6 +6014,14 @@ components:
               allOf:
                 - $ref: '#/components/schemas/AdminOrderGiftDetail'
               nullable: true
+            payment_transactions:
+              type: array
+              items:
+                $ref: '#/components/schemas/PaymentTransaction'
+            refunds:
+              type: array
+              items:
+                $ref: '#/components/schemas/Refund'
     Review:
       type: object
       required:

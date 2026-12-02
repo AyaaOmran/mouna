@@ -7,19 +7,20 @@ Grandmas is Verified. Categories and seasons and Products and boxes are Implemen
 |---|---|---|
 | Authentication and OTP | Not Started | Live SMS vendor unresolved. The port can still be built. |
 | Account profile | Implemented | Unit and `_test` database E2E coverage pass; live SMS delivery remains configuration-dependent. |
-| Addresses | In Progress | CRUD HTTP and transactional service implemented; required PostgreSQL/full HTTP verification remains pending |
+| Addresses | Implemented | HTTP, service, 5-address lock and e2e tests; update-in-place until Orders/Subscriptions reference check lands |
 | Notifications | Implemented | HTTP and unit coverage added; database/full HTTP verification remains pending. Verified status requires executed PostgreSQL and HTTP suites. |
-| Public catalog | Not Started | Catalog database integration tests exist; feature routes and verification remain Not Started. |
+
+| Public catalog | Verified | Public settings, product list and detail, filters and ranking passed PostgreSQL and HTTP tests. Item review submission remains Feature F work. |
 | Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |
 | Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
 | Categories and seasons | Implemented | Public and admin routes are registered. The permanent cooked-food shipping restriction is deferred. |
 | Cart boundary | Not Started | |
-| Orders and scheduling | In Progress | DB cluster migration `1796002000004`, entities, and integration spec; PostgreSQL suite **10/10 passed** 30 Nov 2026 (`orders-database.integration.spec.ts`, including reversibility on disposable DB). HTTP/API not started; feature not **Verified** |
+| Orders and scheduling | In Progress | Customer checkout, list, detail, and cancel exist. Admin list, detail, `PATCH /admin/orders/{orderId}` (delivery note and cash paid), approve, reject, `POST /admin/orders/{orderId}/status`, `PUT /admin/orders/{orderId}/shipment`, `POST /admin/orders/{orderId}/cancel`, and `POST /admin/orders/{orderId}/refunds` are implemented. Socket.IO is not. Not **Verified**. |
 | Shipping orders | Not Started | |
 | Event orders | Not Started | |
 | Gifts | Not Started | |
-| Payments and refunds | In Progress | Payment initiation, status, verified webhook and subscription refunds are implemented with a development/test mock and tests passed. Real provider integration and the order refund endpoint remain pending. |
-| Reviews | In Progress | ADR-029 contract updated; existing order-level database/entity needs a forward migration and item-level implementation. New behavior not Verified. |
+| Payments and refunds | In Progress | Payment initiation, status, verified webhook, subscription refunds, and admin order refund recording are implemented with a development/test mock and tests passed. Real provider integration remains pending. |
+| Reviews | In Progress | Independent Reviews work passed Luna verification, including PostgreSQL concurrency and rollback. G8 gates route registration and Orders detail integration. Live Reviews HTTP tests and G9 verification are pending (testing agent). |
 | Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
 | Delivery reference data | Implemented | Public reference GETs including availability. **Not Verified** for ADR-021 product `lead_time_days` on `GET /delivery/availability` until Q22 / Catalog. |
 | Dashboard | Not Started | "Preparation approaching" uses the 7-day default in Q16. |

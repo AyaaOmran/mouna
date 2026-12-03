@@ -1,12 +1,12 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { SmsSender } from './sms-sender.js';
+import type { OtpSendResult, SmsSender } from './sms-sender.js';
 
 @Injectable()
 export class UltraMsgSmsSender implements SmsSender {
   constructor(private readonly configService: ConfigService) {}
 
-  async send(phone: string, message: string): Promise<void> {
+  async sendOtp(phone: string, message: string): Promise<OtpSendResult> {
     const instanceId = this.configService.get<string>('ULTRAMSG_INSTANCE_ID')?.trim();
     const token = this.configService.get<string>('ULTRAMSG_TOKEN')?.trim();
 
@@ -49,6 +49,8 @@ export class UltraMsgSmsSender implements SmsSender {
     if (this.responseReportsError(payload)) {
       throw this.deliveryError();
     }
+
+    return { delivery_mode: 'whatsapp' };
   }
 
   private responseReportsError(payload: unknown): boolean {

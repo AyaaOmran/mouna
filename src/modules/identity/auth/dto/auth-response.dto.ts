@@ -1,5 +1,12 @@
 export type AuthUserRole = 'customer' | 'admin' | 'super_admin';
 export type AuthUserStatus = 'active' | 'disabled';
+export type OtpDeliveryMode = 'whatsapp' | 'mock';
+
+export interface OtpSentResponse {
+  phone: string;
+  expires_at: string;
+  delivery_mode: OtpDeliveryMode;
+}
 
 export interface AuthUserDto {
   id: string;

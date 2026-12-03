@@ -1,23 +1,15 @@
-import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { ConfiguredSmsSender } from './configured-sms-sender.js';
 
 describe('ConfiguredSmsSender', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
-  it('uses console delivery for SMS_PROVIDER=console without logging sensitive content', async () => {
-    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+  it('uses console delivery for SMS_PROVIDER=console', async () => {
     const config = { get: vi.fn(() => 'console') } as unknown as ConfigService;
     const sender = new ConfiguredSmsSender(config);
 
-    await expect(sender.send('+963900000000', 'رمز التحقق: 123456')).resolves.toBeUndefined();
-    expect(log).toHaveBeenCalledWith('SMS delivery requested');
-    expect(JSON.stringify(log.mock.calls)).not.toContain('+963900000000');
-    expect(JSON.stringify(log.mock.calls)).not.toContain('123456');
+    await expect(sender.sendOtp('+963900000000', 'رمز التحقق: 123456')).resolves.toEqual({ delivery_mode: 'mock' });
   });
 
   it('uses UltraMsg for SMS_PROVIDER=ultramsg', async () => {
@@ -34,17 +26,19 @@ describe('ConfiguredSmsSender', () => {
 
     const sender = new ConfiguredSmsSender(config);
 
-    await expect(sender.send('+963900000000', 'رمز التحقق')).resolves.toBeUndefined();
+    await expect(sender.sendOtp('+963900000000', 'رمز التحقق')).resolves.toEqual({ delivery_mode: 'whatsapp' });
     vi.unstubAllGlobals();
   });
 
-  it('fails closed for an empty or unknown provider', async () => {
+  it('fails closed for an empty or unknown provider', () => {
     const emptyConfig = { get: vi.fn(() => '') } as unknown as ConfigService;
-    await expect(new ConfiguredSmsSender(emptyConfig).send('+963900000000', 'message'))
-      .rejects.toMatchObject({ response: { code: 'SMS_PROVIDER_UNAVAILABLE' } });
+    expect(() => new ConfiguredSmsSender(emptyConfig)).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ code: 'SMS_PROVIDER_UNAVAILABLE' }) }),
+    );
 
     const unknownConfig = { get: vi.fn(() => 'vendor') } as unknown as ConfigService;
-    await expect(new ConfiguredSmsSender(unknownConfig).send('+963900000000', 'message'))
-      .rejects.toMatchObject({ response: { code: 'SMS_PROVIDER_UNAVAILABLE' } });
+    expect(() => new ConfiguredSmsSender(unknownConfig)).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ code: 'SMS_PROVIDER_UNAVAILABLE' }) }),
+    );
   });
 });

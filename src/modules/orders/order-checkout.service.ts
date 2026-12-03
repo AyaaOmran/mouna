@@ -290,12 +290,7 @@ export class OrderCheckoutService {
         ]);
       }
       if (hasDeliveryDate && hasDeliveryPeriod) {
-        if (
-          snapshots.some(
-            (product) =>
-              product.fulfillment_type === 'made_to_order' && !product.allow_scheduling,
-          )
-        ) {
+        if (snapshots.some((product) => !product.allow_scheduling)) {
           orderValidationFailed([
             {
               field: 'delivery_date',

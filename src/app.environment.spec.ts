@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { environmentSchema } from './app.module.js';
+import { environmentSchema } from './config/environment.schema.js';
 
 function productionEnvironment(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

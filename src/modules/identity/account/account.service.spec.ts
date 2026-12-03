@@ -39,7 +39,7 @@ function createService() {
     hash: vi.fn().mockResolvedValue('$argon2id$new'),
   };
   const otpService = new OtpService();
-  const smsSender = { send: vi.fn().mockResolvedValue(undefined) };
+  const smsSender = { sendOtp: vi.fn().mockResolvedValue({ delivery_mode: 'whatsapp' }) };
   const txUsers = {
     findOne: vi.fn().mockResolvedValue(user),
     save: vi.fn(async (value) => value),
@@ -52,7 +52,9 @@ function createService() {
   };
   const txRefresh = { update: vi.fn().mockResolvedValue(undefined) };
   const dataSource = {
+    query: vi.fn().mockResolvedValue([{ attempt_count: 2 }]),
     transaction: vi.fn(async (callback) => callback({
+      query: vi.fn().mockResolvedValue([{ id: 11 }]),
       getRepository: vi.fn((entity) => {
         if (entity.name === 'User') return txUsers;
         if (entity.name === 'RefreshToken') return txRefresh;
@@ -111,6 +113,7 @@ describe('AccountService', () => {
     const result = await mocks.service.requestPhoneChange(7, { phone: '+963911111111' });
 
     expect(result.phone).toBe('+963911111111');
+    expect(result.delivery_mode).toBe('whatsapp');
     expect(mocks.txChallenges.save).toHaveBeenCalledWith(expect.objectContaining({
       purpose: OtpPurpose.PHONE_CHANGE,
       new_phone: '+963911111111',
@@ -119,12 +122,46 @@ describe('AccountService', () => {
       attempt_count: 0,
       consumed_at: null,
     }));
-    expect(mocks.smsSender.send).toHaveBeenCalledWith('+963911111111', expect.stringContaining('رمز التحقق'));
+    expect(mocks.smsSender.sendOtp).toHaveBeenCalledWith('+963911111111', expect.stringContaining('رمز التحقق'));
+  });
+
+  it('increments phone-change attempts atomically on a wrong code', async () => {
+    const mocks = createService();
+    mocks.challenges.findOne.mockResolvedValue({
+      id: 11,
+      code_hash: mocks.otpService.hashCode('123456'),
+      expires_at: new Date(Date.now() + 60_000),
+      attempt_count: 1,
+      consumed_at: null,
+    });
+
+    await expect(mocks.service.verifyPhoneChange(7, { phone: '+963911111111', code: '654321' }))
+      .rejects.toMatchObject({ response: { code: 'INVALID_OTP' } });
+    expect(mocks.dataSource.query).toHaveBeenCalledOnce();
+    expect(mocks.dataSource.query).toHaveBeenCalledWith(expect.stringContaining('SET attempt_count = attempt_count + 1'), [11]);
+    expect(mocks.dataSource.transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects the sixth phone-change attempt without incrementing', async () => {
+    const mocks = createService();
+    mocks.challenges.findOne.mockResolvedValue({
+      id: 11,
+      code_hash: mocks.otpService.hashCode('123456'),
+      expires_at: new Date(Date.now() + 60_000),
+      attempt_count: 5,
+      consumed_at: null,
+    });
+
+    await expect(mocks.service.verifyPhoneChange(7, { phone: '+963911111111', code: '123456' }))
+      .rejects.toMatchObject({ response: { code: 'INVALID_OTP' } });
+    expect(mocks.dataSource.query).not.toHaveBeenCalled();
+    expect(mocks.dataSource.transaction).not.toHaveBeenCalled();
   });
 
   it('rejects expired OTP and does not update the phone', async () => {
     const mocks = createService();
-    mocks.txChallenges.findOne.mockResolvedValue({
+    mocks.challenges.findOne.mockResolvedValue({
+      id: 11,
       code_hash: mocks.otpService.hashCode('123456'),
       expires_at: new Date(Date.now() - 1000),
       attempt_count: 0,
@@ -138,7 +175,8 @@ describe('AccountService', () => {
 
   it('updates phone and consumes challenge on successful OTP', async () => {
     const mocks = createService();
-    mocks.txChallenges.findOne.mockResolvedValue({
+    mocks.challenges.findOne.mockResolvedValue({
+      id: 11,
       code_hash: mocks.otpService.hashCode('123456'),
       expires_at: new Date(Date.now() + 60_000),
       attempt_count: 1,
@@ -149,8 +187,8 @@ describe('AccountService', () => {
     const result = await mocks.service.verifyPhoneChange(7, { phone: '+963911111111', code: '123456' });
 
     expect(result.phone).toBe('+963911111111');
+    expect(mocks.dataSource.transaction).toHaveBeenCalledOnce();
     expect(mocks.txUsers.save).toHaveBeenCalledWith(expect.objectContaining({ phone: '+963911111111' }));
-    expect(mocks.txChallenges.save).toHaveBeenCalledWith(expect.objectContaining({ consumed_at: expect.any(Date) }));
   });
 
   it('changes password and revokes refresh tokens', async () => {

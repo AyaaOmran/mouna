@@ -5,7 +5,7 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 
 | Feature | Status | Blocker |
 |---|---|---|
-| Authentication and OTP | Not Started | Live SMS vendor unresolved. The port can still be built. |
+| Authentication and OTP | Implemented | OTP attempt persistence and INVALID_OTP 400 fixes are implemented; live SMS delivery remains configuration-dependent. Unit coverage passed; HTTP verification had an environment code-capture failure. |
 | Account profile | Implemented | Unit and `_test` database E2E coverage pass; live SMS delivery remains configuration-dependent. |
 | Addresses | Implemented | HTTP, service, 5-address lock and e2e tests; update-in-place until Orders/Subscriptions reference check lands |
 | Notifications | Implemented | HTTP and unit coverage added; database/full HTTP verification remains pending. Verified status requires executed PostgreSQL and HTTP suites. |

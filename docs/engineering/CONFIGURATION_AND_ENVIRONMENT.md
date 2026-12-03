@@ -36,7 +36,12 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 
 | Variable | Purpose |
 |---|---|
-| `SMS_PROVIDER` | Adapter name. Empty means the sender fails closed |
+| `SMS_PROVIDER` | Adapter name: `console`, `ultramsg`, or `mock`. Production forbids `mock`. |
+| `SMS_FALLBACK` | Optional fallback adapter: `mock`. Production forbids this setting. |
+| `SMS_TIMEOUT_MS` | Optional UltraMsg fallback timeout in milliseconds; defaults to 3000. |
+| `ULTRAMSG_INSTANCE_ID` | UltraMsg instance identifier for `SMS_PROVIDER=ultramsg`. |
+| `ULTRAMSG_TOKEN` | UltraMsg API token; secrets must not be logged. |
+| `OTP_DEMO_CODE` | Optional six-digit non-production demo OTP. Production forbids this setting. |
 | `PAYMENT_PROVIDER` | Adapter name. Empty means payment initiation fails closed |
 | `PAYMENT_RETURN_URL` | Optional HTTPS storefront return page. The backend adds `payment_id` and passes the URL to the payment adapter. |
 | `STORAGE_PROVIDER` | Explicitly set `local` or `s3` in production. Defaults to `local` outside production (ADR-026). |

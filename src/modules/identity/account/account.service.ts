@@ -19,6 +19,7 @@ import { User, UserRole } from '../entities/user.entity.js';
 import { UserPermission } from '../entities/user-permission.entity.js';
 import type { UpdateProfileDto } from './update-profile.dto.js';
 import type { ChangePasswordDto } from './change-password.dto.js';
+import type { OtpSentResponse } from '../auth/dto/auth-response.dto.js';
 
 export interface UserResponseDto {
   id: string;
@@ -82,7 +83,7 @@ export class AccountService {
     return this.mapUser(await this.users.save(user));
   }
 
-  async requestPhoneChange(userId: number, dto: PhoneRequest): Promise<{ phone: string; expires_at: string }> {
+  async requestPhoneChange(userId: number, dto: PhoneRequest): Promise<OtpSentResponse> {
     const user = await this.users.findOne({ where: { id: userId } });
     if (!user) throw new UnauthorizedException({ code: 'UNAUTHORIZED', message: 'تسجيل الدخول مطلوب' });
     if (dto.phone === user.phone) {
@@ -97,7 +98,7 @@ export class AccountService {
     const code = this.otpService.generateCode();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
-    const challenge = await this.dataSource.transaction(async (manager) => {
+    await this.dataSource.transaction(async (manager) => {
       const repository = manager.getRepository(OtpChallenge);
       await repository.delete({
         user_id: userId,
@@ -116,41 +117,58 @@ export class AccountService {
       }));
     });
 
+    let deliveryMode = this.otpService.getPrimaryDeliveryMode();
     try {
-      await this.smsSender.send(dto.phone, `رمز التحقق الخاص بك: ${code}`);
-    } catch (error) {
-      await this.challenges.remove(challenge);
-      throw error;
+      const delivery = await this.smsSender.sendOtp(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+      deliveryMode = delivery.delivery_mode;
+    } catch {
+      // SMS delivery is isolated from the OTP HTTP contract.
     }
 
-    return { phone: dto.phone, expires_at: expiresAt.toISOString() };
+    return {
+      phone: dto.phone,
+      expires_at: expiresAt.toISOString(),
+      delivery_mode: deliveryMode,
+    };
   }
 
   async verifyPhoneChange(userId: number, dto: OtpVerifyRequest): Promise<UserResponseDto> {
     try {
+      const challenge = await this.challenges.findOne({
+        where: {
+          user_id: userId,
+          purpose: OtpPurpose.PHONE_CHANGE,
+          new_phone: dto.phone,
+          consumed_at: IsNull(),
+        },
+        order: { created_at: 'DESC' },
+      });
+
+      if (!challenge || challenge.expires_at <= new Date() || challenge.attempt_count >= 5) {
+        throw this.invalidOtp();
+      }
+      if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
+        await this.dataSource.query(
+          `UPDATE otp_challenges
+           SET attempt_count = attempt_count + 1
+           WHERE id = $1 AND consumed_at IS NULL AND attempt_count < 5
+           RETURNING attempt_count`,
+          [challenge.id],
+        );
+        throw this.invalidOtp();
+      }
+
       return await this.dataSource.transaction(async (manager) => {
-        const challengeRepository = manager.getRepository(OtpChallenge);
         const userRepository = manager.getRepository(User);
 
-        const challenge = await challengeRepository.findOne({
-          where: {
-            user_id: userId,
-            purpose: OtpPurpose.PHONE_CHANGE,
-            new_phone: dto.phone,
-            consumed_at: IsNull(),
-          },
-          order: { created_at: 'DESC' },
-          lock: { mode: 'pessimistic_write' },
-        });
-
-        if (!challenge || challenge.expires_at <= new Date() || challenge.attempt_count >= 5) {
-          throw this.invalidOtp();
-        }
-        if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
-          challenge.attempt_count += 1;
-          await challengeRepository.save(challenge);
-          throw this.invalidOtp();
-        }
+        const consumed = await manager.query(
+          `UPDATE otp_challenges
+           SET consumed_at = NOW()
+           WHERE id = $1 AND consumed_at IS NULL AND attempt_count < 5
+           RETURNING id`,
+          [challenge.id],
+        );
+        if (!consumed?.length) throw this.invalidOtp();
 
         const user = await userRepository.findOne({
           where: { id: userId },
@@ -165,8 +183,6 @@ export class AccountService {
 
         user.phone = dto.phone;
         const saved = await userRepository.save(user);
-        challenge.consumed_at = new Date();
-        await challengeRepository.save(challenge);
         return this.mapUser(saved);
       });
     } catch (error) {
@@ -207,8 +223,8 @@ export class AccountService {
 
   private invalidOtp(): BadRequestException {
     return new BadRequestException({
-      code: 'OTP_INVALID',
-      message: 'رمز التحقق غير صالح أو منتهي الصلاحية.',
+      code: 'INVALID_OTP',
+      message: 'رمز التحقق غير صالح',
     });
   }
 

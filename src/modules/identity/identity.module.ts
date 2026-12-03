@@ -24,9 +24,7 @@ import { Address } from './entities/address.entity.js';
 import { PasswordService } from './auth/password.service.js';
 import { TokenService } from './auth/token.service.js';
 import { OtpService } from './auth/otp.service.js';
-import { ConfiguredSmsSender } from './auth/configured-sms-sender.js';
 import { smsSenderProvider } from './auth/sms-sender.provider.js';
-import { UltraMsgSmsSender } from './auth/ultramsg-sms-sender.js';
 import { JwtAuthGuard } from '../../common/guards/index.js';
 import { PermissionsGuard } from '../../common/guards/permissions.guard.js';
 import { ActivityLogModule } from './activity-log.module.js';
@@ -71,8 +69,6 @@ import { PublicSettingsService } from './public-settings.service.js';
     PasswordService,
     TokenService,
     OtpService,
-    ConfiguredSmsSender,
-    UltraMsgSmsSender,
     smsSenderProvider,
     SubscriptionCheckoutReader,
     NotificationWriter,

@@ -22,6 +22,13 @@
 - `npm.cmd test -- --run src/app.module.spec.ts src/common/storage/media-storage.spec.ts src/modules/catalog/admin-product-images-upload.controller.spec.ts src/modules/grandmas/admin-grandmas.controller.spec.ts src/modules/grandmas/grandmas.service.spec.ts src/modules/grandmas/grandma-detail.controller.spec.ts src/modules/grandmas/admin-voices.controller.spec.ts src/modules/grandmas/voice-page-url.spec.ts src/modules/grandmas/local-grandma-audio-storage.spec.ts` passed 25 tests across 9 files. The configuration regression test covers explicit production local HTTPS, invalid origins, S3 requirements, and the development default.
 - Applied all 23 migrations on an isolated loopback PostgreSQL test database. With `NODE_ENV=test`, `DB_DATABASE=monat_local_media_20576_test`, and `MONAT_REQUIRE_DB=1`, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run test/products.integration.spec.ts` passed 6 tests and `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts test/grandmas.e2e-spec.ts` passed 10 tests. The earlier product run on the shared test database failed during setup with `intentional seed test failure`. The isolated database was dropped after verification.
 
+## OTP attempt persistence and error-code fix
+
+- Unified wrong, expired and exhausted OTP failures as `INVALID_OTP` with HTTP 400 across registration, password reset and phone change.
+- Moved wrong-code attempt increments outside success transactions using atomic `UPDATE ... RETURNING` statements; success transactions consume challenges atomically.
+- Unit coverage passed 23 focused identity tests. Build passed. Lint passed with existing warnings.
+- Auth E2E verification was attempted but not passed: the test environment did not capture the SMS code and 15 HTTP cases received 422 setup failures, so Authentication remains Implemented rather than Verified.
+
 ## Arabic development catalog seed
 
 - Added a development-only Arabic sample seed for a Grandma, recipe, season, products, a box and a weekly subscription plan. It uses existing reference categories, runs in a transaction, and preserves existing rows. It is restricted to `mouna_dev` and never runs on application startup.
@@ -688,17 +695,3 @@
   - `npm.cmd test -- test/reports --maxWorkers=1` — 7/7 passed.
   - `vitest e2e test/reports/reports.e2e-spec.ts on mouna_test` — 5/5 passed.
 - Remaining: None; Dashboard and Reports are Verified.
-
-## 2026-12-03 — Payment hosted-session resume and local verification
-
-- Applied migration `AddPaymentSessionUrl1796002000012` to local `mouna_dev` and `mouna_test`; `migration:show` confirmed all 24 migrations are applied in each database. This was a local migration only; no remote deployment was changed.
-- Verification after cleanup of an unused import:
-  - `npm.cmd run test -- --maxWorkers=1 --no-file-parallelism --reporter=dot` — passed, 698/698 tests across 88 files on a fresh disposable local `_test` database; database was dropped afterward.
-  - `npm.cmd run test:migrations -- --reporter=dot` — passed, 14/14.
-  - `npm.cmd run build` — passed.
-  - `npm.cmd run lint` — passed with existing warnings; no warning remains for the changed payment service.
-  - `npm.cmd run api:lint` — passed with 53 warnings.
-  - `npm.cmd run db:test:migration:check` — passed; no schema drift.
-  - `git diff --check` — passed.
-- The E2E suite could not complete because Redis at `localhost:6379` is unavailable; Docker is also unavailable. No E2E pass is claimed.
-- Payments remains In Progress until Redis-backed E2E verification and a real gateway/provider redirect and reconciliation are available.

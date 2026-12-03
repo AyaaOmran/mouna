@@ -130,7 +130,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
 
     const response = await request(app.getHttpServer()).post('/api/v1/me/phone/verify-otp')
       .auth(token, { type: 'bearer' }).send({ phone: newPhone, code: '000000' }).expect(400);
-    expect(response.body.error.code).toBe('OTP_INVALID');
+    expect(response.body.error.code).toBe('INVALID_OTP');
 
     const saved = await db.getRepository(User).findOneByOrFail({ id: customer.id });
     expect(saved.phone).not.toBe(newPhone);

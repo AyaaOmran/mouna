@@ -1,12 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { createHash } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
 import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
+import { SMS_SENDER } from '../../src/modules/identity/auth/sms-sender.provider.js';
 // Requires: NODE_ENV=test, DB_DATABASE ending _test (migrated), Redis running, SMS_PROVIDER=console.
 // Mirror main.ts bootstrap below (prefix, pipe, filter) if it differs.
 const PW = 'Passw0rd!';
@@ -14,17 +14,7 @@ const NEW_PW = 'NewPassw0rd!';
 
 let app: INestApplication;
 let ds: DataSource;
-const TEST_OTP = '123456';
-let lastCode = TEST_OTP;
-
-async function setChallengeCode(phone: string, purpose: 'register' | 'password_reset') {
-  const codeHash = createHash('sha256').update(TEST_OTP, 'utf8').digest('hex');
-  await ds.query(
-    `UPDATE otp_challenges SET code_hash = $1, attempt_count = 0
-     WHERE phone = $2 AND purpose = $3 AND consumed_at IS NULL`,
-    [codeHash, phone, purpose],
-  );
-}
+let lastCode = '';
 const phones: string[] = [];
 
 const api = () => request(app.getHttpServer());
@@ -35,12 +25,11 @@ const newPhone = () => {
 };
 
 async function signup(phone: string) {
-  lastCode = TEST_OTP;
+  lastCode = '';
   await api()
     .post('/api/v1/auth/register')
     .send({ first_name: 'Test', last_name: 'User', phone, password: PW, confirm_password: PW, accept_terms: true })
     .expect(202);
-  await setChallengeCode(phone, 'register');
   const res = await api().post('/api/v1/auth/register/verify-otp').send({ phone, code: lastCode }).expect(201);
   return res.body as { access_token: string; refresh_token: string; user: Record<string, unknown> };
 }
@@ -53,7 +42,16 @@ const logout = (access: string, refresh_token: string) =>
     .send({ refresh_token });
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(SMS_SENDER)
+    .useValue({
+      sendOtp: async (_phone: string, message: string) => {
+        const match = message.match(/(?<!\d)(\d{6})(?!\d)/);
+        if (match) lastCode = match[1];
+        return { delivery_mode: 'mock' as const };
+      },
+    })
+    .compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(createValidationPipe());
@@ -103,6 +101,21 @@ describe('register + verify-otp', () => {
     expect(res.body.error.code).toBe('INVALID_OTP');
     await api().post('/api/v1/auth/register/verify-otp').send({ phone, code: '12' }).expect(422);
     await api().post('/api/v1/auth/register/verify-otp').send({ phone: newPhone(), code: '123456' }).expect(400);
+  });
+
+  it('counts three wrong codes and caps phone OTP attempts at five', async () => {
+    const phone = newPhone();
+    await api().post('/api/v1/auth/register').send({ first_name: 'T', last_name: 'U', phone, password: PW, confirm_password: PW, accept_terms: true }).expect(202);
+
+    for (let i = 0; i < 3; i++) {
+      const wrong = lastCode === '000000' ? '111111' : '000000';
+      const res = await api().post('/api/v1/auth/register/verify-otp').send({ phone, code: wrong }).expect(400);
+      expect(res.body.error.code).toBe('INVALID_OTP');
+    }
+
+    const rows = await ds.query<{ attempt_count: number }[]>(`SELECT attempt_count FROM otp_challenges WHERE phone = $1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1`, [phone]);
+    expect(rows[0].attempt_count).toBe(3);
+    expect(rows[0].attempt_count).toBeLessThanOrEqual(5);
   });
 
   it('rejects an expired code', async () => {
@@ -203,7 +216,6 @@ describe('password reset', () => {
     const phone = newPhone();
     await signup(phone);
     const known = await api().post('/api/v1/auth/password/forgot').send({ phone }).expect(202);
-    await setChallengeCode(phone, 'password_reset');
     const unknown = await api().post('/api/v1/auth/password/forgot').send({ phone: newPhone() }).expect(202);
     expect(Object.keys(known.body).sort()).toEqual(Object.keys(unknown.body).sort());
   });
@@ -211,9 +223,8 @@ describe('password reset', () => {
   it('full flow: forgot, verify, reset, old password and old sessions die', async () => {
     const phone = newPhone();
     const s = await signup(phone);
-    lastCode = TEST_OTP;
+    lastCode = '';
     await api().post('/api/v1/auth/password/forgot').send({ phone }).expect(202);
-    await setChallengeCode(phone, 'password_reset');
     const v = await api().post('/api/v1/auth/password/verify-otp').send({ phone, code: lastCode }).expect(200);
     const token = v.body.reset_token as string;
     expect(token).toBeTruthy();
@@ -228,7 +239,6 @@ describe('password reset', () => {
     const phone = newPhone();
     await signup(phone);
     await api().post('/api/v1/auth/password/forgot').send({ phone }).expect(202);
-    await setChallengeCode(phone, 'password_reset');
     const wrong = lastCode === '000000' ? '111111' : '000000';
     await api().post('/api/v1/auth/password/verify-otp').send({ phone, code: wrong }).expect(400);
     await api().post('/api/v1/auth/password/reset').send({ reset_token: 'bogus', password: NEW_PW, confirm_password: NEW_PW }).expect(400);

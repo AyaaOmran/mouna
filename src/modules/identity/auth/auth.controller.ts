@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
-import { AuthResponse } from './dto/auth-response.dto.js';
+import { AuthResponse, type OtpSentResponse } from './dto/auth-response.dto.js';
 import { OtpVerifyRequest } from './dto/otp-verify-request.dto.js';
 import { RegisterRequest } from './dto/register-request.dto.js';
 import { LoginRequest } from './dto/login-request.dto.js';
@@ -20,7 +20,7 @@ export class AuthController {
   @Throttle({ auth: { limit: 5, ttl: 600_000, blockDuration: 600_000 } })
   @Post('register')
   @HttpCode(HttpStatus.ACCEPTED)
-  async register(@Body() dto: RegisterRequest): Promise<{ phone: string; expires_at: string }> {
+  async register(@Body() dto: RegisterRequest): Promise<OtpSentResponse> {
     return this.authService.register(dto);
   }
 
@@ -54,7 +54,7 @@ export class AuthController {
   @Throttle({ auth: { limit: 5, ttl: 600_000, blockDuration: 600_000 } })
   @Post('password/forgot')
   @HttpCode(HttpStatus.ACCEPTED)
-  async forgotPassword(@Body() dto: PhoneRequest): Promise<{ phone: string; expires_at: string }> {
+  async forgotPassword(@Body() dto: PhoneRequest): Promise<OtpSentResponse> {
     return this.authService.forgotPassword(dto);
   }
 

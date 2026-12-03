@@ -24,7 +24,7 @@ describe('UltraMsgSmsSender', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const sender = new UltraMsgSmsSender(createConfig());
-    await expect(sender.send('+963900000000', 'رمز التحقق: 123456')).resolves.toBeUndefined();
+    await expect(sender.sendOtp('+963900000000', 'رمز التحقق: 123456')).resolves.toEqual({ delivery_mode: 'whatsapp' });
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -47,7 +47,7 @@ describe('UltraMsgSmsSender', () => {
 
     const sender = new UltraMsgSmsSender(createConfig());
 
-    await expect(sender.send('+963900000000', 'رمز التحقق')).rejects.toMatchObject({
+    await expect(sender.sendOtp('+963900000000', 'رمز التحقق')).rejects.toMatchObject({
       response: { code: 'SMS_DELIVERY_FAILED' },
     });
   });
@@ -57,7 +57,7 @@ describe('UltraMsgSmsSender', () => {
 
     const sender = new UltraMsgSmsSender(createConfig());
 
-    await expect(sender.send('+963900000000', 'رمز التحقق')).rejects.toMatchObject({
+    await expect(sender.sendOtp('+963900000000', 'رمز التحقق')).rejects.toMatchObject({
       response: { code: 'SMS_DELIVERY_FAILED' },
     });
   });
@@ -70,7 +70,7 @@ describe('UltraMsgSmsSender', () => {
 
     const sender = new UltraMsgSmsSender(createConfig());
 
-    await expect(sender.send('+963900000000', 'رمز التحقق')).rejects.toMatchObject({
+    await expect(sender.sendOtp('+963900000000', 'رمز التحقق')).rejects.toMatchObject({
       response: { code: 'SMS_DELIVERY_FAILED' },
     });
   });

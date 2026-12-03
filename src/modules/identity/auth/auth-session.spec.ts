@@ -54,7 +54,7 @@ function createSessionMocks() {
     passwordService as never,
     new OtpService(),
     tokenService as never,
-    { send: vi.fn() },
+    { sendOtp: vi.fn().mockResolvedValue({ delivery_mode: 'whatsapp' }) },
     dataSource as never,
   );
 

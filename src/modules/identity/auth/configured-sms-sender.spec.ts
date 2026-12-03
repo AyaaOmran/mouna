@@ -9,7 +9,7 @@ describe('ConfiguredSmsSender', () => {
     const config = { get: vi.fn(() => 'console') } as unknown as ConfigService;
     const sender = new ConfiguredSmsSender(config);
 
-    await expect(sender.send('+963900000000', 'رمز التحقق: 123456')).resolves.toBeUndefined();
+    await expect(sender.sendOtp('+963900000000', 'رمز التحقق: 123456')).resolves.toEqual({ delivery_mode: 'mock' });
   });
 
   it('uses UltraMsg for SMS_PROVIDER=ultramsg', async () => {
@@ -26,7 +26,7 @@ describe('ConfiguredSmsSender', () => {
 
     const sender = new ConfiguredSmsSender(config);
 
-    await expect(sender.send('+963900000000', 'رمز التحقق')).resolves.toBeUndefined();
+    await expect(sender.sendOtp('+963900000000', 'رمز التحقق')).resolves.toEqual({ delivery_mode: 'whatsapp' });
     vi.unstubAllGlobals();
   });
 

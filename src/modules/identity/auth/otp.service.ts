@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import type { OtpDeliveryMode } from './sms-sender.js';
 
 @Injectable()
 export class OtpService {
@@ -13,6 +14,14 @@ export class OtpService {
 
     if (demoCode && /^\d{6}$/.test(demoCode)) return demoCode;
     return randomInt(100000, 1000000).toString();
+  }
+
+  getPrimaryDeliveryMode(): OtpDeliveryMode {
+    const provider = this.configService
+      ?.get<string>('SMS_PROVIDER')
+      ?.trim()
+      .toLowerCase();
+    return provider === 'mock' ? 'mock' : 'whatsapp';
   }
 
   // OTP codes are short-lived and SHA-256 hashed; verification uses timingSafeEqual.

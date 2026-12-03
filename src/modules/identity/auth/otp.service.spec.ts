@@ -18,6 +18,14 @@ describe('OtpService', () => {
     expect(demoService.verifyCode('123456', hash)).toBe(true);
   });
 
+  it('returns the primary delivery mode from SMS configuration', () => {
+    const mockConfig = { get: vi.fn((key: string) => key === 'SMS_PROVIDER' ? 'mock' : undefined) } as unknown as ConfigService;
+    expect(new OtpService(mockConfig).getPrimaryDeliveryMode()).toBe('mock');
+
+    const whatsappConfig = { get: vi.fn((key: string) => key === 'SMS_PROVIDER' ? 'ultramsg' : undefined) } as unknown as ConfigService;
+    expect(new OtpService(whatsappConfig).getPrimaryDeliveryMode()).toBe('whatsapp');
+  });
+
   it('hashes and verifies a code in constant-time comparison', () => {
     const hash = service.hashCode('123456');
 

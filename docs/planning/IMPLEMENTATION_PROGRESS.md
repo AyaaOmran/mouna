@@ -1,5 +1,12 @@
 # Implementation progress
 
+## OTP attempt persistence and error-code fix
+
+- Unified wrong, expired and exhausted OTP failures as `INVALID_OTP` with HTTP 400 across registration, password reset and phone change.
+- Moved wrong-code attempt increments outside success transactions using atomic `UPDATE ... RETURNING` statements; success transactions consume challenges atomically.
+- Unit coverage passed 23 focused identity tests. Build passed. Lint passed with existing warnings.
+- Auth E2E verification was attempted but not passed: the test environment did not capture the SMS code and 15 HTTP cases received 422 setup failures, so Authentication remains Implemented rather than Verified.
+
 ## Arabic development catalog seed
 
 - Added a development-only Arabic sample seed for a Grandma, recipe, season, products, a box and a weekly subscription plan. It uses existing reference categories, runs in a transaction, and preserves existing rows. It is restricted to `mouna_dev` and never runs on application startup.

@@ -26,7 +26,7 @@ describe('AuthService registration', () => {
       hashRefreshToken: vi.fn(() => 'a'.repeat(64)),
       signAccessToken: vi.fn(() => 'signed-access-token'),
     };
-    const smsSender = { send: vi.fn().mockResolvedValue(undefined) };
+    const smsSender = { sendOtp: vi.fn().mockResolvedValue({ delivery_mode: 'whatsapp' }) };
 
     const userRepositoryInTransaction = {
       create: vi.fn((value) => value),
@@ -45,7 +45,9 @@ describe('AuthService registration', () => {
       save: vi.fn(async (value) => value),
     };
     const dataSource = {
+      query: vi.fn().mockResolvedValue([{ attempt_count: 2 }]),
       transaction: vi.fn(async (callback) => callback({
+        query: vi.fn().mockResolvedValue([{ id: 11 }]),
         getRepository: vi.fn((entity) => {
           if (entity.name === 'User') return userRepositoryInTransaction;
           if (entity.name === 'RefreshToken') return refreshRepositoryInTransaction;
@@ -99,7 +101,7 @@ describe('AuthService registration', () => {
     }));
     expect(mocks.passwordService.hash).toHaveBeenCalledWith('password123');
     expect(mocks.otpRepository.save).toHaveBeenCalledOnce();
-    expect(mocks.smsSender.send).toHaveBeenCalledWith(
+    expect(mocks.smsSender.sendOtp).toHaveBeenCalledWith(
       '+963900000000',
       expect.stringContaining('رمز التحقق الخاص بك'),
     );
@@ -120,6 +122,7 @@ describe('AuthService registration', () => {
   it('increments attempts for a wrong code', async () => {
     const mocks = createMocks();
     mocks.otpRepository.findOne.mockResolvedValue({
+      id: 11,
       phone: '+963900000000',
       purpose: OtpPurpose.REGISTER,
       code_hash: mocksOtpHash(mocks.otpService, '123456'),
@@ -129,13 +132,17 @@ describe('AuthService registration', () => {
     });
 
     await expect(mocks.service.verifyRegistrationOtp({ phone: '+963900000000', code: '654321' }))
-      .rejects.toBeInstanceOf(BadRequestException);
-    expect(mocks.otpRepository.save).toHaveBeenCalledWith(expect.objectContaining({ attempt_count: 2 }));
+      .rejects.toMatchObject({ response: { code: 'INVALID_OTP' } });
+    expect(mocks.dataSource.query).toHaveBeenCalledOnce();
+    expect(mocks.dataSource.query).toHaveBeenCalledWith(expect.stringContaining('SET attempt_count = attempt_count + 1'), [11]);
+    expect(mocks.dataSource.transaction).not.toHaveBeenCalled();
+    expect(mocks.otpRepository.save).not.toHaveBeenCalled();
   });
 
   it('rejects the sixth attempt', async () => {
     const mocks = createMocks();
     mocks.otpRepository.findOne.mockResolvedValue({
+      id: 11,
       phone: '+963900000000',
       purpose: OtpPurpose.REGISTER,
       code_hash: mocksOtpHash(mocks.otpService, '123456'),
@@ -150,6 +157,8 @@ describe('AuthService registration', () => {
     } catch (error) {
       expect(exceptionCode(error)).toBe('INVALID_OTP');
     }
+    expect(mocks.dataSource.query).not.toHaveBeenCalled();
+    expect(mocks.dataSource.transaction).not.toHaveBeenCalled();
   });
 
   it('rejects an expired code', async () => {
@@ -195,10 +204,6 @@ describe('AuthService registration', () => {
     expect(mocks.refreshRepositoryInTransaction.save).toHaveBeenCalledWith(expect.objectContaining({
       user_id: 42,
       token_hash: 'a'.repeat(64),
-    }));
-    expect(mocks.otpRepositoryInTransaction.save).toHaveBeenCalledWith(expect.objectContaining({
-      consumed_at: expect.any(Date),
-      user_id: 42,
     }));
     expect(result.access_token).toBe('signed-access-token');
     expect(result.refresh_token).toBe('opaque-refresh-token');

@@ -11,7 +11,7 @@ import { DataSource, IsNull, Repository } from 'typeorm';
 import { OtpChallenge, OtpPurpose } from '../entities/otp-challenge.entity.js';
 import { RefreshToken } from '../entities/refresh-token.entity.js';
 import { User, UserRole, UserStatus } from '../entities/user.entity.js';
-import { AuthResponse } from './dto/auth-response.dto.js';
+import { AuthResponse, type OtpSentResponse } from './dto/auth-response.dto.js';
 import { OtpVerifyRequest } from './dto/otp-verify-request.dto.js';
 import { RegisterRequest } from './dto/register-request.dto.js';
 import { LoginRequest } from './dto/login-request.dto.js';
@@ -21,7 +21,7 @@ import { ResetPasswordRequest } from './dto/reset-password-request.dto.js';
 import { OtpService } from './otp.service.js';
 import { PasswordService } from './password.service.js';
 import { SMS_SENDER } from './sms-sender.provider.js';
-import type { SmsSender } from './sms-sender.js';
+import type { OtpDeliveryMode, OtpSendResult, SmsSender } from './sms-sender.js';
 import { TokenService } from './token.service.js';
 
 @Injectable()
@@ -43,7 +43,7 @@ export class AuthService {
 
   async register(
     dto: RegisterRequest,
-  ): Promise<{ phone: string; expires_at: string }> {
+  ): Promise<OtpSentResponse> {
     if (dto.password !== dto.confirm_password) {
       throw new BadRequestException({
         code: 'PASSWORD_MISMATCH',
@@ -86,9 +86,13 @@ export class AuthService {
       }),
     );
 
-    await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+    const delivery = await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
 
-    return { phone: dto.phone, expires_at: expiresAt.toISOString() };
+    return {
+      phone: dto.phone,
+      expires_at: expiresAt.toISOString(),
+      delivery_mode: delivery.delivery_mode,
+    };
   }
 
   async verifyRegistrationOtp(dto: OtpVerifyRequest): Promise<AuthResponse> {
@@ -110,8 +114,13 @@ export class AuthService {
     }
 
     if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
-      challenge.attempt_count += 1;
-      await this.otpRepository.save(challenge);
+      await this.dataSource.query(
+        `UPDATE otp_challenges
+         SET attempt_count = attempt_count + 1
+         WHERE id = $1 AND consumed_at IS NULL AND attempt_count < 5
+         RETURNING attempt_count`,
+        [challenge.id],
+      );
       throw this.invalidOtp();
     }
 
@@ -131,9 +140,17 @@ export class AuthService {
         }),
       );
 
+      const consumed = await manager.query(
+        `UPDATE otp_challenges
+         SET consumed_at = NOW()
+         WHERE id = $1 AND consumed_at IS NULL AND attempt_count < 5
+         RETURNING id`,
+        [challenge.id],
+      );
+      if (!consumed?.length) throw this.invalidOtp();
+
       challenge.consumed_at = new Date();
       challenge.user_id = user.id;
-      await otpRepository.save(challenge);
 
       const refreshToken = this.tokenService.generateRefreshToken();
       await refreshRepository.save(
@@ -292,11 +309,11 @@ export class AuthService {
     };
   }
 
-  private async sendOtpSafely(phone: string, message: string): Promise<void> {
+  private async sendOtpSafely(phone: string, message: string): Promise<OtpSendResult> {
     try {
-      await this.smsSender.send(phone, message);
+      return await this.smsSender.sendOtp(phone, message);
     } catch {
-      // SMS delivery is isolated from the OTP HTTP contract.
+      return { delivery_mode: this.otpService.getPrimaryDeliveryMode() };
     }
   }
 
@@ -316,7 +333,7 @@ export class AuthService {
 
   async forgotPassword(
     dto: PhoneRequest,
-  ): Promise<{ phone: string; expires_at: string }> {
+  ): Promise<OtpSentResponse> {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     const user = await this.userRepository.findOne({
       where: { phone: dto.phone },
@@ -342,10 +359,19 @@ export class AuthService {
         }),
       );
 
-      await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+      const delivery = await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+      return {
+        phone: dto.phone,
+        expires_at: expiresAt.toISOString(),
+        delivery_mode: delivery.delivery_mode,
+      };
     }
 
-    return { phone: dto.phone, expires_at: expiresAt.toISOString() };
+    return {
+      phone: dto.phone,
+      expires_at: expiresAt.toISOString(),
+      delivery_mode: this.otpService.getPrimaryDeliveryMode(),
+    };
   }
 
   async verifyPasswordResetOtp(
@@ -369,8 +395,13 @@ export class AuthService {
     }
 
     if (!this.otpService.verifyCode(dto.code, challenge.code_hash)) {
-      challenge.attempt_count += 1;
-      await this.otpRepository.save(challenge);
+      await this.dataSource.query(
+        `UPDATE otp_challenges
+         SET attempt_count = attempt_count + 1
+         WHERE id = $1 AND consumed_at IS NULL AND attempt_count < 5
+         RETURNING attempt_count`,
+        [challenge.id],
+      );
       throw this.invalidOtp();
     }
 
@@ -379,8 +410,14 @@ export class AuthService {
     await this.dataSource.transaction(async (manager) => {
       const otpRepository = manager.getRepository(OtpChallenge);
 
-      challenge.consumed_at = new Date();
-      await otpRepository.save(challenge);
+      const consumed = await manager.query(
+        `UPDATE otp_challenges
+         SET consumed_at = NOW()
+         WHERE id = $1 AND consumed_at IS NULL AND attempt_count < 5
+         RETURNING id`,
+        [challenge.id],
+      );
+      if (!consumed?.length) throw this.invalidOtp();
 
       // Reuse OtpChallenge without a new table: this row stores only the SHA-256 reset-token hash,
       // expires in 10 minutes, and becomes used when consumed_at is set.

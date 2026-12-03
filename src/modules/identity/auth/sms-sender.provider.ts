@@ -16,6 +16,15 @@ export const smsSenderProvider: Provider = {
   inject: [ConfigService],
   useFactory: (configService: ConfigService): SmsSender => {
     const provider = configService.get<string>('SMS_PROVIDER')?.trim().toLowerCase();
+    const nodeEnv = configService.get<string>('NODE_ENV')?.trim().toLowerCase();
+
+    if (nodeEnv === 'production' && (provider === 'mock' ||
+      (provider === 'ultramsg' && configService.get<string>('SMS_FALLBACK')?.trim().toLowerCase() === 'mock'))) {
+      throw new InternalServerErrorException({
+        code: 'SMS_PROVIDER_UNAVAILABLE',
+        message: 'خدمة الرسائل غير متاحة',
+      });
+    }
 
     if (provider === 'console') return new ConsoleSmsSender();
     if (provider === 'mock') return new MockSmsSender();

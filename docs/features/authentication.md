@@ -56,7 +56,7 @@ Argon2id is CPU heavy. Keep the cost at the OWASP recommendation once confirmed.
 
 ## 13. Edge cases
 
-Second register for an unverified phone replaces the unconsumed challenge. A consumed challenge cannot be reused. Expired OTP increments nothing after expiry and returns `OTP_INVALID`.
+Second register for an unverified phone replaces the unconsumed challenge. A consumed challenge cannot be reused. Expired OTP increments nothing after expiry and returns `INVALID_OTP`.
 
 ## 14. Failure scenarios
 
@@ -68,13 +68,13 @@ A customer exists only after OTP success. Logout rejects the old refresh token. 
 
 ## 16. Testing requirements
 
-Unit: attempt counter and hash compare. Integration: register then verify creates one user. E2E: login and logout. Arabic `OTP_INVALID` message.
+Unit: attempt counter and hash compare. Integration: register then verify creates one user. E2E: login and logout. Arabic `INVALID_OTP` message.
 
 Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Implemented. Live UltraMsg delivery remains configuration-dependent; mock and fallback providers are available outside production.
+Implemented. OTP attempt persistence and unified `INVALID_OTP` 400 handling are implemented. Live UltraMsg delivery remains configuration-dependent; mock and fallback providers are available outside production.
 
 ## 18. Progress
 

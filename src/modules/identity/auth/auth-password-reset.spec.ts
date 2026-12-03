@@ -32,7 +32,7 @@ describe('AuthService password reset', () => {
       generateRefreshToken: vi.fn(),
       signAccessToken: vi.fn(),
     };
-    const smsSender = { send: vi.fn().mockResolvedValue(undefined) };
+    const smsSender = { sendOtp: vi.fn().mockResolvedValue({ delivery_mode: 'whatsapp' }) };
 
     const transactionUserRepository = {
       findOne: vi.fn().mockResolvedValue({ id: 7, password_hash: '$argon2id$old' }),
@@ -46,7 +46,9 @@ describe('AuthService password reset', () => {
       update: vi.fn().mockResolvedValue(undefined),
     };
     const dataSource = {
+      query: vi.fn().mockResolvedValue([{ attempt_count: 2 }]),
       transaction: vi.fn(async (callback) => callback({
+        query: vi.fn().mockResolvedValue([{ id: 11 }]),
         getRepository: vi.fn((entity) => {
           if (entity.name === 'User') return transactionUserRepository;
           if (entity.name === 'OtpChallenge') return transactionOtpRepository;
@@ -85,8 +87,9 @@ describe('AuthService password reset', () => {
       purpose: OtpPurpose.PASSWORD_RESET,
       user_id: 7,
     }));
-    expect(mocks.smsSender.send).toHaveBeenCalledOnce();
+    expect(mocks.smsSender.sendOtp).toHaveBeenCalledOnce();
     expect(result.phone).toBe('+963900000000');
+    expect(result.delivery_mode).toBe('whatsapp');
   });
 
   it('does not reveal or create a challenge for an unknown phone', async () => {
@@ -96,13 +99,15 @@ describe('AuthService password reset', () => {
     const result = await mocks.service.forgotPassword({ phone: '+963999999999' });
 
     expect(mocks.otpRepository.save).not.toHaveBeenCalled();
-    expect(mocks.smsSender.send).not.toHaveBeenCalled();
+    expect(mocks.smsSender.sendOtp).not.toHaveBeenCalled();
     expect(result.phone).toBe('+963999999999');
+    expect(result.delivery_mode).toBe('whatsapp');
   });
 
   it('increments reset OTP attempts on a wrong code', async () => {
     const mocks = createMocks();
     mocks.otpRepository.findOne.mockResolvedValue({
+      id: 11,
       phone: '+963900000000',
       purpose: OtpPurpose.PASSWORD_RESET,
       code_hash: mocks.otpService.hashCode('123456'),
@@ -114,15 +119,19 @@ describe('AuthService password reset', () => {
 
     await expect(mocks.service.verifyPasswordResetOtp({
       phone: '+963900000000', code: '654321',
-    })).rejects.toBeInstanceOf(BadRequestException);
+    })).rejects.toMatchObject({ response: { code: 'INVALID_OTP' } });
 
-    expect(mocks.otpRepository.save).toHaveBeenCalledWith(expect.objectContaining({ attempt_count: 2 }));
+    expect(mocks.dataSource.query).toHaveBeenCalledOnce();
+    expect(mocks.dataSource.query).toHaveBeenCalledWith(expect.stringContaining('SET attempt_count = attempt_count + 1'), [11]);
+    expect(mocks.dataSource.transaction).not.toHaveBeenCalled();
+    expect(mocks.otpRepository.save).not.toHaveBeenCalled();
   });
 
   it('rejects expired or sixth-attempt reset OTPs', async () => {
     const mocks = createMocks();
 
     mocks.otpRepository.findOne.mockResolvedValue({
+      id: 11,
       phone: '+963900000000', code_hash: mocks.otpService.hashCode('123456'),
       expires_at: new Date(Date.now() - 60_000), attempt_count: 0,
       consumed_at: null, user_id: 7,
@@ -131,12 +140,15 @@ describe('AuthService password reset', () => {
       .rejects.toMatchObject({ response: { code: 'INVALID_OTP' } });
 
     mocks.otpRepository.findOne.mockResolvedValue({
+      id: 11,
       phone: '+963900000000', code_hash: mocks.otpService.hashCode('123456'),
       expires_at: new Date(Date.now() + 60_000), attempt_count: 5,
       consumed_at: null, user_id: 7,
     });
     await expect(mocks.service.verifyPasswordResetOtp({ phone: '+963900000000', code: '123456' }))
       .rejects.toMatchObject({ response: { code: 'INVALID_OTP' } });
+    expect(mocks.dataSource.query).not.toHaveBeenCalled();
+    expect(mocks.dataSource.transaction).not.toHaveBeenCalled();
   });
 
   it('returns a hashed single-use reset token after OTP success', async () => {
@@ -156,7 +168,7 @@ describe('AuthService password reset', () => {
     });
 
     expect(result).toEqual({ reset_token: 'reset-token' });
-    expect(mocks.transactionOtpRepository.save).toHaveBeenCalledTimes(2);
+    expect(mocks.transactionOtpRepository.save).toHaveBeenCalledOnce();
     expect(mocks.transactionOtpRepository.save).toHaveBeenCalledWith(expect.objectContaining({
       code_hash: 'hash:reset-token',
       user_id: 7,

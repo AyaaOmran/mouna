@@ -1,11 +1,12 @@
-import { Logger, type INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
 import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
+import { SMS_SENDER } from '../../src/modules/identity/auth/sms-sender.provider.js';
 // Requires: NODE_ENV=test, DB_DATABASE ending _test (migrated), Redis running, SMS_PROVIDER=console.
 // Mirror main.ts bootstrap below (prefix, pipe, filter) if it differs.
 const PW = 'Passw0rd!';
@@ -41,11 +42,16 @@ const logout = (access: string, refresh_token: string) =>
     .send({ refresh_token });
 
 beforeAll(async () => {
-  vi.spyOn(Logger.prototype, 'log').mockImplementation((msg: unknown) => {
-    const m = String(msg).match(/(\d{6})\s*$/);
-    if (m) lastCode = m[1];
-  });
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(SMS_SENDER)
+    .useValue({
+      sendOtp: async (_phone: string, message: string) => {
+        const match = message.match(/(?<!\d)(\d{6})(?!\d)/);
+        if (match) lastCode = match[1];
+        return { delivery_mode: 'mock' as const };
+      },
+    })
+    .compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(createValidationPipe());
@@ -95,6 +101,21 @@ describe('register + verify-otp', () => {
     expect(res.body.error.code).toBe('INVALID_OTP');
     await api().post('/api/v1/auth/register/verify-otp').send({ phone, code: '12' }).expect(422);
     await api().post('/api/v1/auth/register/verify-otp').send({ phone: newPhone(), code: '123456' }).expect(400);
+  });
+
+  it('counts three wrong codes and caps phone OTP attempts at five', async () => {
+    const phone = newPhone();
+    await api().post('/api/v1/auth/register').send({ first_name: 'T', last_name: 'U', phone, password: PW, confirm_password: PW, accept_terms: true }).expect(202);
+
+    for (let i = 0; i < 3; i++) {
+      const wrong = lastCode === '000000' ? '111111' : '000000';
+      const res = await api().post('/api/v1/auth/register/verify-otp').send({ phone, code: wrong }).expect(400);
+      expect(res.body.error.code).toBe('INVALID_OTP');
+    }
+
+    const rows = await ds.query<{ attempt_count: number }[]>(`SELECT attempt_count FROM otp_challenges WHERE phone = $1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1`, [phone]);
+    expect(rows[0].attempt_count).toBe(3);
+    expect(rows[0].attempt_count).toBeLessThanOrEqual(5);
   });
 
   it('rejects an expired code', async () => {

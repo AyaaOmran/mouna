@@ -129,6 +129,23 @@ describe('OrderCheckoutService', () => {
     });
   });
 
+  it('rejects explicit scheduling when a ready product disallows scheduling', async () => {
+    const body: CheckoutRequestDto = {
+      order_type: 'regular',
+      items: [{ product_id: 1, quantity: 1 }],
+      address_id: 10,
+      delivery_date: '2026-12-20',
+      delivery_period_id: 4,
+    };
+    await expect(service.resolveCheckout(99, body)).rejects.toMatchObject({
+      response: {
+        code: 'ORDER_VALIDATION_FAILED',
+        details: [{ field: 'delivery_date', code: 'SCHEDULING_NOT_ALLOWED' }],
+      },
+    });
+    expect(deliveryAvailability.isScheduledDeliverySlotAvailable).not.toHaveBeenCalled();
+  });
+
   it('rejects made-to-order cart without scheduling fields', async () => {
     products.loadForCheckoutPreview.mockResolvedValue([madeToOrderSnapshot]);
     const body: CheckoutRequestDto = {

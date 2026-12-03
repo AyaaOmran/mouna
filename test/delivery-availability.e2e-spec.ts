@@ -239,6 +239,15 @@ describeDatabase('Delivery availability (e2e)', () => {
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('returns 422 for non-numeric product_ids', async () => {
+    const res = await request(app!.getHttpServer())
+      .get('/api/v1/delivery/availability')
+      .query({ product_ids: 'abc' })
+      .expect(422);
+
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('returns 422 when more than fifty product_ids are supplied', async () => {
     const res = await request(app!.getHttpServer())
       .get('/api/v1/delivery/availability')

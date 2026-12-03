@@ -4,6 +4,7 @@ import {
   IsDateString,
   IsOptional,
   IsString,
+  Matches,
 } from 'class-validator';
 
 export class DeliveryAvailabilityQueryDto {
@@ -18,6 +19,7 @@ export class DeliveryAvailabilityQueryDto {
     return [value];
   })
   @IsString({ each: true })
+  @Matches(/^[1-9]\d*$/, { each: true })
   @ArrayMaxSize(50)
   product_ids?: string[];
 

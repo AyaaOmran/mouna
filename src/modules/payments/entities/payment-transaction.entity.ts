@@ -61,6 +61,9 @@ export class PaymentTransaction {
   @Column({ type: 'varchar', length: 255, nullable: true })
   gateway_reference!: string | null;
 
+  @Column({ type: 'text', nullable: true, select: false })
+  payment_url!: string | null;
+
   @Column({ type: 'numeric', precision: 10, scale: 2 })
   amount!: string;
 

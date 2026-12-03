@@ -38,6 +38,7 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 |---|---|
 | `SMS_PROVIDER` | Adapter name. Empty means the sender fails closed |
 | `PAYMENT_PROVIDER` | Adapter name. Empty means payment initiation fails closed |
+| `PAYMENT_RETURN_URL` | Optional HTTPS storefront return page. The backend adds `payment_id` and passes the URL to the payment adapter. |
 | `STORAGE_PROVIDER` | Explicitly set `local` or `s3` in production. Defaults to `local` outside production (ADR-026). |
 | `LOCAL_MEDIA_DIRECTORY` | Local adapter root for uploaded media. Defaults to `var/media`. |
 | `MEDIA_DELIVERY_ORIGIN` | Stable base URL serving uploaded product images and Grandma audio. |

@@ -4,7 +4,7 @@ These items are unresolved. Do not invent values for them during implementation.
 
 | Id | Question | Why it matters | Recommendation | Impact |
 |---|---|---|---|---|
-| Q1 | Which payment gateway? | Webhook signatures and `gateway_action` differ by vendor. | Keep `PaymentGateway` and a fake adapter until you name the vendor. | Live payments stay unavailable. |
+| Q1 | Which payment gateway? | Webhook signatures, session expiration and provider reconciliation differ by vendor. | Keep `PaymentGateway` and a fake adapter until a vendor is selected. The hosted checkout URL and browser return ID have a common API contract. | Live payments stay unavailable. |
 | Q2 | Which SMS provider? | OTP delivery cannot leave the lab without one. | Keep `SmsSender`. Fail closed when unset. | Registration SMS does not send. |
 | Q4 | CI provider and host? | CD, backups, and the real pipeline need a host. | Keep the provider-neutral CI document. Do not adopt the scaffold GitHub Actions file until you say so. | No deploy automation. |
 | Q5 | Password minimum length and phone format? | Validation is incomplete. | Require a non-empty password that matches confirmation, and store the phone as verified. Add length and E.164 only after you choose them. | Weak passwords are not additionally rejected. |

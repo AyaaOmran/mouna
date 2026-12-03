@@ -2,6 +2,8 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource, QueryFailedError } from 'typeorm';
+import { ConflictException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { createDataSourceOptions } from '../src/database/database.config.js';
 import dataSource from '../src/database/data-source.js';
 import { CreatePaymentTransactionsAndRefunds1796002000006 } from '../src/database/migrations/1796002000006-CreatePaymentTransactionsAndRefunds.js';
@@ -20,7 +22,15 @@ import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-
 import { Order } from '../src/modules/orders/entities/order.entity.js';
 import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
 import { PaymentTransaction } from '../src/modules/payments/entities/payment-transaction.entity.js';
+import { PaymentFlowService } from '../src/modules/payments/payment-flow.service.js';
+import { PaymentGateway, type PaymentGatewayEvent, type PaymentGatewayRequest } from '../src/modules/payments/payment-gateway.js';
+import { PaymentMethodsService } from '../src/modules/payments/payment-methods.service.js';
+import { PaymentStatusService } from '../src/modules/payments/payment-status.service.js';
 import { Refund } from '../src/modules/payments/entities/refund.entity.js';
+import { SubscriptionPaymentService } from '../src/modules/subscriptions/subscription-payment.service.js';
+import { OrderPaymentService } from '../src/modules/orders/order-payment.service.js';
+import { SubscriptionActivationService } from '../src/modules/subscriptions/subscription-activation.service.js';
+import { NotificationWriter } from '../src/modules/identity/notification-writer.service.js';
 import { SubscriptionPlan } from '../src/modules/subscriptions/entities/subscription-plan.entity.js';
 import { Subscription } from '../src/modules/subscriptions/entities/subscription.entity.js';
 
@@ -251,6 +261,7 @@ describeDatabase('Payments database layer', () => {
       'failure_reason',
       'created_at',
       'updated_at',
+      'payment_url',
     ]);
 
     const refundColumns = await db.query<{ column_name: string }[]>(
@@ -423,6 +434,96 @@ describeDatabase('Payments database layer', () => {
     expect(nullA.gateway_reference).toBeNull();
     expect(nullB.gateway_reference).toBeNull();
     await db.getRepository(PaymentTransaction).delete([first.id, nullA.id, nullB.id]);
+  });
+
+  it('creates and resumes a persisted hosted payment session, clearing it on failure', async () => {
+    await db.getRepository(Subscription).update({ id: subscription.id }, {
+      payment_deadline: new Date(Date.now() + 60_000),
+    });
+    const requests: PaymentGatewayRequest[] = [];
+    let verifiedEvent: PaymentGatewayEvent | null = null;
+    const gateway: PaymentGateway = {
+      async initiate(input) {
+        requests.push(input);
+        return {
+          gatewayReference: `hosted-session-${input.transactionId}`,
+          gatewayAction: { payment_url: `https://gateway.example.test/checkout/${input.transactionId}` },
+        };
+      },
+      async verifyWebhook() {
+        if (!verifiedEvent) throw new Error('test gateway event was not provided');
+        return verifiedEvent;
+      },
+    };
+    const paymentRepository = db.getRepository(PaymentTransaction);
+    const service = new PaymentFlowService(
+      db,
+      paymentRepository,
+      gateway,
+      new PaymentMethodsService(db.getRepository(PaymentMethod)),
+      new PaymentStatusService(paymentRepository, db.getRepository(Refund)),
+      {} as OrderPaymentService,
+      new SubscriptionPaymentService(),
+      {} as SubscriptionActivationService,
+      {} as NotificationWriter,
+      new ConfigService({ PAYMENT_RETURN_URL: 'https://shop.example.test/payment-return?source=checkout' }),
+    );
+
+    const input = { payment_method_id: paymentMethod.id, subscription_id: subscription.id };
+    const first = await service.initiate(customer.id, input);
+    const paymentId = first.body.transaction.id as number;
+    const hostedUrl = `https://gateway.example.test/checkout/${paymentId}`;
+    expect(first.resumed).toBe(false);
+    expect(first.body).toMatchObject({
+      transaction: { id: paymentId, subscription_id: subscription.id, status: 'pending' },
+      payment_url: hostedUrl,
+      gateway_action: { payment_url: hostedUrl },
+    });
+    expect(first.body.transaction).not.toHaveProperty('payment_url');
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.returnUrl).toBe(`https://shop.example.test/payment-return?source=checkout&payment_id=${paymentId}`);
+    expect(await paymentRepository.findOneOrFail({
+      where: { id: paymentId }, select: { id: true, status: true, payment_url: true },
+    })).toMatchObject({ status: 'pending', payment_url: hostedUrl });
+
+    const resumed = await service.initiate(customer.id, input);
+    expect(resumed.resumed).toBe(true);
+    expect(resumed.body.transaction.id).toBe(paymentId);
+    expect(resumed.body.payment_url).toBe(hostedUrl);
+    expect(resumed.body.gateway_action?.payment_url).toBe(hostedUrl);
+    expect(requests).toHaveLength(1);
+
+    verifiedEvent = { gatewayReference: `hosted-session-${paymentId}`, status: 'failed', failureReason: 'declined' };
+    await service.webhook(Buffer.from('{}'), {});
+    expect(await paymentRepository.findOneOrFail({
+      where: { id: paymentId }, select: { id: true, status: true, payment_url: true },
+    })).toMatchObject({ status: 'failed', payment_url: null });
+
+    const retry = await service.initiate(customer.id, input);
+    expect(retry.resumed).toBe(false);
+    expect(retry.body.transaction.id).not.toBe(paymentId);
+    expect(retry.body.transaction.status).toBe('pending');
+    expect(requests).toHaveLength(2);
+
+    const noUrlSubscription = await db.getRepository(Subscription).save({
+      plan_id: plan.id, customer_id: customer.id, address_id: address.id, status: 'pending_payment',
+      start_date: '2026-02-01', subtotal: '50.00', fee_amount: '15.00', total_price: '65.00',
+      payment_deadline: new Date(Date.now() + 60_000),
+    });
+    const lockedPayment = await paymentRepository.save({
+      order_id: null, subscription_id: noUrlSubscription.id, payment_method_id: paymentMethod.id,
+      amount: '65.00', status: 'pending', gateway_reference: `reconcile-${noUrlSubscription.id}`,
+      payment_url: null, failure_reason: null,
+    });
+    await expect(service.initiate(customer.id, {
+      payment_method_id: paymentMethod.id, subscription_id: noUrlSubscription.id,
+    })).rejects.toBeInstanceOf(ConflictException);
+    expect(requests).toHaveLength(2);
+    expect(await paymentRepository.findOneOrFail({
+      where: { id: lockedPayment.id }, select: { id: true, status: true, payment_url: true },
+    })).toMatchObject({ status: 'pending', payment_url: null });
+    await paymentRepository.delete(lockedPayment.id);
+    await db.getRepository(Subscription).delete(noUrlSubscription.id);
   });
 
   it('rejects invalid payment transaction status enum values', async () => {

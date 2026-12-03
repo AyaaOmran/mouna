@@ -113,6 +113,7 @@ Add the same check to `Refund`.
 `payment_transactions`:
 
 - `gateway_reference`: `varchar(255)`, nullable. A standard PostgreSQL `UNIQUE` constraint on `gateway_reference` (`UQ_payment_transactions_gateway_reference`); multiple `NULL` values are allowed.
+- `payment_url`: nullable `text` used to resume a pending hosted checkout. Excluded from default selects and cleared when a verified webhook records a terminal state.
 - `amount`: `numeric(10,2)` NOT NULL. No positive-amount CHECK on the table; amount rules stay in application logic.
 - No extra indexes beyond primary and unique keys on this cluster.
 - No database constraint that allows only one `succeeded` transaction per parent; that rule is application-level (409).

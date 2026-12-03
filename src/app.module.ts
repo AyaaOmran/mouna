@@ -35,6 +35,7 @@ const environmentSchema = databaseJoiSchema
       then: Joi.required(),
     }),
     PAYMENT_PROVIDER: Joi.string().valid('unconfigured', 'mock').default('unconfigured'),
+    PAYMENT_RETURN_URL: Joi.string().uri({ scheme: ['https'] }).optional(),
     MOCK_PAYMENT_SECRET: Joi.string().min(32).when('PAYMENT_PROVIDER', {
       is: 'mock',
       then: Joi.required(),

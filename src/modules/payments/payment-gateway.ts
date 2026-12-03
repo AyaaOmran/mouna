@@ -4,11 +4,14 @@ export type PaymentGatewayRequest = {
   transactionId: number;
   amount: string;
   paymentMethodId: number;
+  returnUrl?: string;
 };
+
+export type PaymentGatewayAction = Record<string, unknown> & { payment_url?: string };
 
 export type PaymentGatewayInitiation = {
   gatewayReference: string | null;
-  gatewayAction: Record<string, unknown> | null;
+  gatewayAction: PaymentGatewayAction | null;
 };
 
 export type PaymentGatewayEvent = {

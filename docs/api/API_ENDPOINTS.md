@@ -1,6 +1,8 @@
 # API endpoints
 
-The working contract is [swagger.yaml](swagger.yaml), OpenAPI 3.0.3, contract version 3.4.0. It is the source for every path, method, request schema, response schema, and permission key that the agent implements.
+The working contract is [swagger.yaml](swagger.yaml), OpenAPI 3.0.3, contract version 3.5.0. It is the source for every path, method, request schema, response schema, and permission key that the agent implements.
+
+Version 3.5.0 defines `payment_url` on `POST /payments` and HTTP 200 when a pending hosted checkout is resumed.
 
 Version 3.4.0 documents that image upload is available with either `products.create_edit` or `subscriptions.manage_plans`.
 

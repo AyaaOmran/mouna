@@ -39,6 +39,8 @@ An unpaid `pending` cash order moves to `confirmed` / `unpaid` when approved by 
 
 A failed attempt leaves the order `pending` / `unpaid`. The customer may start another transaction. There is no order payment deadline and no expiry.
 
+A pending hosted payment with a stored URL can be resumed for the same method and amount. Resuming keeps the existing transaction and status.
+
 ### Event
 
 `pending` / `unpaid` → payment success sets `payment_status = paid` and automatically moves the order to `confirmed` (`confirmed` / `paid`, writing `OrderStatusHistory` with `changed_by = null`) → `preparing` → `ready` → `out_for_delivery` → `delivered`

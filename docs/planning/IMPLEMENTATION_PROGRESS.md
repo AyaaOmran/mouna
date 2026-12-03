@@ -1,5 +1,11 @@
 # Implementation progress
 
+## Hosted checkout and pending payment resume
+
+- Defined `payment_url` and `gateway_action.payment_url` for hosted checkout. The adapter receives the server-configured `PAYMENT_RETURN_URL` with `payment_id`. The return page reads the transaction status from the existing customer-owned GET endpoint, while the verified webhook controls payment state.
+- Added migration `1796002000012` for the pending session URL. Repeating the same eligible request returns HTTP 200 with the existing transaction and URL. Initial requests still return HTTP 201. Verified failure allows a new attempt. Uncertain pending attempts and legacy rows without a URL require gateway reconciliation. Live gateway selection and the storefront return route remain deployment inputs.
+- Luna verification passed `npm.cmd run build` and `npm.cmd run api:lint` (53 warnings). `npm.cmd exec vitest run src/modules/payments/payment-gateway.spec.ts src/modules/payments/mock-payment-gateway.spec.ts` passed 9 tests. `npm.cmd exec vitest run test/payments-database.integration.spec.ts` passed 10 tests on an isolated local `_test` database. All 24 migrations applied and TypeORM reported no drift. The new integration case covers persistence, the server return URL, resuming without a new gateway session, verified failure and retry, and pending attempts without a URL. The Redis-backed subscription HTTP suite could not run because no local Redis instance was reachable.
+
 ## 2026-12-03 — Gifts: shipping gift checkout
 
 - Authority: `docs/features/gifts.md` §9; `docs/features/shipping.md` §5; `docs/api/swagger.yaml` `GiftDetailInput`.
@@ -682,3 +688,17 @@
   - `npm.cmd test -- test/reports --maxWorkers=1` — 7/7 passed.
   - `vitest e2e test/reports/reports.e2e-spec.ts on mouna_test` — 5/5 passed.
 - Remaining: None; Dashboard and Reports are Verified.
+
+## 2026-12-03 — Payment hosted-session resume and local verification
+
+- Applied migration `AddPaymentSessionUrl1796002000012` to local `mouna_dev` and `mouna_test`; `migration:show` confirmed all 24 migrations are applied in each database. This was a local migration only; no remote deployment was changed.
+- Verification after cleanup of an unused import:
+  - `npm.cmd run test -- --maxWorkers=1 --no-file-parallelism --reporter=dot` — passed, 698/698 tests across 88 files on a fresh disposable local `_test` database; database was dropped afterward.
+  - `npm.cmd run test:migrations -- --reporter=dot` — passed, 14/14.
+  - `npm.cmd run build` — passed.
+  - `npm.cmd run lint` — passed with existing warnings; no warning remains for the changed payment service.
+  - `npm.cmd run api:lint` — passed with 53 warnings.
+  - `npm.cmd run db:test:migration:check` — passed; no schema drift.
+  - `git diff --check` — passed.
+- The E2E suite could not complete because Redis at `localhost:6379` is unavailable; Docker is also unavailable. No E2E pass is claimed.
+- Payments remains In Progress until Redis-backed E2E verification and a real gateway/provider redirect and reconciliation are available.

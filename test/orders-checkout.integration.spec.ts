@@ -223,6 +223,157 @@ describeDatabase('Orders checkout integration', () => {
     }
   });
 
+  it('rejects made-to-order preview without scheduling fields', async () => {
+    const madeToOrder = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `mto-no-schedule-${Date.now()}`,
+      price: '30.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'made_to_order',
+      lead_time_days: 2,
+      stock: null,
+      allow_scheduling: true,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
+
+    try {
+      await expect(
+        ordersService.preview(customer.id, {
+          order_type: 'regular',
+          items: [{ product_id: madeToOrder.id, quantity: 1 }],
+          address_id: address.id,
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'ORDER_VALIDATION_FAILED',
+          details: [{ field: 'delivery_date', code: 'SCHEDULING_REQUIRED' }],
+        },
+      });
+    } finally {
+      await db.getRepository(Product).delete(madeToOrder.id);
+    }
+  });
+
+  it('rejects made-to-order create without scheduling fields', async () => {
+    const madeToOrder = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `mto-no-schedule-create-${Date.now()}`,
+      price: '30.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'made_to_order',
+      lead_time_days: 2,
+      stock: null,
+      allow_scheduling: true,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
+
+    try {
+      await expect(
+        ordersService.create(customer.id, {
+          order_type: 'regular',
+          items: [{ product_id: madeToOrder.id, quantity: 1 }],
+          address_id: address.id,
+          payment_method_id: cashMethod.id,
+          expected_total_amount: 1,
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'ORDER_VALIDATION_FAILED',
+          details: [{ field: 'delivery_date', code: 'SCHEDULING_REQUIRED' }],
+        },
+      });
+    } finally {
+      await db.getRepository(Product).delete(madeToOrder.id);
+    }
+  });
+
+  it('previews and creates made-to-order order when scheduling is supplied', async () => {
+    const madeToOrder = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `mto-scheduled-${Date.now()}`,
+      price: '35.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'made_to_order',
+      lead_time_days: 2,
+      stock: null,
+      allow_scheduling: true,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
+
+    const availability = new DeliveryAvailabilityService(
+      db.getRepository(DeliveryPeriod),
+      db.getRepository(DeliverySetting),
+      new ProductLeadTimeResolver(db.getRepository(Product)),
+    );
+    const slot = await availability.getAvailabilityForMaxLeadTime(2, {
+      product_ids: [String(madeToOrder.id)],
+    });
+    if (!slot.earliest) {
+      await db.getRepository(Product).delete(madeToOrder.id);
+      throw new Error('no deliverable slot for made-to-order integration test');
+    }
+
+    const schedule = {
+      delivery_date: slot.earliest.date,
+      delivery_period_id: Number(slot.earliest.delivery_period.id),
+    };
+
+    let createdOrderId: number | undefined;
+
+    try {
+      const preview = await ordersService.preview(customer.id, {
+        order_type: 'regular',
+        items: [{ product_id: madeToOrder.id, quantity: 1 }],
+        address_id: address.id,
+        ...schedule,
+      });
+
+      expect(preview.scheduling_required).toBe(true);
+      expect(preview.is_scheduled).toBe(true);
+      expect(preview.delivery_date).toBe(schedule.delivery_date);
+
+      const created = await ordersService.create(customer.id, {
+        order_type: 'regular',
+        items: [{ product_id: madeToOrder.id, quantity: 1 }],
+        address_id: address.id,
+        ...schedule,
+        payment_method_id: cashMethod.id,
+        expected_total_amount: preview.total_amount,
+      });
+
+      createdOrderId = Number(created.body.id);
+
+      expect(created.body.is_scheduled).toBe(true);
+      expect(created.body.delivery_date).toBe(schedule.delivery_date);
+
+      const orderRow = await db.getRepository(Order).findOneBy({
+        id: createdOrderId,
+      });
+      expect(orderRow?.inventory_held).toBe(false);
+    } finally {
+      if (createdOrderId !== undefined) {
+        await db.query(`DELETE FROM order_status_histories WHERE order_id = $1`, [
+          createdOrderId,
+        ]);
+        await db.query(`DELETE FROM order_items WHERE order_id = $1`, [createdOrderId]);
+        await db.query(`DELETE FROM orders WHERE id = $1`, [createdOrderId]);
+      }
+      await db.getRepository(Product).delete(madeToOrder.id);
+    }
+  });
+
   it('creates order rows and reserves stock atomically', async () => {
     const preview = await ordersService.preview(customer.id, {
       order_type: 'regular',

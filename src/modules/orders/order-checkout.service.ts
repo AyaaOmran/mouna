@@ -280,6 +280,15 @@ export class OrderCheckoutService {
     }
 
     if (input.order_type === 'regular') {
+      if (schedulingRequired && !hasDeliveryDate && !hasDeliveryPeriod) {
+        orderValidationFailed([
+          {
+            field: 'delivery_date',
+            code: 'SCHEDULING_REQUIRED',
+            message: 'يجب اختيار تاريخ التوصيل وفترة التوصيل لمنتجات تُحضَّر عند الطلب',
+          },
+        ]);
+      }
       if (hasDeliveryDate && hasDeliveryPeriod) {
         if (
           snapshots.some(

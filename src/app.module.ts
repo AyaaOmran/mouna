@@ -33,7 +33,9 @@ export const environmentSchema = databaseJoiSchema
     SMS_FALLBACK: Joi.string().valid('mock').allow('').optional(),
     OTP_DEMO_CODE: Joi.string().pattern(/^\d{6}$/).allow('').optional(),
     SMS_TIMEOUT_MS: Joi.number().integer().min(1).allow('').optional(),
+
     PAYMENT_PROVIDER: Joi.string().valid('unconfigured', 'mock').default('unconfigured'),
+    PAYMENT_RETURN_URL: Joi.string().uri({ scheme: ['https'] }).optional(),
     MOCK_PAYMENT_SECRET: Joi.string().min(32).when('PAYMENT_PROVIDER', {
       is: 'mock',
       then: Joi.required(),
@@ -43,7 +45,11 @@ export const environmentSchema = databaseJoiSchema
       is: 'ultramsg',
       then: Joi.required(),
     }),
-    STORAGE_PROVIDER: Joi.string().valid('local', 's3').default('local'),
+    STORAGE_PROVIDER: Joi.string().valid('local', 's3').when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.string().default('local'),
+    }),
     LOCAL_MEDIA_DIRECTORY: Joi.string().default('var/media'),
     MEDIA_DELIVERY_ORIGIN: Joi.string()
       .uri({ scheme: ['http', 'https'] })
@@ -65,8 +71,8 @@ export const environmentSchema = databaseJoiSchema
       if (environment.OTP_DEMO_CODE) return helpers.error('any.invalid');
       const mediaUrl = new URL(environment.MEDIA_DELIVERY_ORIGIN);
       if (
-        environment.STORAGE_PROVIDER !== 's3' ||
-        ['localhost', '127.0.0.1', '::1'].includes(mediaUrl.hostname)
+        ['localhost', '127.0.0.1', '[::1]'].includes(mediaUrl.hostname) ||
+        (environment.STORAGE_PROVIDER === 'local' && mediaUrl.protocol !== 'https:')
       ) {
         return helpers.error('any.invalid');
       }

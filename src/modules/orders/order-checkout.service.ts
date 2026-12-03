@@ -280,13 +280,17 @@ export class OrderCheckoutService {
     }
 
     if (input.order_type === 'regular') {
+      if (schedulingRequired && !hasDeliveryDate && !hasDeliveryPeriod) {
+        orderValidationFailed([
+          {
+            field: 'delivery_date',
+            code: 'SCHEDULING_REQUIRED',
+            message: 'يجب اختيار تاريخ التوصيل وفترة التوصيل لمنتجات تُحضَّر عند الطلب',
+          },
+        ]);
+      }
       if (hasDeliveryDate && hasDeliveryPeriod) {
-        if (
-          snapshots.some(
-            (product) =>
-              product.fulfillment_type === 'made_to_order' && !product.allow_scheduling,
-          )
-        ) {
+        if (snapshots.some((product) => !product.allow_scheduling)) {
           orderValidationFailed([
             {
               field: 'delivery_date',
@@ -403,10 +407,16 @@ export class OrderCheckoutService {
       giftDetail:
         isGift && input.gift
           ? {
-              recipient_name: input.gift.recipient_name ?? null,
-              recipient_phone: input.gift.recipient_phone ?? null,
-              recipient_delivery_zone_id: input.gift.recipient_delivery_zone_id ?? null,
-              recipient_address: input.gift.recipient_address ?? null,
+              recipient_name:
+                input.order_type === 'shipping' ? null : (input.gift.recipient_name ?? null),
+              recipient_phone:
+                input.order_type === 'shipping' ? null : (input.gift.recipient_phone ?? null),
+              recipient_delivery_zone_id:
+                input.order_type === 'shipping'
+                  ? null
+                  : (input.gift.recipient_delivery_zone_id ?? null),
+              recipient_address:
+                input.order_type === 'shipping' ? null : (input.gift.recipient_address ?? null),
               wrapping_type: input.gift.wrapping_type,
               card_message: input.gift.card_message ?? null,
               sender_name: input.gift.sender_name ?? null,
@@ -433,8 +443,8 @@ export class OrderCheckoutService {
       if (input.address_id != null || input.delivery_date || input.delivery_period_id != null) {
         reject.push({ field: 'address_id', code: 'ORDER_VALIDATION_FAILED', message: 'حقول التوصيل المحلي غير مقبولة لطلب الشحن' });
       }
-      if (isGift || input.gift) {
-        reject.push({ field: 'is_gift', code: 'GIFT_NOT_ALLOWED', message: 'الهدية غير متاحة لطلب الشحن' });
+      if (input.gift) {
+        this.rejectShippingGiftLocalRecipientFields(input.gift, reject);
       }
     } else {
       if (!input.event) {
@@ -452,6 +462,29 @@ export class OrderCheckoutService {
     }
     if (reject.length) {
       orderValidationFailed(reject);
+    }
+  }
+
+  private rejectShippingGiftLocalRecipientFields(
+    gift: NonNullable<CheckoutRequestDto['gift']>,
+    reject: OrderValidationDetail[],
+  ): void {
+    const message = 'حقول مستلم الهدية المحلية غير مقبولة لطلب الشحن';
+    if (gift.recipient_name != null && gift.recipient_name !== '') {
+      reject.push({ field: 'gift.recipient_name', code: 'ORDER_VALIDATION_FAILED', message });
+    }
+    if (gift.recipient_phone != null && gift.recipient_phone !== '') {
+      reject.push({ field: 'gift.recipient_phone', code: 'ORDER_VALIDATION_FAILED', message });
+    }
+    if (gift.recipient_delivery_zone_id != null) {
+      reject.push({
+        field: 'gift.recipient_delivery_zone_id',
+        code: 'ORDER_VALIDATION_FAILED',
+        message,
+      });
+    }
+    if (gift.recipient_address != null && gift.recipient_address !== '') {
+      reject.push({ field: 'gift.recipient_address', code: 'ORDER_VALIDATION_FAILED', message });
     }
   }
 

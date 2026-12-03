@@ -280,6 +280,8 @@ Rules:
 
 **Decision:** `GET /me` will return the assigned permission keys for an admin. A super admin has all admin capabilities by role. Authorization checks current assignments on every request, so permission changes take effect on the next request; the dashboard refetches `/me` on entry and after a `403`. Production images and audio use Amazon S3 through the storage port; local disk is a development adapter. Product images allow JPEG/PNG/WebP up to 5 MiB; grandma voice recordings allow MP3/M4A up to 20 MiB. Server-side upload validation checks size and file content and creates the storage name. A box product keeps its optional `voice_message_id` to select a recording; the QR encodes a public voice-page URL containing `VoiceMessage.uuid`. The backend generates that URL and a printable QR image on demand. The QR image is not stored in the database. The voice recording is not related to an order.
 
+**Storage amendment, 3 December 2026.** A single-host production deployment may explicitly select `local` with a persistent writable media directory and a public HTTPS delivery URL. Deployments can also select `s3` through the same storage port. PostgreSQL stores the generated URL for either provider.
+
 **Consequences:** The OpenAPI contract now defines `/me` permissions, separate admin image/audio uploads, a public voice URL, and a printable QR download. Implement them before the frontend integrates them. Configure stable media delivery and the public website origin at deployment. No schema migration is required for these decisions. Feature status remains below Verified until implementation and required tests pass.
 
 ## ADR-027 Subscription plan box link and contents

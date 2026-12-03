@@ -1,12 +1,13 @@
-import { BadRequestException, Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { BadRequestException, Body, Controller, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsInt, Max, Min, ValidateIf } from 'class-validator';
 import type { RawBodyRequest } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { adminActor } from '../identity/activity-log.service.js';
+import { PAYMENT_TRANSACTION_STATUSES } from './enums/payment-transaction-status.enum.js';
 import { PaymentFlowService } from './payment-flow.service.js';
 
 function parseId(value: unknown): unknown {
@@ -19,14 +20,43 @@ class PaymentInput {
   @ApiPropertyOptional() @ValidateIf((_object, value: unknown) => value !== undefined) @Transform(({ obj }) => parseId((obj as Record<string, unknown>).subscription_id)) @IsInt() @Min(1) @Max(2147483647) subscription_id?: number;
 }
 
+class PaymentInitiationResponse {
+  @ApiProperty({
+    type: 'object',
+    required: ['id', 'status'],
+    properties: {
+      id: { type: 'integer' },
+      status: { type: 'string', enum: [...PAYMENT_TRANSACTION_STATUSES] },
+    },
+    additionalProperties: true,
+  })
+  transaction!: object;
+
+  @ApiProperty({ type: 'string', format: 'uri', nullable: true })
+  payment_url!: string | null;
+
+  @ApiProperty({
+    type: 'object',
+    nullable: true,
+    properties: { payment_url: { type: 'string', format: 'uri' } },
+    additionalProperties: true,
+  })
+  gateway_action!: Record<string, unknown> | null;
+}
+
 @ApiTags('Payments')
 @Controller('payments')
 export class PaymentFlowController {
   constructor(private readonly payments: PaymentFlowService) {}
 
   @Post() @Roles('customer') @ApiBearerAuth() @ApiOperation({ operationId: 'createPayment' })
-  initiate(@Body() input: PaymentInput, @Req() request: Request) {
-    return this.payments.initiate(adminActor(request).id, input);
+  @Header('Cache-Control', 'no-store')
+  @ApiCreatedResponse({ type: PaymentInitiationResponse, description: 'Payment transaction created.' })
+  @ApiOkResponse({ type: PaymentInitiationResponse, description: 'Existing pending payment session resumed.' })
+  async initiate(@Body() input: PaymentInput, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const result = await this.payments.initiate(adminActor(request).id, input);
+    response.status(result.resumed ? 200 : 201);
+    return result.body;
   }
 
   @Post('webhook') @Public() @HttpCode(200) @ApiOperation({ operationId: 'paymentWebhook' })

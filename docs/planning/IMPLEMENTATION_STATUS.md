@@ -11,8 +11,8 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Notifications | Implemented | HTTP and unit coverage added; database/full HTTP verification remains pending. Verified status requires executed PostgreSQL and HTTP suites. |
 
 | Public catalog | Verified | Public settings, product list and detail, filters and ranking passed PostgreSQL and HTTP tests. Item review submission remains Feature F work. |
-| Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |
-| Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
+| Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Local production audio delivery requires a persistent media mount and HTTPS readback after deployment. |
+| Products and boxes | Implemented | Product shipping uses the stored category flag. Local production image delivery requires a persistent media mount and HTTPS readback after deployment. |
 | Categories and seasons | Verified | Cooked-food shipping protection and category/season operations passed local PostgreSQL and HTTP verification. Migration 0011 is applied to `mouna_test`. |
 | Cart boundary | Not Started | |
 | Orders and scheduling | In Progress | Customer checkout, list, detail, and cancel exist. Admin list, detail, `PATCH /admin/orders/{orderId}` (delivery note and cash paid), approve, reject, `POST /admin/orders/{orderId}/status`, `PUT /admin/orders/{orderId}/shipment`, `POST /admin/orders/{orderId}/cancel`, and `POST /admin/orders/{orderId}/refunds` are implemented. Socket.IO is not. Not **Verified**. |
@@ -20,7 +20,7 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Event orders | Not Started | |
 | Gifts | Not Started | |
 | Reviews | Verified | Required unit, PostgreSQL and HTTP checks passed, including the merged delivery-to-review flow. |
-| Payments and refunds | In Progress | Payment initiation, status, verified webhook, subscription refunds, and admin order refund recording are implemented with a development/test mock and tests passed. Real provider integration remains pending. |
+| Payments and refunds | In Progress | Hosted checkout response and pending-session resume are implemented alongside status, signed webhooks and refunds. Local unit/integration and migration checks passed on 2026-12-03; Redis-backed E2E could not run because Redis/Docker are unavailable. Live redirect, session expiry and reconciliation require a gateway. |
 | Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
 | Delivery reference data | Implemented | Public reference GETs including product-aware availability. The persisted-product lead-time HTTP case passed on `mouna_test`. |
 | Dashboard | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. "Preparation approaching" uses the 7-day default in Q16. |

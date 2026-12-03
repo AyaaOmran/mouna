@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { NotificationWriter } from '../identity/notification-writer.service.js';
 import { OrderPaymentService } from '../orders/order-payment.service.js';
 import { SubscriptionActivationService } from '../subscriptions/subscription-activation.service.js';
@@ -31,6 +32,7 @@ export class PaymentFlowService {
     private readonly subscriptions: SubscriptionPaymentService,
     private readonly activation: SubscriptionActivationService,
     private readonly notifications: NotificationWriter,
+    private readonly config: ConfigService,
   ) {}
 
   async initiate(customerId: number, input: CreatePayment) {
@@ -43,7 +45,7 @@ export class PaymentFlowService {
       throw new ServiceUnavailableException({ code: 'PAYMENT_PROVIDER_UNAVAILABLE', message: 'خدمة الدفع الإلكتروني غير متاحة حالياً' });
     }
 
-    const payment = await this.dataSource.transaction(async (manager) => {
+    const { payment, resumed } = await this.dataSource.transaction(async (manager) => {
       const parent = hasOrder
         ? await this.orders.lockForCustomer(manager, input.order_id!, customerId)
         : await this.subscriptions.lockForCustomer(manager, input.subscription_id!, customerId);
@@ -55,30 +57,76 @@ export class PaymentFlowService {
       }
       const repository = manager.getRepository(PaymentTransaction);
       const parentFilter = hasOrder ? { order_id: input.order_id! } : { subscription_id: input.subscription_id! };
-      if (await repository.existsBy({ ...parentFilter, status: In(['pending', 'succeeded']) })) {
+      if (await repository.existsBy({ ...parentFilter, status: 'succeeded' })) {
         throw new ConflictException({ code: 'CONFLICT', message: 'توجد عملية دفع قائمة أو مكتملة' });
       }
-      return repository.save(repository.create({
+      const pending = await repository.findOne({
+        where: { ...parentFilter, status: 'pending' },
+        select: { id: true, payment_method_id: true, amount: true, payment_url: true },
+      });
+      if (pending) {
+        if (pending.payment_url && pending.payment_method_id === method.id && cents(pending.amount) === cents(amount)) {
+          return { payment: pending, resumed: true };
+        }
+        throw new ConflictException({ code: 'CONFLICT', message: 'توجد عملية دفع قيد المعالجة' });
+      }
+      const payment = await repository.save(repository.create({
         order_id: input.order_id ?? null, subscription_id: input.subscription_id ?? null,
         payment_method_id: method.id, amount, status: 'pending', gateway_reference: null, failure_reason: null,
       }));
+      return { payment, resumed: false };
     });
+
+    if (resumed) {
+      return { resumed, body: await this.initiationResponse(payment.id, customerId, payment.payment_url, null) };
+    }
 
     let initiation;
     try {
-      initiation = await this.gateway.initiate({ transactionId: payment.id, amount: payment.amount, paymentMethodId: payment.payment_method_id });
+      const configuredReturnUrl = this.config.get<string>('PAYMENT_RETURN_URL');
+      const returnUrl = configuredReturnUrl ? new URL(configuredReturnUrl) : undefined;
+      returnUrl?.searchParams.set('payment_id', String(payment.id));
+      initiation = await this.gateway.initiate({
+        transactionId: payment.id,
+        amount: payment.amount,
+        paymentMethodId: payment.payment_method_id,
+        ...(returnUrl && { returnUrl: returnUrl.href }),
+      });
     } catch {
       // The provider may have accepted the request; keep the transaction pending for reconciliation.
       throw new ServiceUnavailableException({ code: 'PAYMENT_PROVIDER_UNAVAILABLE', message: 'تعذر بدء الدفع الإلكتروني' });
     }
+    const { payment_url: gatewayPaymentUrl, ...action } = initiation.gatewayAction ?? {};
+    const url = gatewayPaymentUrl && URL.canParse(gatewayPaymentUrl) ? new URL(gatewayPaymentUrl) : null;
+    const paymentUrl = initiation.gatewayReference && url?.protocol === 'https:' && !url.username && !url.password
+      ? gatewayPaymentUrl ?? null : null;
     if (initiation.gatewayReference) {
-      await this.payments.update({ id: payment.id, status: 'pending' }, { gateway_reference: initiation.gatewayReference });
+      await this.payments.update({ id: payment.id, status: 'pending' }, {
+        gateway_reference: initiation.gatewayReference,
+        payment_url: paymentUrl,
+      });
+    }
+    if (gatewayPaymentUrl !== undefined && paymentUrl === null) {
+      throw new ServiceUnavailableException({ code: 'PAYMENT_PROVIDER_UNAVAILABLE', message: 'رابط الدفع غير متاح حالياً' });
     }
     if (this.gateway instanceof MockPaymentGateway && initiation.gatewayReference) {
       const simulated = this.gateway.signedSuccess(initiation.gatewayReference);
       await this.webhook(simulated.rawBody, simulated.headers);
     }
-    return { transaction: await this.status.getForCustomer(payment.id, customerId), gateway_action: initiation.gatewayAction };
+    return {
+      resumed,
+      body: await this.initiationResponse(payment.id, customerId, paymentUrl, initiation.gatewayAction ? action : null),
+    };
+  }
+
+  private async initiationResponse(paymentId: number, customerId: number, url: string | null, action: Record<string, unknown> | null) {
+    const transaction = await this.status.getForCustomer(paymentId, customerId);
+    const paymentUrl = transaction.status === 'pending' ? url : null;
+    return {
+      transaction,
+      payment_url: paymentUrl,
+      gateway_action: paymentUrl ? { ...action, payment_url: paymentUrl } : action,
+    };
   }
 
   async webhook(rawBody: Buffer, headers: Readonly<Record<string, string | string[] | undefined>>): Promise<void> {
@@ -107,6 +155,7 @@ export class PaymentFlowService {
         }
       }
       payment.status = event.status;
+      payment.payment_url = null;
       payment.failure_reason = event.status === 'failed' ? event.failureReason ?? null : null;
       await repository.save(payment);
       if (event.status === 'succeeded' && order) await this.orders.confirmPaid(manager, order);

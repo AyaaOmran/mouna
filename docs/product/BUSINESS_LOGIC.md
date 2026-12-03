@@ -38,7 +38,7 @@ The customer address book allows at most **5 active saved addresses** per custom
 - Local orders use an active delivery zone with its fixed `fee`. Shipping orders use an active country with its fixed `fee`.
 - A gift is rejected on an event order.
 - A scheduled order's date is at or after `today + the longest lead_time_days` in the order, and the chosen period is deliverable under the fixed rule in ADR-021. There is no holiday check and no capacity check.
-- Scheduling fields are pairwise: provide both `delivery_date` and `delivery_period_id` or neither. Providing only one returns `422 ORDER_VALIDATION_FAILED`. The backend derives `is_scheduled`; clients do not send it.
+- Scheduling fields are pairwise: provide both `delivery_date` and `delivery_period_id` or neither. Providing only one returns `422 ORDER_VALIDATION_FAILED` with `SCHEDULING_INCOMPLETE`. Any cart with a `made_to_order` item requires both scheduling fields (`SCHEDULING_REQUIRED` when both are omitted). Ready-only carts with neither field get the nearest deliverable slot (ADR-021). The backend derives `is_scheduled`; clients do not send it.
 
 Preview creates nothing and reserves nothing.
 

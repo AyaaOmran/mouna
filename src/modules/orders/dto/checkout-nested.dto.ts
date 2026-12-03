@@ -1,11 +1,13 @@
 import {
   IsBoolean,
+  IsDateString,
   IsEnum,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
   Length,
+  Matches,
   MaxLength,
   Min,
   MinLength,
@@ -86,7 +88,8 @@ export class ShippingDetailInputDto {
   @MaxLength(500)
   recipient_address!: string;
 
-  @IsString()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
   preferred_send_date!: string;
 
   @IsOptional()

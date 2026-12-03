@@ -223,6 +223,157 @@ describeDatabase('Orders checkout integration', () => {
     }
   });
 
+  it('rejects made-to-order preview without scheduling fields', async () => {
+    const madeToOrder = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `mto-no-schedule-${Date.now()}`,
+      price: '30.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'made_to_order',
+      lead_time_days: 2,
+      stock: null,
+      allow_scheduling: true,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
+
+    try {
+      await expect(
+        ordersService.preview(customer.id, {
+          order_type: 'regular',
+          items: [{ product_id: madeToOrder.id, quantity: 1 }],
+          address_id: address.id,
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'ORDER_VALIDATION_FAILED',
+          details: [{ field: 'delivery_date', code: 'SCHEDULING_REQUIRED' }],
+        },
+      });
+    } finally {
+      await db.getRepository(Product).delete(madeToOrder.id);
+    }
+  });
+
+  it('rejects made-to-order create without scheduling fields', async () => {
+    const madeToOrder = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `mto-no-schedule-create-${Date.now()}`,
+      price: '30.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'made_to_order',
+      lead_time_days: 2,
+      stock: null,
+      allow_scheduling: true,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
+
+    try {
+      await expect(
+        ordersService.create(customer.id, {
+          order_type: 'regular',
+          items: [{ product_id: madeToOrder.id, quantity: 1 }],
+          address_id: address.id,
+          payment_method_id: cashMethod.id,
+          expected_total_amount: 1,
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'ORDER_VALIDATION_FAILED',
+          details: [{ field: 'delivery_date', code: 'SCHEDULING_REQUIRED' }],
+        },
+      });
+    } finally {
+      await db.getRepository(Product).delete(madeToOrder.id);
+    }
+  });
+
+  it('previews and creates made-to-order order when scheduling is supplied', async () => {
+    const madeToOrder = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `mto-scheduled-${Date.now()}`,
+      price: '35.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'made_to_order',
+      lead_time_days: 2,
+      stock: null,
+      allow_scheduling: true,
+      channel_regular: true,
+      channel_shipping: false,
+      channel_event: false,
+    });
+
+    const availability = new DeliveryAvailabilityService(
+      db.getRepository(DeliveryPeriod),
+      db.getRepository(DeliverySetting),
+      new ProductLeadTimeResolver(db.getRepository(Product)),
+    );
+    const slot = await availability.getAvailabilityForMaxLeadTime(2, {
+      product_ids: [String(madeToOrder.id)],
+    });
+    if (!slot.earliest) {
+      await db.getRepository(Product).delete(madeToOrder.id);
+      throw new Error('no deliverable slot for made-to-order integration test');
+    }
+
+    const schedule = {
+      delivery_date: slot.earliest.date,
+      delivery_period_id: Number(slot.earliest.delivery_period.id),
+    };
+
+    let createdOrderId: number | undefined;
+
+    try {
+      const preview = await ordersService.preview(customer.id, {
+        order_type: 'regular',
+        items: [{ product_id: madeToOrder.id, quantity: 1 }],
+        address_id: address.id,
+        ...schedule,
+      });
+
+      expect(preview.scheduling_required).toBe(true);
+      expect(preview.is_scheduled).toBe(true);
+      expect(preview.delivery_date).toBe(schedule.delivery_date);
+
+      const created = await ordersService.create(customer.id, {
+        order_type: 'regular',
+        items: [{ product_id: madeToOrder.id, quantity: 1 }],
+        address_id: address.id,
+        ...schedule,
+        payment_method_id: cashMethod.id,
+        expected_total_amount: preview.total_amount,
+      });
+
+      createdOrderId = Number(created.body.id);
+
+      expect(created.body.is_scheduled).toBe(true);
+      expect(created.body.delivery_date).toBe(schedule.delivery_date);
+
+      const orderRow = await db.getRepository(Order).findOneBy({
+        id: createdOrderId,
+      });
+      expect(orderRow?.inventory_held).toBe(false);
+    } finally {
+      if (createdOrderId !== undefined) {
+        await db.query(`DELETE FROM order_status_histories WHERE order_id = $1`, [
+          createdOrderId,
+        ]);
+        await db.query(`DELETE FROM order_items WHERE order_id = $1`, [createdOrderId]);
+        await db.query(`DELETE FROM orders WHERE id = $1`, [createdOrderId]);
+      }
+      await db.getRepository(Product).delete(madeToOrder.id);
+    }
+  });
+
   it('creates order rows and reserves stock atomically', async () => {
     const preview = await ordersService.preview(customer.id, {
       order_type: 'regular',
@@ -396,6 +547,87 @@ describeDatabase('Orders checkout integration', () => {
       where: { order_id: orderId, status: 'cancelled' },
     });
     expect(histories).toHaveLength(1);
+  });
+
+  it('persists a shipping gift with local recipient fields null on gift detail', async () => {
+    const country = await db.getRepository(ShippingCountry).save({
+      name: `checkout-country-${Date.now()}`,
+      fee: '9.00',
+      isActive: true,
+    });
+    const electronic = await db.getRepository(PaymentMethod).save({
+      name: `card-${Date.now()}`,
+      type: 'electronic',
+      isActive: true,
+    });
+    const shippingProduct = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `shipping-gift-${Date.now()}`,
+      price: '11.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'ready',
+      stock: '3',
+      allow_scheduling: false,
+      channel_regular: false,
+      channel_shipping: true,
+      channel_event: false,
+    });
+
+    const shipping = {
+      shipping_country_id: country.id,
+      recipient_city: 'بيروت',
+      recipient_name: 'ليلى',
+      recipient_phone: '+96171111111',
+      recipient_address: 'حي الأشرفية',
+      preferred_send_date: '2026-06-01',
+    };
+
+    const preview = await ordersService.preview(customer.id, {
+      order_type: 'shipping',
+      is_gift: true,
+      items: [{ product_id: shippingProduct.id, quantity: 1 }],
+      shipping,
+      gift: { wrapping_type: 'كلاسيك', hide_sender: true, sender_name: 'سامي' },
+    });
+
+    expect(preview.fee_amount).toBe(9);
+    expect(preview.total_amount).toBe(20);
+
+    const created = await ordersService.create(customer.id, {
+      order_type: 'shipping',
+      is_gift: true,
+      items: [{ product_id: shippingProduct.id, quantity: 1 }],
+      shipping,
+      gift: { wrapping_type: 'كلاسيك', hide_sender: true, sender_name: 'سامي' },
+      payment_method_id: electronic.id,
+      expected_total_amount: preview.total_amount,
+    });
+
+    expect(created.body.is_gift).toBe(true);
+    const orderId = Number(created.body.id);
+    const giftRow = await db.getRepository(OrderGiftDetail).findOneBy({ order_id: orderId });
+    expect(giftRow).toMatchObject({
+      wrapping_type: 'كلاسيك',
+      hide_sender: true,
+      sender_name: 'سامي',
+      recipient_name: null,
+      recipient_phone: null,
+      recipient_delivery_zone_id: null,
+      recipient_address: null,
+    });
+    const shippingRow = await db.getRepository(OrderShippingDetail).findOneBy({ order_id: orderId });
+    expect(shippingRow).toMatchObject({
+      recipient_name: 'ليلى',
+      recipient_city: 'بيروت',
+      shipping_country_id: country.id,
+    });
+
+    await db.getRepository(Order).delete(orderId);
+    await db.getRepository(Product).delete(shippingProduct.id);
+    await db.getRepository(PaymentMethod).delete(electronic.id);
+    await db.getRepository(ShippingCountry).delete(country.id);
   });
 });
 

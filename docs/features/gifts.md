@@ -38,7 +38,7 @@ Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes fo
 
 ## 9. Validation
 
-When `is_gift` is true, the OpenAPI gift object is required. Event orders reject it.
+When `is_gift` is true, the OpenAPI gift object is required. Event orders reject it with `GIFT_NOT_ALLOWED`. Shipping gifts require `gift` but omit local recipient fields; recipient data comes from `shipping` only.
 
 ## 10. Security requirements
 

@@ -1,5 +1,27 @@
 # Implementation progress
 
+## Hosted checkout and pending payment resume
+
+- Defined `payment_url` and `gateway_action.payment_url` for hosted checkout. The adapter receives the server-configured `PAYMENT_RETURN_URL` with `payment_id`. The return page reads the transaction status from the existing customer-owned GET endpoint, while the verified webhook controls payment state.
+- Added migration `1796002000012` for the pending session URL. Repeating the same eligible request returns HTTP 200 with the existing transaction and URL. Initial requests still return HTTP 201. Verified failure allows a new attempt. Uncertain pending attempts and legacy rows without a URL require gateway reconciliation. Live gateway selection and the storefront return route remain deployment inputs.
+- Luna verification passed `npm.cmd run build` and `npm.cmd run api:lint` (53 warnings). `npm.cmd exec vitest run src/modules/payments/payment-gateway.spec.ts src/modules/payments/mock-payment-gateway.spec.ts` passed 9 tests. `npm.cmd exec vitest run test/payments-database.integration.spec.ts` passed 10 tests on an isolated local `_test` database. All 24 migrations applied and TypeORM reported no drift. The new integration case covers persistence, the server return URL, resuming without a new gateway session, verified failure and retry, and pending attempts without a URL. The Redis-backed subscription HTTP suite could not run because no local Redis instance was reachable.
+
+## 2026-12-03 — Gifts: shipping gift checkout
+
+- Authority: `docs/features/gifts.md` §9; `docs/features/shipping.md` §5; `docs/api/swagger.yaml` `GiftDetailInput`.
+- Scope: Allow `is_gift` on `order_type = shipping` in `OrderCheckoutService`; reject local gift recipient fields on shipping; persist gift detail with null local recipient fields; event gift still `GIFT_NOT_ALLOWED`. No payment, migration, or Swagger edits.
+- Contract/schema: none.
+- Verification: `npx vitest run src/modules/orders/order-checkout.service.spec.ts` — 8 passed. After `npm run db:test:migration:run` applied `1796002000011` on `mouna_test`: `npx vitest run test/orders-checkout.integration.spec.ts` with `NODE_ENV=test` and `DB_DATABASE=mouna_test` — 6 passed (including shipping gift persistence).
+- Remaining: none for checkout integration on migrated `mouna_test`.
+
+## Production local media
+
+- Allowed an explicit `STORAGE_PROVIDER=local` on a single production host with a public HTTPS delivery URL. Product images and Grandma recordings use the existing storage adapter and `/media/` handler. PostgreSQL continues to store the generated URLs. S3 remains available through the existing adapter.
+- Updated the production handoff and deployment instructions. Live verification requires a persistent writable mount, proxy forwarding for `/media/`, and an upload followed by an HTTPS readback.
+- Luna verification passed after correcting the Joi default syntax. `npm.cmd run build` exited 0 and `npm.cmd run api:lint` passed with 53 warnings.
+- `npm.cmd test -- --run src/app.module.spec.ts src/common/storage/media-storage.spec.ts src/modules/catalog/admin-product-images-upload.controller.spec.ts src/modules/grandmas/admin-grandmas.controller.spec.ts src/modules/grandmas/grandmas.service.spec.ts src/modules/grandmas/grandma-detail.controller.spec.ts src/modules/grandmas/admin-voices.controller.spec.ts src/modules/grandmas/voice-page-url.spec.ts src/modules/grandmas/local-grandma-audio-storage.spec.ts` passed 25 tests across 9 files. The configuration regression test covers explicit production local HTTPS, invalid origins, S3 requirements, and the development default.
+- Applied all 23 migrations on an isolated loopback PostgreSQL test database. With `NODE_ENV=test`, `DB_DATABASE=monat_local_media_20576_test`, and `MONAT_REQUIRE_DB=1`, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run test/products.integration.spec.ts` passed 6 tests and `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts test/grandmas.e2e-spec.ts` passed 10 tests. The earlier product run on the shared test database failed during setup with `intentional seed test failure`. The isolated database was dropped after verification.
+
 ## OTP attempt persistence and error-code fix
 
 - Unified wrong, expired and exhausted OTP failures as `INVALID_OTP` with HTTP 400 across registration, password reset and phone change.

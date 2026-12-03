@@ -20,13 +20,15 @@ Order refunds require `orders.manage_payment_shipping`. Subscription refunds req
 
 Amount is computed by the server. Exactly one parent. Idempotent webhook. Cash is not a `PaymentTransaction`. An admin sets cash `payment_status` to `paid`. Refund amount is admin-entered and cannot exceed the captured total.
 
-A successful payment sets `payment_status = paid` and leaves the order `pending`. A failed attempt records `failed` and leaves the order `pending` / `unpaid`. The order `payment_status` has no `failed` value.
+A successful payment sets `payment_status = paid` and confirms an eligible pending order. A failed attempt records `failed` and leaves the order `pending` / `unpaid`. The order `payment_status` has no `failed` value.
 
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 
 ## 6. User workflows
 
-Create a pending transaction after the order or subscription row exists. The adapter returns `gateway_action`. The webhook updates the transaction and the parent. A retry creates a new transaction.
+Create a pending transaction after the order or subscription row exists. A hosted checkout URL is returned as `payment_url` and `gateway_action.payment_url`. Repeating `POST /payments` with the same parent, method and amount while a stored hosted URL is available returns the same pending transaction with HTTP 200. A verified failure allows a new transaction. A pending attempt without a reusable URL remains locked for reconciliation.
+
+The backend passes the configured `PAYMENT_RETURN_URL` to the adapter with the transaction ID in `payment_id`. The return page reads the status from `GET /payments/{paymentId}`. The signed gateway webhook updates payment state.
 
 ## 7. Related entities
 
@@ -88,6 +90,10 @@ A mock gateway is available only in development or test when `PAYMENT_PROVIDER=m
 
 `GET /payments/{paymentId}` is implemented with customer ownership checks against the associated order or subscription. A PostgreSQL-backed HTTP test passed for both parent types, foreign-customer isolation, authentication, invalid and missing IDs, and response projection.
 
+## 20. Verification update (2026-12-03)
+
+Migration `AddPaymentSessionUrl1796002000012` was applied to local `mouna_dev` and `mouna_test`; both report all 24 migrations applied. The full unit/integration suite passed 698/698 tests across 88 files on a fresh disposable local test database, and migration tests passed 14/14. Build, lint, API lint, migration drift check, and `git diff --check` passed. The Redis-backed E2E suite remains unverified because Redis and the Docker daemon are unavailable in the local environment. Payments remains In Progress; a real gateway and live provider redirect/reconciliation are still pending.
+
 ## 19. Known limitations
 
-No live gateway. `gateway_action` shape is test-only until a vendor ADR. Refunds are not executed at the gateway.
+The live gateway still needs a vendor decision. Provider session expiration and recovery of pending rows without a checkout URL require provider reconciliation. Refunds are recorded outside the gateway.

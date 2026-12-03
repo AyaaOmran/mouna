@@ -80,10 +80,15 @@ describe('PaymentsModule mock gateway safeguards', () => {
     }
   });
 
-  it.each(['staging', 'production'])('refuses mock mode in %s', async (nodeEnv) => {
-    await expect(createPaymentsModule({
+  it.each(['staging', 'production'])('allows explicitly configured mock mode in %s', async (nodeEnv) => {
+    const { module } = await createPaymentsModule({
       NODE_ENV: nodeEnv, PAYMENT_PROVIDER: 'mock', MOCK_PAYMENT_SECRET: secret,
-    })).rejects.toThrow('Mock payments are limited to development and test');
+    });
+    try {
+      expect(module.get(PaymentGateway)).toBeInstanceOf(MockPaymentGateway);
+    } finally {
+      await module.close();
+    }
   });
 
   it.each([undefined, 'short-secret'])('rejects missing or weak mock secrets (%s)', async (mockSecret) => {

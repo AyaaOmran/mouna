@@ -52,10 +52,10 @@ export class PaymentFlowController {
   @Post() @Roles('customer') @ApiBearerAuth() @ApiOperation({ operationId: 'createPayment' })
   @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({ type: PaymentInitiationResponse, description: 'Payment transaction created.' })
-  @ApiOkResponse({ type: PaymentInitiationResponse, description: 'Existing pending payment session resumed.' })
+  @ApiOkResponse({ type: PaymentInitiationResponse, description: 'Mock payment completed or pending payment session resumed.' })
   async initiate(@Body() input: PaymentInput, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     const result = await this.payments.initiate(adminActor(request).id, input);
-    response.status(result.resumed ? 200 : 201);
+    response.status(result.simulated || result.resumed ? 200 : 201);
     return result.body;
   }
 

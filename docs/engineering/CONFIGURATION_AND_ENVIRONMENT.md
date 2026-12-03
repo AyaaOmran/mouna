@@ -42,7 +42,8 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 | `ULTRAMSG_INSTANCE_ID` | UltraMsg instance identifier for `SMS_PROVIDER=ultramsg`. |
 | `ULTRAMSG_TOKEN` | UltraMsg API token; secrets must not be logged. |
 | `OTP_DEMO_CODE` | Optional six-digit non-production demo OTP. Production forbids this setting. |
-| `PAYMENT_PROVIDER` | Adapter name. Empty means payment initiation fails closed |
+| `PAYMENT_PROVIDER` | Defaults to `unconfigured`, which returns 503 for payment initiation. Set `mock` explicitly to simulate payment success for demos in any environment. |
+| `MOCK_PAYMENT_SECRET` | Private HMAC key of at least 32 characters. Required when `PAYMENT_PROVIDER=mock`. |
 | `PAYMENT_RETURN_URL` | Optional HTTPS storefront return page. The backend adds `payment_id` and passes the URL to the payment adapter. |
 | `STORAGE_PROVIDER` | Explicitly set `local` or `s3` in production. Defaults to `local` outside production (ADR-026). |
 | `LOCAL_MEDIA_DIRECTORY` | Local adapter root for uploaded media. Defaults to `var/media`. |

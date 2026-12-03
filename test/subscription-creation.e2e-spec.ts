@@ -369,7 +369,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     await request(server).post('/api/v1/payments').set(auth(customerToken)).send({ payment_method_id: inactiveElectronicMethod.id, subscription_id: subscriptionId }).expect(422);
     await request(server).post('/api/v1/payments').set(auth(otherCustomerToken)).send(body).expect(404);
 
-    const response = await request(server).post('/api/v1/payments').set(auth(customerToken)).send(body).expect(201);
+    const response = await request(server).post('/api/v1/payments').set(auth(customerToken)).send(body).expect(200);
     expect(response.body).toMatchObject({
       transaction: { subscription_id: subscriptionId, payment_method_id: electronicMethod.id, amount: 14.6, status: 'succeeded' },
       gateway_action: { mock: true },
@@ -388,7 +388,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       request(server).post('/api/v1/payments').set(auth(customerToken)).send({ payment_method_id: electronicMethod.id, subscription_id: concurrentId }),
       request(server).post('/api/v1/payments').set(auth(customerToken)).send({ payment_method_id: electronicMethod.id, subscription_id: concurrentId }),
     ]);
-    expect(concurrentPayments.map(({ status }) => status).sort((a, b) => a - b)).toEqual([201, 409]);
+    expect(concurrentPayments.map(({ status }) => status).sort((a, b) => a - b)).toEqual([200, 409]);
     expect(await db.getRepository(PaymentTransaction).countBy({ subscription_id: concurrentId, status: 'succeeded' })).toBe(1);
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: concurrentId })).status).toBe('active');
 
@@ -425,7 +425,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     }).expect(404);
     const orderResponse = await request(server).post('/api/v1/payments').set(auth(customerToken)).send({
       payment_method_id: electronicMethod.id, order_id: order.id,
-    }).expect(201);
+    }).expect(200);
     expect(orderResponse.body.transaction).toMatchObject({ order_id: order.id, subscription_id: null, amount: 25, status: 'succeeded' });
     expect(await db.getRepository(Order).findOneByOrFail({ id: order.id })).toMatchObject({ status: 'confirmed', payment_status: 'paid' });
     expect(await db.getRepository(OrderStatusHistory).countBy({ order_id: order.id, status: 'confirmed' })).toBe(1);

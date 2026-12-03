@@ -1,5 +1,11 @@
 # Implementation progress
 
+## Mock checkout on deployed environments
+
+- Allow explicit `PAYMENT_PROVIDER=mock` in staging and production with a private `MOCK_PAYMENT_SECRET` of at least 32 characters. The default remains `unconfigured`.
+- Successful mock initiation returns HTTP 200 and the same response body after applying the signed simulated success. Hosted checkout creation still returns HTTP 201. No schema change is required.
+- `npm.cmd test -- --run src/modules/payments/mock-payment-gateway.spec.ts src/modules/payments/payment-flow.controller.spec.ts src/app.environment.spec.ts` passed 14/14. `npm.cmd run build`, `npm.cmd run lint`, `npm.cmd run api:lint` (53 existing warnings), and `git diff --check` passed. The subscription E2E assertions were updated for mock HTTP 200. That suite still needs local Redis on port 6379.
+
 ## Hosted checkout and pending payment resume
 
 - Defined `payment_url` and `gateway_action.payment_url` for hosted checkout. The adapter receives the server-configured `PAYMENT_RETURN_URL` with `payment_id`. The return page reads the transaction status from the existing customer-owned GET endpoint, while the verified webhook controls payment state.

@@ -29,6 +29,15 @@ function productionEnvironment(overrides: Record<string, unknown> = {}): Record<
 }
 
 describe('production environment SMS safety', () => {
+  it.each(['staging', 'production'])('accepts mock payment mode in %s when explicitly configured', (nodeEnv) => {
+    const { error } = environmentSchema.validate(productionEnvironment({
+      NODE_ENV: nodeEnv,
+      PAYMENT_PROVIDER: 'mock',
+      MOCK_PAYMENT_SECRET: 'a'.repeat(32),
+    }));
+    expect(error).toBeUndefined();
+  });
+
   it('rejects SMS_PROVIDER=mock', () => {
     const { error } = environmentSchema.validate(productionEnvironment({ SMS_PROVIDER: 'mock' }));
     expect(error).toBeDefined();

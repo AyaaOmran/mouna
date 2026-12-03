@@ -1091,7 +1091,9 @@ paths:
               $ref: '#/components/schemas/CreatePaymentRequest'
       responses:
         '200':
-          description: Existing pending payment session resumed.
+          description: >-
+            Mock payment completed or existing pending payment session resumed.
+            Mock responses have `payment_url: null` and `gateway_action.mock: true`.
           content:
             application/json:
               schema:

@@ -78,7 +78,7 @@ export class PaymentFlowService {
     });
 
     if (resumed) {
-      return { resumed, body: await this.initiationResponse(payment.id, customerId, payment.payment_url, null) };
+      return { resumed, simulated: false, body: await this.initiationResponse(payment.id, customerId, payment.payment_url, null) };
     }
 
     let initiation;
@@ -109,12 +109,14 @@ export class PaymentFlowService {
     if (gatewayPaymentUrl !== undefined && paymentUrl === null) {
       throw new ServiceUnavailableException({ code: 'PAYMENT_PROVIDER_UNAVAILABLE', message: 'رابط الدفع غير متاح حالياً' });
     }
+    const simulated = this.gateway instanceof MockPaymentGateway;
     if (this.gateway instanceof MockPaymentGateway && initiation.gatewayReference) {
-      const simulated = this.gateway.signedSuccess(initiation.gatewayReference);
-      await this.webhook(simulated.rawBody, simulated.headers);
+      const event = this.gateway.signedSuccess(initiation.gatewayReference);
+      await this.webhook(event.rawBody, event.headers);
     }
     return {
       resumed,
+      simulated,
       body: await this.initiationResponse(payment.id, customerId, paymentUrl, initiation.gatewayAction ? action : null),
     };
   }

@@ -43,7 +43,6 @@ export const environmentSchema = databaseJoiSchema
       return helpers.error('any.invalid');
     }
     if (environment.NODE_ENV === 'production') {
-      if (environment.PAYMENT_PROVIDER === 'mock') return helpers.error('any.invalid');
       if (environment.SMS_PROVIDER === 'mock') return helpers.error('any.invalid');
       if (environment.SMS_FALLBACK) return helpers.error('any.invalid');
       if (environment.OTP_DEMO_CODE) return helpers.error('any.invalid');

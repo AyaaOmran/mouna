@@ -10,9 +10,6 @@ import { PaymentGateway, UnconfiguredPaymentGateway } from './payment-gateway.js
     inject: [ConfigService],
     useFactory: (config: ConfigService) => {
       if (config.get<string>('PAYMENT_PROVIDER') === 'mock') {
-        if (!['development', 'test'].includes(config.get<string>('NODE_ENV') ?? '')) {
-          throw new Error('Mock payments are limited to development and test');
-        }
         const secret = config.get<string>('MOCK_PAYMENT_SECRET');
         if (!secret || secret.length < 32) throw new Error('MOCK_PAYMENT_SECRET must contain at least 32 characters');
         return new MockPaymentGateway(config);

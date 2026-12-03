@@ -78,7 +78,7 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-In Progress — database cluster, payment initiation/status/webhook and subscription refund endpoints, and the development/test mock gateway are implemented. The real provider, order refund endpoint and full verification remain pending.
+In Progress — database cluster, payment initiation/status/webhook, refund endpoints, and the mock gateway are implemented. A real provider and full verification remain pending.
 
 ## 18. Progress
 
@@ -86,7 +86,7 @@ The public `GET /payment-methods` reference endpoint uses the global guard's pub
 
 A provider-neutral `PaymentGateway` interface and an unconfigured implementation are registered in the payments module. With no provider, initiation fails closed with `PAYMENT_PROVIDER_UNAVAILABLE` and webhook verification rejects the request. Gateway unit tests passed 2/2 before the payment flow integration; full verification is being repeated.
 
-A mock gateway is available only in development or test when `PAYMENT_PROVIDER=mock` and a private `MOCK_PAYMENT_SECRET` of at least 32 characters is configured. It produces successful simulated events and verifies an HMAC signature before accepting a callback. It is not a real provider and must be replaced when a provider is selected. Payment initiation and webhook handlers use the gateway interface; mock initiation runs the signed simulated success through the same webhook processing path. Subscription activation and its delivery creation run in the payment transaction. Focused PostgreSQL/Redis tests passed; the full sequential E2E suite passed 74 tests with one opt-in auth test skipped, and unit/integration tests passed 265.
+The mock gateway is available in every environment when explicitly enabled with `PAYMENT_PROVIDER=mock` and a private `MOCK_PAYMENT_SECRET` of at least 32 characters. It applies a signed simulated success through the same webhook processing path, then returns HTTP 200 with the transaction, `payment_url: null`, and `gateway_action: { mock: true }`. The simulation marks eligible orders paid or activates eligible subscriptions without charging the customer. Use demo orders on any deployment with mock mode enabled.
 
 `GET /payments/{paymentId}` is implemented with customer ownership checks against the associated order or subscription. A PostgreSQL-backed HTTP test passed for both parent types, foreign-customer isolation, authentication, invalid and missing IDs, and response projection.
 

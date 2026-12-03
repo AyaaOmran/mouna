@@ -44,7 +44,11 @@ const environmentSchema = databaseJoiSchema
       is: 'ultramsg',
       then: Joi.required(),
     }),
-    STORAGE_PROVIDER: Joi.string().valid('local', 's3').default('local'),
+    STORAGE_PROVIDER: Joi.string().valid('local', 's3').when('NODE_ENV', {
+      is: 'production',
+      then: Joi.required(),
+      otherwise: Joi.string().default('local'),
+    }),
     LOCAL_MEDIA_DIRECTORY: Joi.string().default('var/media'),
     MEDIA_DELIVERY_ORIGIN: Joi.string()
       .uri({ scheme: ['http', 'https'] })
@@ -63,8 +67,8 @@ const environmentSchema = databaseJoiSchema
       if (environment.PAYMENT_PROVIDER === 'mock') return helpers.error('any.invalid');
       const mediaUrl = new URL(environment.MEDIA_DELIVERY_ORIGIN);
       if (
-        environment.STORAGE_PROVIDER !== 's3' ||
-        ['localhost', '127.0.0.1', '::1'].includes(mediaUrl.hostname)
+        ['localhost', '127.0.0.1', '[::1]'].includes(mediaUrl.hostname) ||
+        (environment.STORAGE_PROVIDER === 'local' && mediaUrl.protocol !== 'https:')
       ) {
         return helpers.error('any.invalid');
       }

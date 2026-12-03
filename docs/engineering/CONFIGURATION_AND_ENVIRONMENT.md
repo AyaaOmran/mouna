@@ -38,7 +38,7 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 |---|---|
 | `SMS_PROVIDER` | Adapter name. Empty means the sender fails closed |
 | `PAYMENT_PROVIDER` | Adapter name. Empty means payment initiation fails closed |
-| `STORAGE_PROVIDER` | `local` by default outside production; `s3` is required in production (ADR-026) |
+| `STORAGE_PROVIDER` | Explicitly set `local` or `s3` in production. Defaults to `local` outside production (ADR-026). |
 | `LOCAL_MEDIA_DIRECTORY` | Local adapter root for uploaded media. Defaults to `var/media`. |
 | `MEDIA_DELIVERY_ORIGIN` | Stable base URL serving uploaded product images and Grandma audio. |
 | `S3_BUCKET` | Production object-storage bucket name for images and audio |
@@ -46,6 +46,18 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 | `PUBLIC_WEB_ORIGIN` | Stable website origin used to form `VoiceMessage.public_url` and the printed QR payload |
 
 Production S3 credentials come from the deployment identity or secret store. Configure `S3_BUCKET` and `S3_REGION` when `STORAGE_PROVIDER=s3`. The media delivery origin must yield stable URLs for `image_url` and `audio_url`; never store temporary upload URLs in those columns. Local uploads are served beneath `/media`; configure the public media origin to match. The same storage module supports image and audio media, while each feature validates its own file types and size. The exact delivery origin and website origin are configured per deployment.
+
+### Local media on a single production host
+
+Create a dedicated directory writable by the backend process. With Docker Compose, mount it on the backend service using `volumes: [/srv/monat-media:/data/monat-media]`. On a direct install, set `LOCAL_MEDIA_DIRECTORY` to the host directory. The reverse proxy forwards `/media/` to the backend under the public HTTPS host. For MONAT's deployed API hostname, use the following values with the example container mount.
+
+```dotenv
+STORAGE_PROVIDER=local
+LOCAL_MEDIA_DIRECTORY=/data/monat-media
+MEDIA_DELIVERY_ORIGIN=https://api.mouna.abdkrj.site/media/
+```
+
+The storage adapter appends `images/` or `audio/` to the delivery URL. Include the media directory in backups alongside PostgreSQL. Verify the deployment by uploading media and fetching the returned URL from outside the host.
 
 The application writes product images under `images/` and Grandma recordings under `audio/`. The deployment identity needs permission to write objects to these prefixes. The media delivery origin must serve those same paths, including any base path configured in `MEDIA_DELIVERY_ORIGIN`. Set `PUBLIC_WEB_ORIGIN` to the customer website origin so printed QR codes open its `/voice/{uuid}` page.
 | `STORAGE_PROVIDER` | `local` in development; `s3` in production (ADR-026) |

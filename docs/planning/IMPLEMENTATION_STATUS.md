@@ -11,8 +11,8 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Notifications | Implemented | HTTP and unit coverage added; database/full HTTP verification remains pending. Verified status requires executed PostgreSQL and HTTP suites. |
 
 | Public catalog | Verified | Public settings, product list and detail, filters and ranking passed PostgreSQL and HTTP tests. Item review submission remains Feature F work. |
-| Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Production audio delivery requires deployment verification. |
-| Products and boxes | Implemented | Product shipping uses the stored category flag. Production image delivery requires deployment verification. |
+| Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Local production audio delivery requires a persistent media mount and HTTPS readback after deployment. |
+| Products and boxes | Implemented | Product shipping uses the stored category flag. Local production image delivery requires a persistent media mount and HTTPS readback after deployment. |
 | Categories and seasons | Verified | Cooked-food shipping protection and category/season operations passed local PostgreSQL and HTTP verification. Migration 0011 is applied to `mouna_test`. |
 | Cart boundary | Not Started | |
 | Orders and scheduling | In Progress | Customer checkout, list, detail, and cancel exist. Admin list, detail, `PATCH /admin/orders/{orderId}` (delivery note and cash paid), approve, reject, `POST /admin/orders/{orderId}/status`, `PUT /admin/orders/{orderId}/shipment`, `POST /admin/orders/{orderId}/cancel`, and `POST /admin/orders/{orderId}/refunds` are implemented. Socket.IO is not. Not **Verified**. |

@@ -8,6 +8,14 @@
 - Verification: `npx vitest run src/modules/orders/order-checkout.service.spec.ts` — 8 passed. After `npm run db:test:migration:run` applied `1796002000011` on `mouna_test`: `npx vitest run test/orders-checkout.integration.spec.ts` with `NODE_ENV=test` and `DB_DATABASE=mouna_test` — 6 passed (including shipping gift persistence).
 - Remaining: none for checkout integration on migrated `mouna_test`.
 
+## Production local media
+
+- Allowed an explicit `STORAGE_PROVIDER=local` on a single production host with a public HTTPS delivery URL. Product images and Grandma recordings use the existing storage adapter and `/media/` handler. PostgreSQL continues to store the generated URLs. S3 remains available through the existing adapter.
+- Updated the production handoff and deployment instructions. Live verification requires a persistent writable mount, proxy forwarding for `/media/`, and an upload followed by an HTTPS readback.
+- Luna verification passed after correcting the Joi default syntax. `npm.cmd run build` exited 0 and `npm.cmd run api:lint` passed with 53 warnings.
+- `npm.cmd test -- --run src/app.module.spec.ts src/common/storage/media-storage.spec.ts src/modules/catalog/admin-product-images-upload.controller.spec.ts src/modules/grandmas/admin-grandmas.controller.spec.ts src/modules/grandmas/grandmas.service.spec.ts src/modules/grandmas/grandma-detail.controller.spec.ts src/modules/grandmas/admin-voices.controller.spec.ts src/modules/grandmas/voice-page-url.spec.ts src/modules/grandmas/local-grandma-audio-storage.spec.ts` passed 25 tests across 9 files. The configuration regression test covers explicit production local HTTPS, invalid origins, S3 requirements, and the development default.
+- Applied all 23 migrations on an isolated loopback PostgreSQL test database. With `NODE_ENV=test`, `DB_DATABASE=monat_local_media_20576_test`, and `MONAT_REQUIRE_DB=1`, `node --import dotenv/config ./node_modules/vitest/vitest.mjs run test/products.integration.spec.ts` passed 6 tests and `node --import dotenv/config ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts test/grandmas.e2e-spec.ts` passed 10 tests. The earlier product run on the shared test database failed during setup with `intentional seed test failure`. The isolated database was dropped after verification.
+
 ## Arabic development catalog seed
 
 - Added a development-only Arabic sample seed for a Grandma, recipe, season, products, a box and a weekly subscription plan. It uses existing reference categories, runs in a transaction, and preserves existing rows. It is restricted to `mouna_dev` and never runs on application startup.

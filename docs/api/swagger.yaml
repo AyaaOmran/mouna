@@ -2033,7 +2033,7 @@ paths:
         - Admin - Catalog
       summary: Upload a product or subscription plan image
       description: |
-        Stores the image in Amazon S3 in production and returns a stable URL for a product or subscription plan image.
+        Stores the image through the configured media provider and returns a stable URL for a product or subscription plan image.
         Accepts JPEG, PNG, or WebP up to 5 MiB. The server checks actual file content and size and chooses the storage name (ADR-026).
       operationId: adminUploadProductImage
       x-required-permission:
@@ -2077,7 +2077,7 @@ paths:
         - Admin - Grandmas
       summary: Upload a grandma voice recording
       description: |
-        Stores the recording in Amazon S3 in production and returns a stable URL for VoiceMessageInput.audio_url.
+        Stores the recording through the configured media provider and returns a stable URL for VoiceMessageInput.audio_url.
         Accepts MP3 or M4A up to 20 MiB. The server checks actual file content and size and chooses the storage name (ADR-026).
       operationId: adminUploadGrandmaAudio
       x-required-permission: grandmas.create_edit

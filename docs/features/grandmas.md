@@ -84,7 +84,7 @@ Grandma, recipe, and voice entities, services, and prepared controllers are pres
 
 ## 19. Known limitations
 
-ADR-026 selects Amazon S3 for production audio and local disk for development. MP3/M4A recordings have a 20 MiB cap. The protected audio upload controller uses the shared storage adapter, and the protected QR route uses the configured website origin. A voice message belongs to a grandma and may be selected by a box product; it does not belong to an order.
+ADR-026 permits persistent local storage on a single production host alongside the S3 option. MP3/M4A recordings have a 20 MiB cap. The protected audio upload controller uses the shared storage adapter, and the protected QR route uses the configured website origin. A voice message belongs to a grandma and may be selected by a box product; it does not belong to an order.
 
 ## 1 December 2026 review-contract amendment (ADR-029)
 

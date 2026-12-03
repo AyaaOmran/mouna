@@ -46,7 +46,7 @@ Ready products require stock. Made-to-order stock is null. Price is a non-negati
 
 ## 10. Security requirements
 
-Image upload goes through the shared `StorageModule` port. The local adapter stores files beneath the configured media directory and serves them at `/media`; production uses S3 and a stable configured media delivery origin. Accept JPEG, PNG, or WebP up to 5 MiB, and check file contents as well as the declared media type.
+Image upload goes through the shared `StorageModule` port. Production chooses S3 or local storage explicitly. The local adapter stores files beneath the configured persistent media directory and serves them at `/media` through a stable HTTPS delivery URL. Accept JPEG, PNG, or WebP up to 5 MiB, and check file contents as well as the declared media type.
 
 Also apply [SECURITY.md](../engineering/SECURITY.md).
 
@@ -82,7 +82,7 @@ Implemented. Product, box and image admin routes are registered with route permi
 
 ## 18. Progress
 
-Local verification passed, including authenticated product field permissions, image upload, and PostgreSQL shipping and voice ownership rules. Q7 cooked-food shipping protection is implemented and tested. Live S3 delivery verification remains pending.
+Local verification passed, including authenticated product field permissions, image upload, and PostgreSQL shipping and voice ownership rules. Q7 cooked-food shipping protection is implemented and tested. Live media delivery verification remains pending.
 
 1 December 2026: Product writes use manager-aware CategoryService and GrandmasService reads within the product transaction. PostgreSQL product integration tests passed.
 
@@ -92,4 +92,4 @@ Schema migration apply, rollback, reapply, and drift checks passed against a `_t
 
 ## 19. Known limitations
 
-ADR-026 selects Amazon S3 for production images and local disk for development. JPEG/PNG/WebP images have a 5 MiB cap. The protected upload controller validates content and size and writes through the shared configured local or S3 adapter. Local files are served under `/media`; production uses the configured stable media delivery origin. A box product may select one fixed voice message reused across orders; its recording and UUID-based QR URL are reused across units. No image, audio, or QR copy is stored per box unit or order.
+ADR-026 permits persistent local storage on a single production host. JPEG/PNG/WebP images have a 5 MiB cap. The protected upload controller validates content and size and writes through the shared configured local or S3 adapter. A box product may select one fixed voice message reused across orders; its recording and UUID-based QR URL are reused across units. No image, audio, or QR copy is stored per box unit or order.

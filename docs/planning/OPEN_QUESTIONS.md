@@ -26,7 +26,7 @@ The standalone Claude audit report was not supplied. Findings that the OpenAPI f
 | Q29 | The owner approved deletion of old order-level reviews while the project is in development. | `1796002000010-ConvertReviewsToOrderItems` |
 | Q31 | Count distinct delivered regular orders containing each product. | Dev2 public catalog implementation plan |
 | Q32 | An active product in a hidden category returns 404 on public detail. | Dev2 public catalog implementation plan |
-| Q3 | Amazon S3 object storage for production images and audio through the storage port; local disk remains development-only. Shared storage and product image upload are implemented; voice upload integration remains pending. | ADR-026, `swagger.yaml` |
+| Q3 | Production image and audio uploads use S3 or persistent local storage on a single host through the shared storage port. | ADR-026, `swagger.yaml` |
 | Q8 | Product images: JPEG, PNG, WebP up to 5 MiB each. Grandma audio: MP3, M4A up to 20 MiB each. Validate actual file type and size. Image upload is implemented; voice upload integration remains pending. | ADR-026, `swagger.yaml` |
 | Q3 | Amazon S3 object storage for production images and audio through the storage port; local disk remains development-only. Upload implementation is pending. | ADR-026, `swagger.yaml` |
 | Q8 | Product images: JPEG, PNG, WebP up to 5 MiB each. Grandma audio: MP3, M4A up to 20 MiB each. Validate actual file type and size. Upload implementation is pending. | ADR-026, `swagger.yaml` |

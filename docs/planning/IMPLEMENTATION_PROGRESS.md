@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-03 — Gifts: shipping gift checkout
+
+- Authority: `docs/features/gifts.md` §9; `docs/features/shipping.md` §5; `docs/api/swagger.yaml` `GiftDetailInput`.
+- Scope: Allow `is_gift` on `order_type = shipping` in `OrderCheckoutService`; reject local gift recipient fields on shipping; persist gift detail with null local recipient fields; event gift still `GIFT_NOT_ALLOWED`. No payment, migration, or Swagger edits.
+- Contract/schema: none.
+- Verification: `npx vitest run src/modules/orders/order-checkout.service.spec.ts` — 8 passed. After `npm run db:test:migration:run` applied `1796002000011` on `mouna_test`: `npx vitest run test/orders-checkout.integration.spec.ts` with `NODE_ENV=test` and `DB_DATABASE=mouna_test` — 6 passed (including shipping gift persistence).
+- Remaining: none for checkout integration on migrated `mouna_test`.
+
 ## Arabic development catalog seed
 
 - Added a development-only Arabic sample seed for a Grandma, recipe, season, products, a box and a weekly subscription plan. It uses existing reference categories, runs in a transaction, and preserves existing rows. It is restricted to `mouna_dev` and never runs on application startup.

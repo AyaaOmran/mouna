@@ -110,4 +110,120 @@ describe('OrderCheckoutService', () => {
       },
     });
   });
+
+  const shippingSnapshot = {
+    ...snapshot,
+    channel_regular: false,
+    channel_shipping: true,
+  };
+
+  const shippingPayload = {
+    shipping_country_id: 5,
+    recipient_city: 'عمّان',
+    recipient_name: 'هدى',
+    recipient_phone: '+962790000000',
+    recipient_address: 'شارع الملك',
+    preferred_send_date: '2026-12-15',
+  };
+
+  const shippingGiftPayload = {
+    wrapping_type: 'قماش',
+    hide_sender: false,
+    card_message: 'مع أطيب التمنيات',
+  };
+
+  it('resolves a valid shipping gift with country-based fee only', async () => {
+    products.loadForCheckoutPreview.mockResolvedValue([shippingSnapshot]);
+    deliveryReference.findActiveShippingCountry.mockResolvedValue({ fee: '12.00' });
+
+    const body: CheckoutRequestDto = {
+      order_type: 'shipping',
+      is_gift: true,
+      items: [{ product_id: 1, quantity: 1 }],
+      shipping: shippingPayload,
+      gift: shippingGiftPayload,
+    };
+
+    const result = await service.resolveCheckout(99, body);
+
+    expect(result.isGift).toBe(true);
+    expect(result.preview.fee_amount).toBe(12);
+    expect(result.preview.total_amount).toBe(22);
+    expect(result.giftDetail).toMatchObject({
+      recipient_name: null,
+      recipient_phone: null,
+      recipient_delivery_zone_id: null,
+      recipient_address: null,
+      wrapping_type: 'قماش',
+      hide_sender: false,
+    });
+    expect(result.shippingDetail).toMatchObject({
+      recipient_name: 'هدى',
+      recipient_city: 'عمّان',
+    });
+    expect(deliveryReference.findActiveShippingCountry).toHaveBeenCalledWith(5);
+    expect(deliveryReference.findActiveDeliveryZone).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['gift.recipient_name', { recipient_name: 'اسم' }],
+    ['gift.recipient_phone', { recipient_phone: '+962790000001' }],
+    ['gift.recipient_delivery_zone_id', { recipient_delivery_zone_id: 3 }],
+    ['gift.recipient_address', { recipient_address: 'عنوان' }],
+  ] as const)(
+    'rejects shipping gift when %s is supplied',
+    async (field, extra) => {
+      products.loadForCheckoutPreview.mockResolvedValue([shippingSnapshot]);
+
+      const body: CheckoutRequestDto = {
+        order_type: 'shipping',
+        is_gift: true,
+        items: [{ product_id: 1, quantity: 1 }],
+        shipping: shippingPayload,
+        gift: { ...shippingGiftPayload, ...extra },
+      };
+
+      await expect(service.resolveCheckout(99, body)).rejects.toMatchObject({
+        response: {
+          code: 'ORDER_VALIDATION_FAILED',
+          details: [{ field, code: 'ORDER_VALIDATION_FAILED' }],
+        },
+      });
+      expect(deliveryReference.findActiveShippingCountry).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects event orders with gift with GIFT_NOT_ALLOWED', async () => {
+    const eventSnapshot = {
+      ...snapshot,
+      channel_regular: false,
+      channel_event: true,
+    };
+    products.loadForCheckoutPreview.mockResolvedValue([eventSnapshot]);
+    deliveryReference.findActiveDeliveryZone.mockResolvedValue({ fee: '8.00' });
+
+    const body: CheckoutRequestDto = {
+      order_type: 'event',
+      is_gift: true,
+      items: [{ product_id: 1, quantity: 1 }],
+      event: {
+        event_type: 'birthday',
+        event_date: '2026-12-20',
+        event_time: '18:00',
+        guests_count: 10,
+        delivery_zone_id: 3,
+        event_address: 'قاعة',
+        contact_phone: '+963911111111',
+      },
+      gift: { wrapping_type: 'قماش', hide_sender: true },
+    };
+
+    await expect(service.resolveCheckout(99, body)).rejects.toMatchObject({
+      response: {
+        code: 'ORDER_VALIDATION_FAILED',
+        details: [{ field: 'is_gift', code: 'GIFT_NOT_ALLOWED' }],
+      },
+    });
+    expect(deliveryReference.findActiveDeliveryZone).not.toHaveBeenCalled();
+  });
 });

@@ -397,6 +397,87 @@ describeDatabase('Orders checkout integration', () => {
     });
     expect(histories).toHaveLength(1);
   });
+
+  it('persists a shipping gift with local recipient fields null on gift detail', async () => {
+    const country = await db.getRepository(ShippingCountry).save({
+      name: `checkout-country-${Date.now()}`,
+      fee: '9.00',
+      isActive: true,
+    });
+    const electronic = await db.getRepository(PaymentMethod).save({
+      name: `card-${Date.now()}`,
+      type: 'electronic',
+      isActive: true,
+    });
+    const shippingProduct = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `shipping-gift-${Date.now()}`,
+      price: '11.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'ready',
+      stock: '3',
+      allow_scheduling: false,
+      channel_regular: false,
+      channel_shipping: true,
+      channel_event: false,
+    });
+
+    const shipping = {
+      shipping_country_id: country.id,
+      recipient_city: 'بيروت',
+      recipient_name: 'ليلى',
+      recipient_phone: '+96171111111',
+      recipient_address: 'حي الأشرفية',
+      preferred_send_date: '2026-06-01',
+    };
+
+    const preview = await ordersService.preview(customer.id, {
+      order_type: 'shipping',
+      is_gift: true,
+      items: [{ product_id: shippingProduct.id, quantity: 1 }],
+      shipping,
+      gift: { wrapping_type: 'كلاسيك', hide_sender: true, sender_name: 'سامي' },
+    });
+
+    expect(preview.fee_amount).toBe(9);
+    expect(preview.total_amount).toBe(20);
+
+    const created = await ordersService.create(customer.id, {
+      order_type: 'shipping',
+      is_gift: true,
+      items: [{ product_id: shippingProduct.id, quantity: 1 }],
+      shipping,
+      gift: { wrapping_type: 'كلاسيك', hide_sender: true, sender_name: 'سامي' },
+      payment_method_id: electronic.id,
+      expected_total_amount: preview.total_amount,
+    });
+
+    expect(created.body.is_gift).toBe(true);
+    const orderId = Number(created.body.id);
+    const giftRow = await db.getRepository(OrderGiftDetail).findOneBy({ order_id: orderId });
+    expect(giftRow).toMatchObject({
+      wrapping_type: 'كلاسيك',
+      hide_sender: true,
+      sender_name: 'سامي',
+      recipient_name: null,
+      recipient_phone: null,
+      recipient_delivery_zone_id: null,
+      recipient_address: null,
+    });
+    const shippingRow = await db.getRepository(OrderShippingDetail).findOneBy({ order_id: orderId });
+    expect(shippingRow).toMatchObject({
+      recipient_name: 'ليلى',
+      recipient_city: 'بيروت',
+      shipping_country_id: country.id,
+    });
+
+    await db.getRepository(Order).delete(orderId);
+    await db.getRepository(Product).delete(shippingProduct.id);
+    await db.getRepository(PaymentMethod).delete(electronic.id);
+    await db.getRepository(ShippingCountry).delete(country.id);
+  });
 });
 
 if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {

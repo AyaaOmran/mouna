@@ -18,7 +18,7 @@ No section permission. Role is assigned by the server.
 
 ## 5. Business rules
 
-Create the user only after registration OTP succeeds. Hash the OTP and the refresh token. Access token 15 minutes. Refresh token 30 days. OTP is 6 digits, 5 minutes, 5 attempts. Password hashing is Argon2id. Disabled users cannot log in.
+Create the user only after registration OTP succeeds. Hash the OTP and the refresh token. Refresh-token rotation allows reuse of a recently rotated token for a 60-second grace window; each reuse during grace continues from the latest active token in that rotation chain. Access token 15 minutes. Refresh token 30 days. OTP is 6 digits, 5 minutes, 5 attempts. Password hashing is Argon2id. Disabled users cannot log in.
 
 Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_MACHINES.md](../architecture/STATE_MACHINES.md).
 
@@ -64,7 +64,7 @@ SMS provider missing fails the job and does not create a user. The client can ca
 
 ## 15. Acceptance criteria
 
-A customer exists only after OTP success. Logout rejects the old refresh token. A sixth OTP attempt fails.
+A customer exists only after OTP success. Logout rejects the old refresh token immediately and never grants it grace. A rotated token reused after 60 seconds revokes only active tokens in that rotation chain, leaving independent login sessions untouched. A sixth OTP attempt fails.
 
 ## 16. Testing requirements
 
@@ -74,7 +74,7 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Implemented. OTP attempt persistence and unified `INVALID_OTP` 400 handling are implemented. Live UltraMsg delivery remains configuration-dependent; mock and fallback providers are available outside production.
+Verified. OTP and 60-second refresh rotation grace/per-chain reuse behavior are implemented. Focused unit coverage and the auth E2E suite pass; live UltraMsg delivery remains configuration-dependent. Live UltraMsg delivery remains configuration-dependent; mock and fallback providers are available outside production.
 
 ## 18. Progress
 

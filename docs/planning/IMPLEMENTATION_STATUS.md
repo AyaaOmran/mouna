@@ -5,7 +5,7 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 
 | Feature | Status | Blocker |
 |---|---|---|
-| Authentication and OTP | Implemented | OTP attempt persistence and INVALID_OTP 400 fixes are implemented; live SMS delivery remains configuration-dependent. Unit coverage passed; HTTP verification had an environment code-capture failure. |
+| Authentication and OTP | Verified | 60-second refresh rotation grace and per-chain reuse revocation pass focused unit and auth E2E coverage. Live UltraMsg delivery remains configuration-dependent. |
 | Account profile | Implemented | Unit and `_test` database E2E coverage pass; live SMS delivery remains configuration-dependent. |
 | Addresses | Implemented | HTTP, service, 5-address lock and e2e tests; update-in-place until Orders/Subscriptions reference check lands |
 | Notifications | Verified | PostgreSQL and Socket.IO E2E, account HTTP, and Redis-backed reminder suites passed. Deployment needs migration `1796002000013` and frontend integration. |

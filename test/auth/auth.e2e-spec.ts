@@ -159,14 +159,44 @@ describe('login', () => {
 });
 
 describe('refresh', () => {
-  it('rotates, then rejects reuse and revokes the whole family', async () => {
+  it('allows just-rotated reuse within the grace window', async () => {
     const phone = newPhone();
     await signup(phone);
     const rt1 = (await login(phone).expect(200)).body.refresh_token;
     const rt2 = (await refresh(rt1).expect(200)).body.refresh_token;
     expect(rt2).not.toBe(rt1);
+    const rt3 = (await refresh(rt1).expect(200)).body.refresh_token;
+    expect(rt3).toBeTruthy();
+    expect(rt3).not.toBe(rt2);
+  });
+
+  it('rejects an explicitly logged-out refresh token immediately', async () => {
+    const phone = newPhone();
+    const session = await signup(phone);
+    await logout(session.access_token, session.refresh_token).expect(204);
+    await refresh(session.refresh_token).expect(401);
+  });
+
+  it('rejects reuse after grace and revokes only that refresh-token chain', async () => {
+    const phone = newPhone();
+    await signup(phone);
+    const rt1 = (await login(phone).expect(200)).body.refresh_token;
+    const rt2 = (await refresh(rt1).expect(200)).body.refresh_token;
+    const independent = (await login(phone).expect(200)).body.refresh_token;
+
+    await ds.query(`UPDATE refresh_tokens
+      SET revoked_at = now() - interval '61 seconds'
+      WHERE id = (
+        SELECT id FROM refresh_tokens
+        WHERE user_id = (SELECT id FROM users WHERE phone = $1)
+          AND replaced_by_id IS NOT NULL
+          AND revoked_at IS NOT NULL
+        ORDER BY created_at ASC LIMIT 1
+      )`, [phone]);
+
     await refresh(rt1).expect(401);
     await refresh(rt2).expect(401);
+    await refresh(independent).expect(200);
   });
 
   it('rejects unknown, expired and disabled-user tokens', async () => {

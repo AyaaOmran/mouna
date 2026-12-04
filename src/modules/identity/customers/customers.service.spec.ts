@@ -84,7 +84,8 @@ describe('CustomersService', () => {
     const result = await service.detail(7, { id: 2, role: 'admin' } as AuthenticatedRequestUser);
 
     expect(addresses.find).toHaveBeenCalled();
-    expect(result.id).toBe(7);
+    expect(result.id).toBe('7');
+    expect(typeof result.id).toBe('string');
     expect(result.addresses).toHaveLength(1);
     expect(result.addresses[0]).toMatchObject({
       id: '3',
@@ -109,7 +110,8 @@ describe('CustomersService', () => {
 
     const result = await service.detail(7, { id: 1, role: 'super_admin' });
 
-    expect(result.id).toBe(7);
+    expect(result.id).toBe('7');
+    expect(typeof result.id).toBe('string');
     expect(result.addresses).toHaveLength(1);
     expect(result.addresses[0].id).toBe('4');
     expect(result.addresses[0].delivery_zone_id).toBe('8');

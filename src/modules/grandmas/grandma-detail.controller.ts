@@ -30,8 +30,15 @@ export class GrandmaDetailController {
     ]);
     const { id, name, image_url, story, bio, status, is_grandma_of_month } = grandma;
     return {
-      id, name, image_url, story, bio, status, is_grandma_of_month,
-      recipes: recipes.map(({ id: recipeId, grandma_id, title, content, created_at, updated_at }) => ({ id: recipeId, grandma_id, title, content, created_at, updated_at })),
+      id: String(id), name, image_url, story, bio, status, is_grandma_of_month,
+      recipes: recipes.map(({ id: recipeId, grandma_id, title, content, created_at, updated_at }) => ({
+        id: String(recipeId),
+        grandma_id: String(grandma_id),
+        title,
+        content,
+        created_at,
+        updated_at,
+      })),
       voice_messages: voices.filter((voice) => voice.status === 'active').map((voice) => this.voiceResponse(voice, grandma)),
     };
   }
@@ -46,6 +53,12 @@ export class GrandmaDetailController {
   }
 
   private voiceResponse(voice: VoiceMessage, grandma: Grandma) {
-    return { uuid: voice.uuid, audio_url: voice.audio_url, public_url: this.urls.forUuid(voice.uuid), title: voice.title, grandma: { id: grandma.id, name: grandma.name } };
+    return {
+      uuid: voice.uuid,
+      audio_url: voice.audio_url,
+      public_url: this.urls.forUuid(voice.uuid),
+      title: voice.title,
+      grandma: { id: String(grandma.id), name: grandma.name },
+    };
   }
 }

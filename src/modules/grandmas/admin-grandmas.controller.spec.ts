@@ -12,7 +12,7 @@ describe('AdminGrandmasController', () => {
     const record = vi.fn().mockResolvedValue(undefined);
     const create = vi.fn(async (_input, audit) => { await audit(manager, grandma); return grandma; });
     const controller = new AdminGrandmasController({ create } as unknown as GrandmasService, { record });
-    expect(await controller.create({ name: 'جدة', status: 'active' }, request)).toMatchObject(grandma);
+    expect(await controller.create({ name: 'جدة', status: 'active' }, request)).toMatchObject({ ...grandma, id: '1' });
     expect(record).toHaveBeenCalledWith(manager, request, grandma, 'grandma.create');
   });
 

@@ -51,7 +51,7 @@ export class CustomersService {
     });
 
     const data = rows.map((row) => ({
-      id: row.id,
+      id: String(row.id),
       role: row.role,
       first_name: row.first_name,
       last_name: row.last_name,
@@ -88,7 +88,7 @@ export class CustomersService {
     });
 
     return {
-      id: user.id,
+      id: String(user.id),
       role: user.role,
       first_name: user.first_name,
       last_name: user.last_name,

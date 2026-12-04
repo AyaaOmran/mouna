@@ -82,9 +82,10 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !databaseConfigured) throw new Error
 
   it('returns documented public statuses without admin-only fields', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/grandmas').query({ q: name }).expect(200);
-    const body = response.body as { data: Array<{ id: number; status: string }>; meta: { total: number } };
+    const body = response.body as { data: Array<{ id: string; status: string }>; meta: { total: number } };
     expect(body.meta.total).toBe(2);
     expect(body.data.map((item) => item.status)).toEqual(['active', 'unavailable']);
+    expect(body.data.every((item) => typeof item.id === 'string')).toBe(true);
     for (const item of body.data) expect(item).not.toHaveProperty('admin_phone');
   });
 
@@ -127,12 +128,19 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !databaseConfigured) throw new Error
   it('handles voice UUIDs and public detail without exposing private fields', async () => {
     const payload = { audio_url: 'https://example.com/audio.mp3', status: 'active', title: 'رسالة' };
     const created = await request(preparedApp.getHttpServer()).post(`/api/v1/admin/grandmas/${ids[0]}/voice-messages`).send(payload).expect(201);
-    const voice = created.body as { id: number; uuid: string; public_url: string };
-    voiceIds.push(voice.id);
+    const voice = created.body as { id: string; uuid: string; public_url: string; grandma_id: string };
+    expect(typeof voice.id).toBe('string');
+    expect(typeof voice.grandma_id).toBe('string');
+    const voiceId = Number(voice.id);
+    voiceIds.push(voiceId);
     expect(voice.public_url).toBe(`https://example.com/${voice.uuid}`);
     const realPublicVoice = await request(app.getHttpServer()).get(`/api/v1/voice-messages/${voice.uuid}`).expect(200);
     expect(realPublicVoice.body).toMatchObject({ uuid: voice.uuid, public_url: `https://website.example.test/voice/${voice.uuid}` });
+    expect(typeof realPublicVoice.body.grandma?.id).toBe('string');
     const realDetail = await request(app.getHttpServer()).get(`/api/v1/grandmas/${ids[0]}`).expect(200);
+    expect(typeof realDetail.body.id).toBe('string');
+    expect(realDetail.body.recipes.every((recipe: { id: unknown; grandma_id: unknown }) => typeof recipe.id === 'string' && typeof recipe.grandma_id === 'string')).toBe(true);
+    expect(realDetail.body.voice_messages.every((item: { grandma: { id: unknown } }) => typeof item.grandma.id === 'string')).toBe(true);
     expect((realDetail.body as { voice_messages: Array<{ public_url: string }> }).voice_messages.map((item) => item.public_url)).toContain(`https://website.example.test/voice/${voice.uuid}`);
     const qr = await request(preparedApp.getHttpServer()).get(`/api/v1/admin/voice-messages/${voice.id}/qr`).expect('Content-Type', /image\/png/).expect('Content-Disposition', /attachment/).expect(200);
     const image = PNG.sync.read(qr.body as Buffer);
@@ -149,9 +157,20 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !databaseConfigured) throw new Error
       .send({ ...payload, grandma_id: ids[1] }).expect(422);
     await request(preparedApp.getHttpServer()).get(`/api/v1/grandmas/${ids[2]}`).expect(404);
     const updated = await request(preparedApp.getHttpServer()).put(`/api/v1/admin/voice-messages/${voice.id}`).send({ ...payload, status: 'inactive' }).expect(200);
+    expect(typeof updated.body.id).toBe('string');
+    expect(typeof updated.body.grandma_id).toBe('string');
     expect((updated.body as { uuid: string }).uuid).toBe(voice.uuid);
     await request(preparedApp.getHttpServer()).get(`/api/v1/voice-messages/${voice.uuid}`).expect(404);
     await request(preparedApp.getHttpServer()).get('/api/v1/voice-messages/not-a-uuid').expect(404);
+  });
+
+  it('returns grandma.id as a string on public voice-message endpoint', async () => {
+    const payload = { audio_url: 'https://example.com/audio-second.mp3', status: 'active', title: 'رسالة ثانية' };
+    const created = await request(preparedApp.getHttpServer()).post(`/api/v1/admin/grandmas/${ids[0]}/voice-messages`).send(payload).expect(201);
+    const voice = created.body as { id: string; uuid: string };
+    voiceIds.push(Number(voice.id));
+    const response = await request(app.getHttpServer()).get(`/api/v1/voice-messages/${voice.uuid}`).expect(200);
+    expect(typeof response.body.grandma?.id).toBe('string');
   });
 
   it('preserves a recipe when its audit fails during deletion', async () => {
@@ -188,16 +207,22 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !databaseConfigured) throw new Error
   it('exercises prepared admin grandma and recipe operations', async () => {
     const input = { name: `admin-${name}`, status: 'active', admin_phone: '123456' };
     const created = await request(preparedApp.getHttpServer()).post('/api/v1/admin/grandmas').send(input).expect(201);
-    const id = (created.body as { id: number }).id;
-    ids.push(id);
+    const id = (created.body as { id: string }).id;
+    const idNumber = Number(id);
+    ids.push(idNumber);
+    expect(typeof id).toBe('string');
     expect(created.body).toMatchObject(input);
     const updated = await request(preparedApp.getHttpServer()).put(`/api/v1/admin/grandmas/${id}`).send({ ...input, status: 'unavailable' }).expect(200);
+    expect(typeof updated.body.id).toBe('string');
     expect(updated.body).toMatchObject({ status: 'unavailable' });
     const recipe = await request(preparedApp.getHttpServer()).post(`/api/v1/admin/grandmas/${id}/recipes`).send({ title: 'وصفة', content: 'نص' }).expect(201);
-    const recipeId = (recipe.body as { id: number }).id;
+    const recipeId = (recipe.body as { id: string }).id;
+    expect(typeof recipeId).toBe('string');
+    expect(typeof recipe.body.grandma_id).toBe('string');
     await request(preparedApp.getHttpServer()).put(`/api/v1/admin/recipes/${recipeId}`).send({ title: 'وصفة جديدة' }).expect(200);
     const list = await request(preparedApp.getHttpServer()).get(`/api/v1/admin/grandmas/${id}/recipes`).expect(200);
-    expect((list.body as Array<{ id: number }>).map((item) => item.id)).toContain(recipeId);
+    expect((list.body as Array<{ id: string; grandma_id: string }>).every((item) => typeof item.id === 'string' && typeof item.grandma_id === 'string')).toBe(true);
+    expect((list.body as Array<{ id: string }>).map((item) => item.id)).toContain(recipeId);
     await request(preparedApp.getHttpServer()).delete(`/api/v1/admin/recipes/${recipeId}`).expect(204);
     await request(preparedApp.getHttpServer()).get('/api/v1/admin/grandmas/2147483647').expect(404);
     await request(preparedApp.getHttpServer()).post('/api/v1/admin/grandmas').send({ name: 12, status: 'active' }).expect(422);

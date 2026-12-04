@@ -78,7 +78,7 @@ Verified. OTP and 60-second refresh rotation grace/per-chain reuse behavior are 
 
 ## 18. Progress
 
-SMS sender factory, mock/fallback handling, timeout fallback, OTP demo-code support, and production environment guards are implemented. Focused Vitest unit coverage passed; live vendor and full integration verification remain pending.
+SMS sender factory, mock/fallback handling, timeout fallback, OTP demo-code support, and random WhatsApp OTP generation are implemented. Focused Vitest unit coverage and auth/account E2E verification passed; live vendor verification remains pending.
 
 ## 19. Known limitations
 

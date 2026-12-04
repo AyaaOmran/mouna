@@ -3,6 +3,7 @@ import { AccountService } from './account.service.js';
 import { OtpService } from '../auth/otp.service.js';
 import { OtpPurpose } from '../entities/otp-challenge.entity.js';
 import { describe, it, expect, vi } from 'vitest';
+import { ConfigService } from '@nestjs/config';
 
 function makeUser(overrides: Record<string, unknown> = {}) {
   return {
@@ -19,7 +20,7 @@ function makeUser(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function createService() {
+function createService(config?: ConfigService) {
   const user = makeUser();
   const users = {
     findOne: vi.fn().mockResolvedValue(user),
@@ -38,7 +39,7 @@ function createService() {
     verify: vi.fn().mockResolvedValue(true),
     hash: vi.fn().mockResolvedValue('$argon2id$new'),
   };
-  const otpService = new OtpService();
+  const otpService = new OtpService(config);
   const smsSender = { sendOtp: vi.fn().mockResolvedValue({ delivery_mode: 'whatsapp' }) };
   const txUsers = {
     findOne: vi.fn().mockResolvedValue(user),
@@ -123,6 +124,67 @@ describe('AccountService', () => {
       consumed_at: null,
     }));
     expect(mocks.smsSender.sendOtp).toHaveBeenCalledWith('+963911111111', expect.stringContaining('رمز التحقق'));
+  });
+
+  it('phone change sends ultramsg success with a random code and no returned code', async () => {
+    const config = { get: vi.fn((key: string) => {
+      if (key === 'SMS_PROVIDER') return 'ultramsg';
+      if (key === 'OTP_DEMO_CODE') return '123456';
+      return undefined;
+    }) } as unknown as ConfigService;
+    const mocks = createService(config);
+    mocks.users.findOne.mockResolvedValueOnce(makeUser()).mockResolvedValueOnce(null);
+    mocks.smsSender.sendOtp.mockResolvedValue({ delivery_mode: 'whatsapp' });
+
+    const result = await mocks.service.requestPhoneChange(7, { phone: '+963911111111' });
+
+    expect(result.delivery_mode).toBe('whatsapp');
+    expect(JSON.stringify(result)).not.toMatch(/123456|code_hash|[\"']code[\"']/i);
+    const message = mocks.smsSender.sendOtp.mock.calls[0][1] as string;
+    const code = message.match(/(\d{6})/)?.[1];
+    expect(code).toMatch(/^\d{6}$/);
+    expect(code).not.toBe('123456');
+    expect(mocks.txChallenges.save).toHaveBeenCalledWith(expect.objectContaining({
+      code_hash: mocks.otpService.hashCode(code as string),
+    }));
+  });
+
+  it('phone change ultramsg fallback stores hash(OTP_DEMO_CODE)', async () => {
+    const config = { get: vi.fn((key: string) => {
+      if (key === 'SMS_PROVIDER') return 'ultramsg';
+      if (key === 'SMS_FALLBACK') return 'mock';
+      if (key === 'OTP_DEMO_CODE') return '123456';
+      return undefined;
+    }) } as unknown as ConfigService;
+    const mocks = createService(config);
+    mocks.users.findOne.mockResolvedValueOnce(makeUser()).mockResolvedValueOnce(null);
+    mocks.smsSender.sendOtp.mockResolvedValue({ delivery_mode: 'mock' });
+
+    const result = await mocks.service.requestPhoneChange(7, { phone: '+963911111111' });
+
+    expect(result.delivery_mode).toBe('mock');
+    expect(mocks.challenges.save).toHaveBeenCalledWith(expect.objectContaining({
+      code_hash: mocks.otpService.hashCode('123456'),
+    }));
+  });
+
+  it('phone change with direct SMS_PROVIDER=mock stores OTP_DEMO_CODE hash', async () => {
+    const config = { get: vi.fn((key: string) => {
+      if (key === 'SMS_PROVIDER') return 'mock';
+      if (key === 'OTP_DEMO_CODE') return '123456';
+      return undefined;
+    }) } as unknown as ConfigService;
+    const mocks = createService(config);
+    mocks.users.findOne.mockResolvedValueOnce(makeUser()).mockResolvedValueOnce(null);
+    mocks.smsSender.sendOtp.mockResolvedValue({ delivery_mode: 'mock' });
+
+    const result = await mocks.service.requestPhoneChange(7, { phone: '+963911111111' });
+
+    expect(result.delivery_mode).toBe('mock');
+    expect(mocks.smsSender.sendOtp.mock.calls[0][1]).toContain('123456');
+    expect(mocks.txChallenges.save).toHaveBeenCalledWith(expect.objectContaining({
+      code_hash: mocks.otpService.hashCode('123456'),
+    }));
   });
 
   it('increments phone-change attempts atomically on a wrong code', async () => {

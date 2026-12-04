@@ -135,7 +135,7 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     const passwordHash = await this.passwordService.hash(dto.password);
 
-    await this.otpRepository.save(
+    const challenge = await this.otpRepository.save(
       this.otpRepository.create({
         purpose: OtpPurpose.REGISTER,
         phone: dto.phone,
@@ -151,6 +151,13 @@ export class AuthService {
     );
 
     const delivery = await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+    const demoCode = this.otpService.getConfiguredDemoCode();
+    if (delivery.delivery_mode === 'mock'
+      && this.otpService.getSmsProvider() !== 'mock'
+      && demoCode) {
+      challenge.code_hash = this.otpService.hashCode(demoCode);
+      await this.otpRepository.save(challenge);
+    }
 
     return {
       phone: dto.phone,
@@ -492,7 +499,7 @@ export class AuthService {
       });
 
       const code = this.otpService.generateCode();
-      await this.otpRepository.save(
+      const challenge = await this.otpRepository.save(
         this.otpRepository.create({
           purpose: OtpPurpose.PASSWORD_RESET,
           phone: dto.phone,
@@ -505,6 +512,13 @@ export class AuthService {
       );
 
       const delivery = await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+      const demoCode = this.otpService.getConfiguredDemoCode();
+      if (delivery.delivery_mode === 'mock'
+        && this.otpService.getSmsProvider() !== 'mock'
+        && demoCode) {
+        challenge.code_hash = this.otpService.hashCode(demoCode);
+        await this.otpRepository.save(challenge);
+      }
       return {
         phone: dto.phone,
         expires_at: expiresAt.toISOString(),

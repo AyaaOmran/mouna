@@ -202,8 +202,8 @@ export class AddressesService {
 
   private map(row: Address): AddressResponseDto {
     return {
-      id: row.id,
-      delivery_zone_id: row.delivery_zone_id,
+      id: String(row.id),
+      delivery_zone_id: String(row.delivery_zone_id),
       ...(row.delivery_zone && {
         delivery_zone: {
           id: String(row.delivery_zone.id),

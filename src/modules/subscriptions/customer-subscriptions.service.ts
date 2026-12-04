@@ -103,7 +103,7 @@ export class CustomerSubscriptionsService {
         : await this.plans.getForSubscription(subscription.plan_id),
       customer_id: subscription.customer_id,
       address: {
-        id: address.id, delivery_zone_id: address.delivery_zone_id, city: address.city,
+        id: String(address.id), delivery_zone_id: String(address.delivery_zone_id), city: address.city,
         street: address.street, access_details: address.access_details, phone: address.phone,
         is_default: address.is_default, created_at: address.created_at, updated_at: address.updated_at,
         deleted_at: address.deleted_at,
@@ -202,7 +202,7 @@ export class CustomerSubscriptionsService {
       id: subscription.id, plan: await this.plans.getForSubscription(subscription.plan_id),
       customer_id: subscription.customer_id,
       address: {
-        id: address.id, delivery_zone_id: address.delivery_zone_id, city: address.city,
+        id: String(address.id), delivery_zone_id: String(address.delivery_zone_id), city: address.city,
         street: address.street, access_details: address.access_details, phone: address.phone,
         is_default: address.is_default, created_at: address.created_at, updated_at: address.updated_at,
       },

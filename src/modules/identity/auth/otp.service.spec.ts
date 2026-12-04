@@ -9,13 +9,31 @@ describe('OtpService', () => {
     expect(service.generateCode()).toMatch(/^\d{6}$/);
   });
 
-  it('accepts and hashes the configured demo code', () => {
-    const config = { get: vi.fn((key: string) => key === 'OTP_DEMO_CODE' ? '123456' : undefined) } as unknown as ConfigService;
+  it('uses OTP_DEMO_CODE only for direct mock provider', () => {
+    const config = { get: vi.fn((key: string) => {
+      if (key === 'SMS_PROVIDER') return 'mock';
+      if (key === 'OTP_DEMO_CODE') return '123456';
+      return undefined;
+    }) } as unknown as ConfigService;
     const demoService = new OtpService(config);
 
     expect(demoService.generateCode()).toBe('123456');
     const hash = demoService.hashCode(demoService.generateCode());
     expect(demoService.verifyCode('123456', hash)).toBe(true);
+  });
+
+  it('generates a random code for ultramsg instead of OTP_DEMO_CODE', () => {
+    const config = { get: vi.fn((key: string) => {
+      if (key === 'SMS_PROVIDER') return 'ultramsg';
+      if (key === 'OTP_DEMO_CODE') return '123456';
+      return undefined;
+    }) } as unknown as ConfigService;
+    const ultramsgService = new OtpService(config);
+
+    const code = ultramsgService.generateCode();
+    expect(code).toMatch(/^\d{6}$/);
+    expect(code).not.toBe('123456');
+    expect(ultramsgService.verifyCode(code, ultramsgService.hashCode(code))).toBe(true);
   });
 
   it('returns the primary delivery mode from SMS configuration', () => {

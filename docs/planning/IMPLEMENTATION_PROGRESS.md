@@ -1,5 +1,15 @@
 # Implementation progress
 
+## 2026-12-05 — Random WhatsApp OTP codes
+
+- Updated registration, password reset, and phone-change flows so `SMS_PROVIDER=mock` uses configured `OTP_DEMO_CODE` (or a random 6-digit code when unconfigured). Non-mock providers generate a random 6-digit code. A `mock` fallback after UltraMsg delivery now updates the challenge hash to `OTP_DEMO_CODE` when configured.
+- Verification: `npm.cmd run build` exited 0; unit tests passed 65/65 across 13 files; auth and account E2E passed 28 tests with 1 skipped. SMS fallback/switching implementation was not modified.
+
+## 2026-12-04 — Refresh rotation grace and per-chain reuse protection
+
+- Added a 60-second refresh rotation grace window for network/concurrency retries. Grace reuse follows `replaced_by_id` to the latest active token; explicit logout rejects immediately, and reuse outside grace revokes only the affected token chain.
+- Final verification passed: `npm.cmd run build` exited 0; `npm.cmd test -- src/modules/identity/auth --maxWorkers=1` passed 47 tests across 11 files; auth E2E passed 21 tests with 1 skipped.
+
 ## 2026-12-04 — Order timeline index
 
 - Migration `1796002000015-IndexOrderStatusHistoryTimeline` builds a concurrent B-tree on `order_status_histories (order_id, changed_at, id)`. Both order detail paths filter by `order_id` and sort by `changed_at, id`.

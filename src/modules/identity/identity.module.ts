@@ -74,6 +74,6 @@ import { PublicSettingsService } from './public-settings.service.js';
     NotificationWriter,
     PublicSettingsService,
   ],
-  exports: [ActivityLogModule, AddressesService, SubscriptionCheckoutReader, NotificationWriter],
+  exports: [ActivityLogModule, AddressesService, AuthService, SubscriptionCheckoutReader, NotificationWriter],
 })
 export class IdentityModule {}

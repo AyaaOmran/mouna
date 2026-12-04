@@ -28,7 +28,7 @@ Auth, account, admin customers, super admin, dashboard and reports, public catal
 
 There is no cart resource. There is no CMS resource. There is no grandma-login resource. There are no delivery-admin resources: zones, periods, countries, and settings are seeded before launch (ADR-021).
 
-Socket.IO order-status monitoring is documented separately in [REALTIME.md](REALTIME.md). It has no REST path and does not modify this OpenAPI contract.
+The notification and order-status namespaces are documented in [REALTIME.md](REALTIME.md).
 
 ## Pagination
 

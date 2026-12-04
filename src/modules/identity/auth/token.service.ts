@@ -21,6 +21,13 @@ export class TokenService {
     return this.jwtService.sign(payload, { secret, expiresIn: '15m' });
   }
 
+  verifyAccessToken(token: string): AccessTokenPayload & { exp?: number } {
+    return this.jwtService.verify<AccessTokenPayload & { exp?: number }>(token, {
+      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+      algorithms: ['HS256'],
+    });
+  }
+
   generateRefreshToken(): string {
     return randomBytes(32).toString('base64url');
   }

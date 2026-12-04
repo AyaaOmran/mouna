@@ -47,7 +47,15 @@ Arabic is the only product language (ADR-017). There are no `*_en` columns. The 
 
 The ERD v2 is the base. These deltas are applied by migration.
 
+### Notification
+
+Migration `1796002000013` adds a trigger on inserts and read-state changes. It publishes the recipient ID on the PostgreSQL `monat_notifications_changed` channel at commit for the [realtime notification API](../api/REALTIME.md).
+
 ### Order
+
+Migration `1796002000014` adds a deferred trigger to `order_status_histories`. PostgreSQL publishes the order ID, recorded status, payment status, and history timestamp at commit. Initial `pending` history is excluded.
+
+Migration `1796002000015` adds a B-tree on `order_status_histories (order_id, changed_at, id)`. This matches the filter and sort for customer and admin timelines. The migration builds the index concurrently outside a transaction.
 
 - Status set: `pending`, `confirmed`, `preparing`, `ready`, `out_for_delivery`, `delivered`, `cancelled` (ADR-020).
 - `payment_status` set: `unpaid`, `paid`, `refunded`.

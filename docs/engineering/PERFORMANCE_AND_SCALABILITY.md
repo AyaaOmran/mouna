@@ -15,7 +15,7 @@ Targets are approved in ADR-011. They are goals for measurement, not current res
 
 Use Redis for BullMQ and for the throttler. Do not cache catalog responses until a measured endpoint misses the p95 target. Invalidation for prices and stock is easy to get wrong, and the catalog is not known to be hot.
 
-Socket.IO uses no Redis adapter while the application runs as one instance. If deployment becomes multi-instance, add the Socket.IO Redis adapter and load-balancer sticky sessions together; neither is a response cache.
+Each API instance uses one PostgreSQL listener for order status and one for notifications, both feeding the same Socket.IO server. A multi-instance deployment with polling enabled needs load-balancer sticky sessions.
 
 ## Application
 

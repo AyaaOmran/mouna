@@ -19,10 +19,14 @@ import { OrdersService } from './orders.service.js';
 import { OrderPaymentService } from './order-payment.service.js';
 import { OrderReviewEligibilityService } from './order-review-eligibility.service.js';
 import { ProductRatingsModule } from '../reviews/product-ratings.module.js';
+import { PostgresRealtimeListener } from '../realtime/postgres-realtime.listener.js';
+import { RealtimeModule } from '../realtime/realtime.module.js';
+import { OrdersGateway } from './orders.gateway.js';
 
 @Module({
   imports: [
     IdentityModule,
+    RealtimeModule,
     TypeOrmModule.forFeature([
       Order,
       OrderItem,
@@ -44,6 +48,8 @@ import { ProductRatingsModule } from '../reviews/product-ratings.module.js';
     OrderPaymentService,
     AdminOrdersService,
     OrderReviewEligibilityService,
+    OrdersGateway,
+    PostgresRealtimeListener,
   ],
   exports: [OrdersService, OrderPaymentService, OrderReviewEligibilityService],
 })

@@ -121,9 +121,9 @@ ADR-022 adds the deterministic sort tie-breaker, the unpaginated allow-list, the
 
 **Status:** Accepted, 28 November 2026.
 
-**Decision:** Socket.IO is approved only for authenticated order-status monitoring. `OrdersModule` owns the gateway, which emits the documented `order.status.updated` event after the order-status transaction commits. REST stays the source of truth. The socket accepts authenticated room subscriptions only; it accepts no state-changing command. Customers join only their own orders; admin access follows the HTTP order-detail authorization and its event/gift read scoping.
+**Decision:** Socket.IO serves authenticated order-status monitoring and account notification updates on one transport. `OrdersModule` owns `order.status.updated` and emits it after the order-status transaction commits. Customers join only their own orders and admin access follows HTTP order-detail authorization. `NotificationsModule` sends committed notification signals to the authenticated account's room. REST owns resource data and state-changing commands.
 
-**Consequences:** Add the Socket.IO Nest packages during Phase 0. No Socket.IO Redis adapter is used for the one-instance deployment. A later multi-instance deployment needs that adapter plus sticky-session support. See [ADR-016](adr/ADR-016-order-status-socketio.md) and [REALTIME.md](../api/REALTIME.md).
+**Consequences:** Both namespaces use `socket.io` and PostgreSQL `LISTEN`/`NOTIFY`. Load balancers need sticky sessions for Socket.IO polling. See [ADR-016](adr/ADR-016-order-status-socketio.md) and [REALTIME.md](../api/REALTIME.md).
 
 ## ADR-017 Arabic-only product surface
 

@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -12,6 +13,7 @@ import { ORDER_STATUSES, type OrderStatus } from './order-enums.js';
 import { Order } from './order.entity.js';
 
 @Entity('order_status_histories')
+@Index('idx_order_status_histories_order_changed_id', ['order_id', 'changed_at', 'id'])
 export class OrderStatusHistory {
   @PrimaryGeneratedColumn({ primaryKeyConstraintName: 'PK_order_status_histories' })
   id!: number;

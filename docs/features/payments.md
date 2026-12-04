@@ -42,7 +42,7 @@ Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes fo
 
 ## 9. Validation
 
-Payment method must be an active electronic method. Refund reason required. Amount positive and at most the paid total minus previous refunds.
+Payment method must be an active electronic method. For an order, the stored payment method must also be electronic. A null or non-electronic stored method returns `409 CONFLICT` and creates no `PaymentTransaction`. The request method may differ from the stored method. Subscription initiation is unchanged. Refund reason required. Amount positive and at most the paid total minus previous refunds.
 
 ## 10. Security requirements
 

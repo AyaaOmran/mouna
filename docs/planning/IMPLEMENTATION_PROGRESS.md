@@ -1,5 +1,14 @@
 # Implementation progress
 
+## 2026-12-04 — Payments: reject electronic initiation for a cash order
+
+- Authority: `docs/features/payments.md` §5 and §9; `docs/product/BUSINESS_LOGIC.md` Payments; ADR-013.
+- Scope: `POST /payments` for an order now loads the stored payment method inside the initiation transaction and returns `409 CONFLICT` when that method is missing or not `electronic`. The request method must still be an active electronic method and may differ from the stored id. Subscription initiation is unchanged. No Swagger, DTO, entity, or migration edit.
+- Contract/schema: none.
+- Shared docs: `docs/features/payments.md` §9; `docs/planning/IMPLEMENTATION_STATUS.md` payments row remains In Progress.
+- Verification: `node ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts test/subscription-creation.e2e-spec.ts -t "rejects an electronic payment for a pending unpaid cash order|initiates mock payments for owned subscriptions and orders"` with `NODE_ENV=test`, `DB_HOST=localhost`, `DB_DATABASE=mouna_test`, `MONAT_REQUIRE_DB=1`, `REDIS_URL=redis://127.0.0.1:6379` — passed. 2 passed, 17 skipped, 1 file. The cash-order case and the existing electronic-order payment case both passed. Earlier, with Redis down, the same command failed before either test ran. `node ./node_modules/vitest/vitest.mjs run test/payments-database.integration.spec.ts` — 10 passed after applying the already pending migration `AddPaymentSessionUrl1796002000012` to local `mouna_test`. That file stubs `OrderPaymentService` and does not cover the cash-order branch.
+- Remaining: A `PaymentTransaction` created before this guard can still be confirmed by the webhook. Payments stays In Progress because a live gateway is still pending.
+
 ## Mock checkout on deployed environments
 
 - Allow explicit `PAYMENT_PROVIDER=mock` in staging and production with a private `MOCK_PAYMENT_SECRET` of at least 32 characters. The default remains `unconfigured`.

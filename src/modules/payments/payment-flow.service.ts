@@ -6,7 +6,9 @@ import { NotificationWriter } from '../identity/notification-writer.service.js';
 import { OrderPaymentService } from '../orders/order-payment.service.js';
 import { SubscriptionActivationService } from '../subscriptions/subscription-activation.service.js';
 import { SubscriptionPaymentService } from '../subscriptions/subscription-payment.service.js';
+import { PaymentMethod } from './entities/payment-method.entity.js';
 import { PaymentTransaction } from './entities/payment-transaction.entity.js';
+import { PaymentMethodType } from './enums/payment-method-type.enum.js';
 import { PaymentGateway, UnconfiguredPaymentGateway } from './payment-gateway.js';
 import { MockPaymentGateway } from './mock-payment-gateway.js';
 import { PaymentMethodsService } from './payment-methods.service.js';
@@ -51,6 +53,14 @@ export class PaymentFlowService {
         : await this.subscriptions.lockForCustomer(manager, input.subscription_id!, customerId);
       const method = await this.methods.findElectronicForCheckout(manager, input.payment_method_id);
       if (!method) throw new UnprocessableEntityException({ code: 'VALIDATION_ERROR', message: 'طريقة الدفع الإلكتروني غير متاحة' });
+      if (hasOrder) {
+        const storedMethod = parent.payment_method_id == null
+          ? null
+          : await manager.getRepository(PaymentMethod).findOne({ where: { id: parent.payment_method_id } });
+        if (storedMethod?.type !== PaymentMethodType.Electronic) {
+          throw new ConflictException({ code: 'CONFLICT', message: 'لا يمكن دفع هذا الطلب' });
+        }
+      }
       const amount = hasOrder ? 'total_amount' in parent ? parent.total_amount : '' : 'total_price' in parent ? parent.total_price : '';
       if (cents(amount) === null || cents(amount) === 0n) {
         throw new UnprocessableEntityException({ code: 'VALIDATION_ERROR', message: 'مبلغ الدفع غير صالح' });

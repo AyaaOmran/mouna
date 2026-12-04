@@ -20,7 +20,7 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Event orders | Not Started | |
 | Gifts | Not Started | |
 | Reviews | Verified | Required unit, PostgreSQL and HTTP checks passed, including the merged delivery-to-review flow. |
-| Payments and refunds | In Progress | Mock payments can be enabled explicitly in staging or production and return HTTP 200. Live redirect, session expiry and reconciliation require a real gateway. |
+| Payments and refunds | In Progress | Mock payments can be enabled explicitly in staging or production and return HTTP 200. A cash or missing order payment method cannot start `POST /payments`. Live redirect, session expiry and reconciliation require a real gateway. |
 | Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
 | Delivery reference data | Implemented | Public reference GETs including product-aware availability. The persisted-product lead-time HTTP case passed on `mouna_test`. |
 | Dashboard | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. "Preparation approaching" uses the 7-day default in Q16. |

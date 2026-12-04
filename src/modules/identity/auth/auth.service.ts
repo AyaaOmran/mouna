@@ -11,6 +11,7 @@ import { DataSource, IsNull, Repository } from 'typeorm';
 import { OtpChallenge, OtpPurpose } from '../entities/otp-challenge.entity.js';
 import { RefreshToken } from '../entities/refresh-token.entity.js';
 import { User, UserRole, UserStatus } from '../entities/user.entity.js';
+import { UserPermission } from '../entities/user-permission.entity.js';
 import { AuthResponse, type OtpSentResponse } from './dto/auth-response.dto.js';
 import { OtpVerifyRequest } from './dto/otp-verify-request.dto.js';
 import { RegisterRequest } from './dto/register-request.dto.js';
@@ -23,6 +24,11 @@ import { PasswordService } from './password.service.js';
 import { SMS_SENDER } from './sms-sender.provider.js';
 import type { OtpDeliveryMode, OtpSendResult, SmsSender } from './sms-sender.js';
 import { TokenService } from './token.service.js';
+
+export interface RealtimeSession {
+  userId: number;
+  expiresAt: number;
+}
 
 @Injectable()
 export class AuthService {
@@ -40,6 +46,62 @@ export class AuthService {
     private readonly smsSender: SmsSender,
     private readonly dataSource: DataSource,
   ) {}
+
+  async authenticateRealtimeSession(
+    token: string,
+  ): Promise<RealtimeSession | null> {
+    let payload: ReturnType<TokenService['verifyAccessToken']>;
+    try {
+      payload = this.tokenService.verifyAccessToken(token);
+    } catch {
+      return null;
+    }
+
+    if (typeof payload.sub !== 'number' && typeof payload.sub !== 'string') return null;
+    const userId = Number(payload.sub);
+    if (!Number.isInteger(userId) || userId < 1 || userId > 2147483647 || !Number.isFinite(payload.exp)) {
+      return null;
+    }
+
+    const expiresAt = Number(payload.exp) * 1000;
+    const isActive = await this.userRepository.existsBy({ id: userId, status: UserStatus.ACTIVE });
+    return isActive && expiresAt > Date.now() ? { userId, expiresAt } : null;
+  }
+
+  async findActiveResourceReaders(
+    userIds: number[],
+    customerId: number,
+    adminPermission: string,
+  ): Promise<Set<number>> {
+    if (!userIds.length) return new Set();
+
+    const users = this.userRepository.createQueryBuilder('account');
+    const assigned = users.subQuery()
+      .select('1')
+      .from(UserPermission, 'assignment')
+      .innerJoin('assignment.permission', 'permission')
+      .where('assignment.user_id = account.id')
+      .andWhere('permission.key = :adminPermission')
+      .getQuery();
+    const readers = await users
+      .select(['account.id'])
+      .where('account.id IN (:...userIds)', { userIds })
+      .andWhere('account.status = :active', { active: UserStatus.ACTIVE })
+      .andWhere(
+        `((account.role = :customer AND account.id = :customerId)
+          OR account.role = :superAdmin
+          OR (account.role = :admin AND EXISTS ${assigned}))`,
+        {
+          customer: UserRole.CUSTOMER,
+          customerId,
+          superAdmin: UserRole.SUPER_ADMIN,
+          admin: UserRole.ADMIN,
+          adminPermission,
+        },
+      )
+      .getMany();
+    return new Set(readers.map(({ id }) => id));
+  }
 
   async register(
     dto: RegisterRequest,

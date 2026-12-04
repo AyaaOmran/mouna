@@ -11,7 +11,7 @@ Each module owns its tables and its admin and customer controllers. A separate "
 | `OrdersModule` | Order, OrderItem, OrderShippingDetail, event and gift details, OrderStatusHistory; `OrdersGateway` | Catalog stock, Delivery, Payments, Notifications |
 | `PaymentsModule` | PaymentMethod, PaymentTransaction, Refund | Orders, Subscriptions, gateway interface |
 | `SubscriptionsModule` | Plan, Subscription, Delivery, CancellationRequest | Catalog, Delivery, Payments, Notifications |
-| `NotificationsModule` | Notification | queue for reminders |
+| `NotificationsModule` | Notification, `/notifications` Socket.IO namespace | Identity authentication, PostgreSQL change listener |
 | `ReviewsModule` | Review | Orders |
 | `ReportsModule` | no tables | read-only queries on orders and subscriptions |
 | `JobsModule` | BullMQ registration | processors stay in the owning module |
@@ -38,5 +38,7 @@ Public and admin controllers live beside the feature. Routes and Swagger decorat
 | Delivery reminder | Notifications |
 
 `OrdersGateway` is a Socket.IO provider in `OrdersModule`. It publishes committed order-status changes only; it does not own a table or order rules. See [REALTIME.md](../api/REALTIME.md).
+
+`NotificationsModule` owns the live notification signal. Its PostgreSQL listener receives committed notification changes, including writes by background workers, and signals only the recipient's room. See [REALTIME.md](../api/REALTIME.md).
 
 The processor calls the feature service. It does not embed a second copy of the status rules.

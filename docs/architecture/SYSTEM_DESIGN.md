@@ -50,7 +50,7 @@ For an order status change, the service commits the order and `OrderStatusHistor
 
 ## What is intentionally absent
 
-Microservices, Kafka, RabbitMQ, gRPC, a CMS, a cart service, a product-variant model, a translation table, and a deployment platform. Socket.IO is the sole exception: it is limited to post-commit order-status monitoring under [REALTIME.md](../api/REALTIME.md). CI is described without a vendor workflow. The scaffold GitHub Actions file is not adopted.
+Microservices, Kafka, RabbitMQ, gRPC, a CMS, a cart service, a product-variant model, a translation table, and a deployment platform. Socket.IO is used for post-commit account notification updates and is approved for order-status monitoring under [REALTIME.md](../api/REALTIME.md). CI is described without a vendor workflow. The scaffold GitHub Actions file is not adopted.
 
 ## Performance targets
 

@@ -74,7 +74,7 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Implemented. Admin permission assignment now expands mutating keys with matching view keys; unit verification passed.
 
 ## 18. Progress
 

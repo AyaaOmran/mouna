@@ -7,6 +7,7 @@ import dataSource from '../src/database/data-source.js';
 import { ClearSystemSettingLaunchNumericDefaults1796002000002 } from '../src/database/migrations/1796002000002-ClearSystemSettingLaunchNumericDefaults.js';
 import { CreateAddressesTable1796002000001 } from '../src/database/migrations/1796002000001-CreateAddressesTable.js';
 import { SeedIdentityPermissionsAndSystemSettings1796002000000 } from '../src/database/migrations/1796002000000-SeedIdentityPermissionsAndSystemSettings.js';
+import { RemoveUnusedCustomerPermissions1796002000016 } from '../src/database/migrations/1796002000016-RemoveUnusedCustomerPermissions.js';
 import { CreateOrdersTables1796002000004 } from '../src/database/migrations/1796002000004-CreateOrdersTables.js';
 import { CreateSubscriptionsTables1796002000005 } from '../src/database/migrations/1796002000005-CreateSubscriptionsTables.js';
 import { CreatePaymentTransactionsAndRefunds1796002000006 } from '../src/database/migrations/1796002000006-CreatePaymentTransactionsAndRefunds.js';
@@ -55,6 +56,14 @@ describeDatabase('Identity database layer (Step 1)', () => {
       entities: [User, Permission, SystemSetting, DeliveryZone, Address],
     });
     await db.initialize();
+    const restoreRunner = db.createQueryRunner();
+    await restoreRunner.connect();
+    try {
+      await new SeedIdentityPermissionsAndSystemSettings1796002000000().up(restoreRunner);
+      await new RemoveUnusedCustomerPermissions1796002000016().up(restoreRunner);
+    } finally {
+      await restoreRunner.release();
+    }
     zone = await db.getRepository(DeliveryZone).save({
       name: `identity-db-zone-${Date.now()}-${process.pid}`,
       fee: '5.00',
@@ -90,11 +99,11 @@ describeDatabase('Identity database layer (Step 1)', () => {
     expect(migrations.join('/')).toMatch(/migrations[/\\]\*\.ts$/);
   });
 
-  it('seeds exactly the 26 approved permission keys', async () => {
+  it('seeds exactly the 24 active permission keys', async () => {
     const rows = await db.getRepository(Permission).find({ order: { key: 'ASC' } });
     const keys = rows.map((row) => row.key);
     expect(keys).toEqual([...PERMISSION_KEYS].sort());
-    expect(keys).toHaveLength(26);
+    expect(keys).toHaveLength(24);
   });
 
   it('seeds the approved system settings singleton', async () => {
@@ -112,13 +121,47 @@ describeDatabase('Identity database layer (Step 1)', () => {
       const seed = new SeedIdentityPermissionsAndSystemSettings1796002000000();
       await seed.up(runner);
       await seed.up(runner);
+      await new RemoveUnusedCustomerPermissions1796002000016().up(runner);
     } finally {
       await runner.release();
     }
     const permissionCount = await db.getRepository(Permission).count();
-    expect(permissionCount).toBe(26);
+    expect(permissionCount).toBe(24);
     const settingsCount = await db.getRepository(SystemSetting).count();
     expect(settingsCount).toBe(1);
+  });
+
+  it('removes and restores the legacy customer permission keys cleanly', async () => {
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    const cleanup = new RemoveUnusedCustomerPermissions1796002000016();
+    try {
+      await cleanup.up(runner);
+      const removed = await db.getRepository(Permission).findBy([
+        { key: 'customers.view_addresses' },
+        { key: 'customers.view_orders_subscriptions' },
+      ]);
+      expect(removed).toEqual([]);
+
+      await cleanup.down(runner);
+      const restored = await db.getRepository(Permission).find({
+        where: [
+          { key: 'customers.view_addresses' },
+          { key: 'customers.view_orders_subscriptions' },
+        ],
+        order: { key: 'ASC' },
+      });
+      expect(restored.map((row) => row.key)).toEqual([
+        'customers.view_addresses',
+        'customers.view_orders_subscriptions',
+      ]);
+
+      await cleanup.up(runner);
+      expect(await db.getRepository(Permission).count()).toBe(24);
+    } finally {
+      await cleanup.up(runner);
+      await runner.release();
+    }
   });
 
   it('exposes the addresses table, partial indexes, and foreign keys', async () => {
@@ -328,6 +371,8 @@ describeDatabase('Identity database layer (Step 1)', () => {
       );
       expect(keys).toEqual([...new Set([...PERMISSION_KEYS, extraKey])].sort());
     } finally {
+      await seed.up(runner);
+      await new RemoveUnusedCustomerPermissions1796002000016().up(runner);
       await runner.release();
       await db.getRepository(Permission).delete({ key: extraKey });
     }

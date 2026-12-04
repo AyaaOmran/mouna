@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Repository } from 'typeorm';
 import type { AuthenticatedRequestUser } from '../../../common/guards/jwt-auth.guard.js';
 import { Address } from '../entities/address.entity.js';
-import { UserPermission } from '../entities/user-permission.entity.js';
 import { User, UserRole } from '../entities/user.entity.js';
 import { CustomersService } from './customers.service.js';
 
@@ -26,12 +25,10 @@ describe('CustomersService', () => {
       findOne: vi.fn(),
     } as unknown as Repository<User>;
     const addresses = { find: vi.fn() } as unknown as Repository<Address>;
-    const permissions = { existsBy: vi.fn() } as unknown as Repository<UserPermission>;
     return {
-      service: new CustomersService(users, addresses, permissions),
+      service: new CustomersService(users, addresses),
       users,
       addresses,
-      permissions,
     };
   }
 
@@ -73,35 +70,24 @@ describe('CustomersService', () => {
     await expect(service.detail(7, { id: 1, role: 'super_admin' })).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('returns active addresses only for an authorized admin', async () => {
-    const { service, users, addresses, permissions } = setup();
+  it('returns full active addresses for an admin with customers.view', async () => {
+    const { service, users, addresses } = setup();
     vi.mocked(users.findOne).mockResolvedValue(customer as unknown as User);
-    vi.mocked(permissions.existsBy).mockResolvedValue(true);
     vi.mocked(addresses.find).mockResolvedValue([{ id: 3, user_id: 7, city: 'دمشق' } as Address]);
 
     const result = await service.detail(7, { id: 2, role: 'admin' } as AuthenticatedRequestUser);
 
-    expect(permissions.existsBy).toHaveBeenCalledWith({
-      user_id: 2,
-      permission: { key: 'customers.view_addresses' },
-    });
     expect(addresses.find).toHaveBeenCalled();
     expect(result.addresses).toHaveLength(1);
   });
 
-  it('returns addresses for super_admin and empty addresses without permission', async () => {
-    const { service, users, addresses, permissions } = setup();
+  it('returns addresses for super_admin', async () => {
+    const { service, users, addresses } = setup();
     vi.mocked(users.findOne).mockResolvedValue(customer as unknown as User);
     vi.mocked(addresses.find).mockResolvedValue([{ id: 4, user_id: 7 } as Address]);
 
-    const superResult = await service.detail(7, { id: 1, role: 'super_admin' });
-    expect(superResult.addresses).toHaveLength(1);
-    expect(permissions.existsBy).not.toHaveBeenCalled();
+    const result = await service.detail(7, { id: 1, role: 'super_admin' });
 
-    vi.mocked(permissions.existsBy).mockResolvedValue(false);
-    vi.mocked(addresses.find).mockClear();
-    const adminResult = await service.detail(7, { id: 2, role: 'admin' });
-    expect(adminResult.addresses).toEqual([]);
-    expect(addresses.find).not.toHaveBeenCalled();
+    expect(result.addresses).toHaveLength(1);
   });
 });

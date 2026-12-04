@@ -5,6 +5,7 @@ import { IsDateString, IsInt, IsString, Matches, MaxLength, Min, MinLength } fro
 import type { Request } from 'express';
 import type { EntityManager } from 'typeorm';
 import type { Season } from './entities/season.entity.js';
+import { asCatalogId } from './product-response.mapper.js';
 import { SeasonService } from './season.service.js';
 import { StoreDate } from './seasons.controller.js';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
@@ -36,7 +37,7 @@ class SeasonIdParam {
 }
 
 class SeasonAdminResponse {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ format: 'date' }) start_date!: string;
   @ApiProperty({ format: 'date' }) end_date!: string;
@@ -92,6 +93,6 @@ export class AdminSeasonsController {
 
   private map(season: Season, today = this.storeDate.today()): SeasonAdminResponse {
     const { id, name, start_date, end_date, created_at, updated_at } = season;
-    return { id, name, start_date, end_date, created_at, updated_at, status: this.seasons.status(season, today) };
+    return { id: asCatalogId(id)!, name, start_date, end_date, created_at, updated_at, status: this.seasons.status(season, today) };
   }
 }

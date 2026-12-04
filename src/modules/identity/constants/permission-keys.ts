@@ -21,8 +21,6 @@ export const PERMISSION_KEYS = [
   'subscriptions.view_deliveries',
   'subscriptions.update_delivery_status',
   'customers.view',
-  'customers.view_addresses',
-  'customers.view_orders_subscriptions',
   'reports.orders_sales',
   'reports.subscriptions',
   'reports.grandma_dues',

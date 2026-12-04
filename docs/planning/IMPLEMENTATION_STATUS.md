@@ -8,25 +8,25 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Authentication and OTP | Implemented | OTP attempt persistence and INVALID_OTP 400 fixes are implemented; live SMS delivery remains configuration-dependent. Unit coverage passed; HTTP verification had an environment code-capture failure. |
 | Account profile | Implemented | Unit and `_test` database E2E coverage pass; live SMS delivery remains configuration-dependent. |
 | Addresses | Implemented | HTTP, service, 5-address lock and e2e tests; update-in-place until Orders/Subscriptions reference check lands |
-| Notifications | Implemented | HTTP and unit coverage added; database/full HTTP verification remains pending. Verified status requires executed PostgreSQL and HTTP suites. |
+| Notifications | Verified | PostgreSQL and Socket.IO E2E, account HTTP, and Redis-backed reminder suites passed. Deployment needs migration `1796002000013` and frontend integration. |
 
 | Public catalog | Verified | Public settings, product list and detail, filters and ranking passed PostgreSQL and HTTP tests. Item review submission remains Feature F work. |
 | Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Local production audio delivery requires a persistent media mount and HTTPS readback after deployment. |
 | Products and boxes | Implemented | Product shipping uses the stored category flag. Local production image delivery requires a persistent media mount and HTTPS readback after deployment. |
 | Categories and seasons | Verified | Cooked-food shipping protection and category/season operations passed local PostgreSQL and HTTP verification. Migration 0011 is applied to `mouna_test`. |
 | Cart boundary | Not Started | |
-| Orders and scheduling | In Progress | Customer checkout, list, detail, and cancel exist. Admin list, detail, `PATCH /admin/orders/{orderId}` (delivery note and cash paid), approve, reject, `POST /admin/orders/{orderId}/status`, `PUT /admin/orders/{orderId}/shipment`, `POST /admin/orders/{orderId}/cancel`, and `POST /admin/orders/{orderId}/refunds` are implemented. Socket.IO is not. Not **Verified**. |
+| Orders and scheduling | In Progress | Customer checkout, list, detail, and cancel exist. Admin list, detail, `PATCH /admin/orders/{orderId}` (delivery note and cash paid), approve, reject, `POST /admin/orders/{orderId}/status`, `PUT /admin/orders/{orderId}/shipment`, `POST /admin/orders/{orderId}/cancel`, and `POST /admin/orders/{orderId}/refunds` are implemented. Socket.IO E2E includes permission revocation and reconnect recovery. Deployment needs migrations `1796002000014` for order events and `1796002000015` for the timeline index, plus frontend integration. |
 | Shipping orders | Not Started | |
 | Event orders | Not Started | |
 | Gifts | Not Started | |
 | Reviews | Verified | Required unit, PostgreSQL and HTTP checks passed, including the merged delivery-to-review flow. |
-| Payments and refunds | In Progress | Mock payments can be enabled explicitly in staging or production and return HTTP 200. Live redirect, session expiry and reconciliation require a real gateway. |
+| Payments and refunds | In Progress | Mock payments can be enabled explicitly in staging or production and return HTTP 200. A cash or missing order payment method cannot start `POST /payments`. Live redirect, session expiry and reconciliation require a real gateway. |
 | Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
 | Delivery reference data | Implemented | Public reference GETs including product-aware availability. The persisted-product lead-time HTTP case passed on `mouna_test`. |
 | Dashboard | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. |
-| Admin customers | Not Started | |
-| Super Admin | Not Started | |
+| Admin customers | Implemented | Address details are now included with `customers.view`; full E2E verification is blocked locally by unavailable Redis/PostgreSQL setup. |
+| Super Admin | Implemented | Edit/manage/create/delete permission assignments automatically expand to include the matching `*.view` permission. Migration `1796002000013` removes legacy unused customer permission keys. |
 | Static pages | Not Started | Backend has no work beyond refusing a CMS. |
 
 Feature E Subscription Plans: plan services and seven HTTP routes are implemented on branch `feature/subscription-plans`. Focused tests passed, and the latest Redis-backed full HTTP suite passed 56 tests with one opt-in auth throttling test skipped. Cross-module follow-up remains pending, so the slice is not Verified. Existing plan schema and subscription foreign key are reused.
@@ -41,7 +41,7 @@ Status values allowed later: In Progress, Blocked, Implemented, Verified.
 
 30 November 2026: ADR-026 and the B1–B23 frontend handoff record accepted design decisions for `/me` permissions, Amazon S3 media storage with type/size limits, and a fixed box-product voice QR. Swagger now documents these additions, but backend endpoints and required tests are pending; feature statuses are unchanged.
 
-28 November 2026: Socket.IO order-status monitoring is an accepted design only (ADR-016); its package installation, gateway, and tests have not started. Feature statuses remain Not Started.
+28 November 2026: ADR-016 defined the order status monitoring protocol. The implementation and test record are in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
 
 28 November 2026: the package was synchronized with the Arabic v2 spec (ADRs 017–022). Statuses remain Not Started; no code or test was added.
 

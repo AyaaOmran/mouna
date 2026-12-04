@@ -71,6 +71,38 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A conf
     }
   });
 
+  it('serializes catalog ids as strings in view() while keeping numeric money and stock', async () => {
+    const image = await db.getRepository(ProductImage).save({
+      product_id: referencedBoxProduct.id,
+      image_url: 'https://example.com/catalog-id-view.png',
+    });
+    try {
+      const view = await service.view(referencedBoxProduct.id);
+      expect(view.id).toBe(String(referencedBoxProduct.id));
+      expect(typeof view.id).toBe('string');
+      expect(view.grandma).toEqual({ id: String(grandma.id), name: grandma.name });
+      expect(view.category.id).toBe(String(category.id));
+      expect(typeof view.category.id).toBe('string');
+      expect(view.season).toBeNull();
+      expect(view.images[0]).toEqual({
+        id: String(image.id),
+        image_url: image.image_url,
+      });
+      expect(typeof view.price).toBe('number');
+      expect(typeof view.stock).toBe('number');
+      expect(view.box?.voice_message_id).toBeNull();
+      const [boxItem] = await db.getRepository(BoxItem).findBy({ box_id: referencedBoxProduct.id });
+      expect(view.box?.items[0]).toEqual({
+        id: String(boxItem.id),
+        product_id: null,
+        item_name: boxItem.item_name,
+        quantity: 1,
+      });
+    } finally {
+      await db.getRepository(ProductImage).delete({ id: image.id });
+    }
+  });
+
   it('rolls back an image write if the activity writer fails', async () => {
     await expect(service.addImage(product.id, 'https://example.com/image.png', async () => { throw new Error('audit failed'); })).rejects.toThrow('audit failed');
     expect(await db.getRepository(ProductImage).countBy({ product_id: product.id })).toBe(0);

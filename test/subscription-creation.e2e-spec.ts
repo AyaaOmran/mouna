@@ -435,6 +435,28 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     }).expect(409);
   });
 
+  it('rejects an electronic payment for a pending unpaid cash order', async () => {
+    const cashOrder = await db.getRepository(Order).save({
+      customer_id: customer.id, grandma_id: grandma.id, order_type: 'regular', status: 'pending',
+      payment_status: 'unpaid', payment_method_id: cashMethod.id, address_id: address.id,
+      delivery_date: null, delivery_period_id: null, prepare_start_date: null,
+      subtotal: '25.00', fee_amount: '0.00', total_amount: '25.00',
+      customer_notes: null, delivery_responsible_note: null, cancel_reason: null, inventory_held: false,
+    });
+    createdOrderIds.push(cashOrder.id);
+
+    const response = await request(app.getHttpServer()).post('/api/v1/payments').set(auth(customerToken)).send({
+      payment_method_id: electronicMethod.id, order_id: cashOrder.id,
+    }).expect(409);
+
+    expect(response.body.error.code).toBe('CONFLICT');
+    expect(await db.getRepository(PaymentTransaction).countBy({ order_id: cashOrder.id })).toBe(0);
+    expect(await db.getRepository(Order).findOneByOrFail({ id: cashOrder.id })).toMatchObject({
+      status: 'pending',
+      payment_status: 'unpaid',
+    });
+  });
+
   it('keeps unconfigured payments fail-closed and handles failed, late, racing, and rolled-back webhook events', async () => {
     const unavailableSubscription = await createSubscription();
     const unavailableId = unavailableSubscription.body.id as number;

@@ -1,5 +1,53 @@
 # Implementation progress
 
+## 2026-12-04 — Order timeline index
+
+- Migration `1796002000015-IndexOrderStatusHistoryTimeline` builds a concurrent B-tree on `order_status_histories (order_id, changed_at, id)`. Both order detail paths filter by `order_id` and sort by `changed_at, id`.
+- Benchmark on PostgreSQL 18.6 used a session-local table with 600,000 synthetic history rows across 100,000 orders. Median of nine measured runs after three warmups was 58.248 ms before the index and 0.034 ms after it. The same timeline query returned six rows in both cases. The plan moved from a sequential scan to a bitmap index scan and sorted the six matching rows. The benchmark measures local query execution with synthetic data.
+- The TypeORM CLI reverted and reapplied migration `1796002000015` on `mouna_notify_verify_20261204_test`. PostgreSQL marked the resulting index ready and valid. `npm.cmd run db:test:migration:check` found no schema changes. `vitest run test/admin-order-status.integration.spec.ts` passed 21/21. `npm.cmd run build` exited 0.
+
+## 2026-12-04 — Realtime authorization recheck
+
+- Order status delivery rechecks active accounts, ownership, and `orders.view` before emitting. It removes subscribers who have lost access. Matching users are checked together, and delivery preserves PostgreSQL event order per order. The frontend protocol uses the existing events and migrations.
+- With `NODE_ENV=test`, `DB_DATABASE=mouna_notify_verify_20261204_test`, `MONAT_REQUIRE_DB=1`, and local Docker Redis, `vitest run --config ./vitest.config.e2e.ts test/orders.socket.e2e-spec.ts --reporter=verbose` passed 1 test, including an admin who lost permission while connected and customer recovery after reconnect.
+- With the same setup, `vitest run --config ./vitest.config.e2e.ts test/notifications.socket.e2e-spec.ts --reporter=verbose` passed 1 test, `vitest run --config ./vitest.config.e2e.ts test/account/account.e2e-spec.ts --reporter=verbose` passed 5, and `vitest run --config ./vitest.config.e2e.ts test/subscription-reminders.e2e-spec.ts --reporter=verbose` passed 3. Notifications is Verified.
+- After making Socket.IO room removal synchronous, `npm.cmd run build` exited 0 and `npm.cmd run lint` exited 0 with 75 existing warnings. The order gateway and shared realtime module reported no warnings.
+
+## 2026-12-04 — Realtime order status
+
+- Implemented authenticated `/orders` subscriptions with customer ownership or the same admin permission as HTTP order detail. The transport is shared with notifications. REST owns order mutations and supplies the current snapshot after reconnect.
+- Migration `1796002000014` publishes committed order status history through PostgreSQL. The event carries order ID, status, payment status, and change timestamp. The protocol and deployment steps are in [REALTIME.md](../api/REALTIME.md).
+- With `NODE_ENV=test`, `DB_DATABASE=mouna_notify_verify_20261204_test`, and local Redis, `node --import tsx ./node_modules/typeorm/cli.js migration:run -d src/database/data-source.ts` applied `PublishOrderStatusChanges1796002000014` successfully.
+- `vitest run --config ./vitest.config.e2e.ts test/orders.socket.e2e-spec.ts --reporter=verbose` and `vitest run --config ./vitest.config.e2e.ts test/notifications.socket.e2e-spec.ts --reporter=verbose` each passed 1 test. `vitest run test/admin-order-status.integration.spec.ts --reporter=verbose` passed 21 tests. The tests covered authenticated room access, rollback silence, post-commit delivery, the shared notification namespace, payment-only updates through REST, and recovery of a missed transition through REST after reconnect.
+- `npm.cmd run build` and `npm.cmd run lint` exited 0. Lint reported warnings. The Orders and scheduling feature retains its existing In Progress status.
+
+## 2026-12-04 — Realtime account notifications
+
+- Implemented `/notifications` on the existing HTTP server. The socket verifies an active account, joins its private room, and emits `notifications.changed` after committed inserts and read-state changes. PostgreSQL migration `1796002000013` covers writes from all notification producers, including workers.
+- The frontend handshake, badge refresh, reconnection, and deployment requirements are documented in [REALTIME.md](../api/REALTIME.md). REST routes and schemas are unchanged.
+- `npm.cmd run build` and `npm.cmd run lint` exited 0. Lint reported existing warnings and no errors.
+- `npm.cmd run test:migrations` passed 14/14. `npm.cmd run db:test:migration:run` applied all 25 migrations, including `1796002000013`, on `mouna_notify_verify_20261204_test`.
+- `npm.cmd run test:e2e -- test/notifications.socket.e2e-spec.ts` passed 1/1 on the isolated database. It exercised valid and rejected sessions, room isolation, rollback, committed delivery, and unread-count refresh after marking a notification read. `npm.cmd test -- test/admin-order-decision.integration.spec.ts` passed 27/27 there after the shared test database's seed-test trigger blocked its setup.
+- `npm.cmd test -- src/modules/notifications/notifications.service.spec.ts src/modules/notifications/notifications.controller.spec.ts src/modules/identity/notification-writer.service.spec.ts` passed 13/13.
+- Account and reminder E2E remain pending because Redis was unavailable. The feature is Implemented. Apply the migration in the deployment database and connect the authenticated frontend to receive live updates.
+## 2026-12-04 — Section 10 roles and permissions audit fixes
+
+- Authority: `docs/product/USER_ROLES_AND_PERMISSIONS.md`, authentication and customer-admin feature docs, and ADR-026.
+- Scope: Orders, Addresses, Notifications and account mutation endpoints are customer-only; `GET /me` remains available to customer, admin and super_admin. `PermissionsGuard` now fails closed for unprotected `/admin/*` paths. Customer detail always includes active addresses for callers already authorized by `customers.view`. The two unused customer address/order permission keys were removed from the runtime catalogue and product docs. Super Admin permission assignment expands mutating keys with the matching `*.view` key.
+- Contract/schema: No new endpoint or entity. This does require a forward cleanup migration to remove legacy `customers.view_addresses` and `customers.view_orders_subscriptions` permission rows and assignments if those rows already exist in a deployed/database-populated environment; do not edit applied migrations.
+- Verification: Unit/Luna verification passed 6 affected Vitest files and 39 tests. The Account and Customers E2E suites were attempted with `npm run test:e2e -- test/account/account.e2e-spec.ts test/customers/customers.e2e-spec.ts`, but both suites timed out in setup because Redis was unavailable at `127.0.0.1:6379`; 11 tests were skipped and no E2E pass is claimed.
+- Remaining: start Redis/PostgreSQL `_test` services and rerun the two E2E specs before marking the related features Verified.
+- Cleanup migration: `1796002000016-RemoveUnusedCustomerPermissions.ts` removes legacy `customers.view_addresses` and `customers.view_orders_subscriptions` assignments and rows in `up`, and idempotently restores only those keys in `down`.
+
+## 2026-12-04 — Payments: reject electronic initiation for a cash order
+
+- Authority: `docs/features/payments.md` §5 and §9; `docs/product/BUSINESS_LOGIC.md` Payments; ADR-013.
+- Scope: `POST /payments` for an order now loads the stored payment method inside the initiation transaction and returns `409 CONFLICT` when that method is missing or not `electronic`. The request method must still be an active electronic method and may differ from the stored id. Subscription initiation is unchanged. No Swagger, DTO, entity, or migration edit.
+- Contract/schema: none.
+- Shared docs: `docs/features/payments.md` §9; `docs/planning/IMPLEMENTATION_STATUS.md` payments row remains In Progress.
+- Verification: `node ./node_modules/vitest/vitest.mjs run --config ./vitest.config.e2e.ts test/subscription-creation.e2e-spec.ts -t "rejects an electronic payment for a pending unpaid cash order|initiates mock payments for owned subscriptions and orders"` with `NODE_ENV=test`, `DB_HOST=localhost`, `DB_DATABASE=mouna_test`, `MONAT_REQUIRE_DB=1`, `REDIS_URL=redis://127.0.0.1:6379` — passed. 2 passed, 17 skipped, 1 file. The cash-order case and the existing electronic-order payment case both passed. Earlier, with Redis down, the same command failed before either test ran. `node ./node_modules/vitest/vitest.mjs run test/payments-database.integration.spec.ts` — 10 passed after applying the already pending migration `AddPaymentSessionUrl1796002000012` to local `mouna_test`. That file stubs `OrderPaymentService` and does not cover the cash-order branch.
+- Remaining: A `PaymentTransaction` created before this guard can still be confirmed by the webhook. Payments stays In Progress because a live gateway is still pending.
+
 ## Mock checkout on deployed environments
 
 - Allow explicit `PAYMENT_PROVIDER=mock` in staging and production with a private `MOCK_PAYMENT_SECRET` of at least 32 characters. The default remains `unconfigured`.

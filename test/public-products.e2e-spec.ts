@@ -88,15 +88,15 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('Public
     try {
       const regularResponse = await request(app.getHttpServer()).get('/api/v1/products').expect(200);
       const regularRows = (regularResponse.body as { data: Array<Record<string, unknown>> }).data;
-      expect(regularRows.find(({ id }) => id === regular.id)).toMatchObject({ name: regular.name, rating_avg: null, availability: 'available' });
-      expect(regularRows.some(({ id }) => id === shippingOnly.id || id === hidden.id)).toBe(false);
+      expect(regularRows.find(({ id }) => id === String(regular.id))).toMatchObject({ name: regular.name, rating_avg: null, availability: 'available' });
+      expect(regularRows.some(({ id }) => id === String(shippingOnly.id) || id === String(hidden.id))).toBe(false);
       expect(JSON.stringify(regularResponse.body)).not.toContain('_en');
 
       const shippingResponse = await request(app.getHttpServer()).get('/api/v1/products').query({ channel: 'shipping' }).expect(200);
       const shippingRows = (shippingResponse.body as { data: Array<Record<string, unknown>> }).data;
-      expect(shippingRows.some(({ id }) => id === shippingOnly.id)).toBe(true);
-      expect(shippingRows.some(({ id }) => id === legacyCookedShipping.id)).toBe(false);
-      expect(shippingRows.some(({ id }) => id === hidden.id)).toBe(false);
+      expect(shippingRows.some(({ id }) => id === String(shippingOnly.id))).toBe(true);
+      expect(shippingRows.some(({ id }) => id === String(legacyCookedShipping.id))).toBe(false);
+      expect(shippingRows.some(({ id }) => id === String(hidden.id))).toBe(false);
       await request(app.getHttpServer()).get(`/api/v1/products/${hidden.id}`).expect(404);
       await request(app.getHttpServer()).get('/api/v1/products?limit=0').expect(422);
     } finally {
@@ -143,25 +143,25 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('Public
       ];
       for (const [index, { filters, ids }] of filterQueries.entries()) {
         const combined = await request(app.getHttpServer()).get('/api/v1/products').query(filters).expect(200);
-        expect(combined.body.data.map(({ id }: { id: number }) => id), `filter sequence ${index + 1}`).toEqual(expect.arrayContaining(ids));
+        expect(combined.body.data.map(({ id }: { id: string }) => id), `filter sequence ${index + 1}`).toEqual(expect.arrayContaining(ids.map(String)));
         expect(combined.body.data, `filter sequence ${index + 1}`).toHaveLength(ids.length);
       }
 
       const availableIds = async (availability: string) => {
         const response = await request(app.getHttpServer()).get('/api/v1/products').query({ grandma_id: grandma.id, availability }).expect(200);
-        return (response.body as { data: Array<{ id: number }> }).data.map(({ id }) => id);
+        return (response.body as { data: Array<{ id: string }> }).data.map(({ id }) => id);
       };
-      expect(await availableIds('unavailable')).toContain(unavailable.id);
-      expect(await availableIds('made_to_order')).toContain(madeToOrder.id);
+      expect(await availableIds('unavailable')).toContain(String(unavailable.id));
+      expect(await availableIds('made_to_order')).toContain(String(madeToOrder.id));
 
       const boxResponse = await request(app.getHttpServer()).get('/api/v1/products').query({ grandma_id: grandma.id, is_box: true }).expect(200);
-      const projectedBox = (boxResponse.body as { data: Array<Record<string, unknown>> }).data.find(({ id }) => id === boxProduct.id);
-      expect(projectedBox).toMatchObject({ is_box: true, box: { items: [{ product_id: target.id, quantity: 2 }] } });
+      const projectedBox = (boxResponse.body as { data: Array<Record<string, unknown>> }).data.find(({ id }) => id === String(boxProduct.id));
+      expect(projectedBox).toMatchObject({ is_box: true, box: { items: [{ product_id: String(target.id), quantity: 2 }] } });
       await request(app.getHttpServer()).get(`/api/v1/products/${hiddenCategoryProduct.id}`).expect(404);
       const nonBoxes = await request(app.getHttpServer()).get('/api/v1/products').query({ grandma_id: grandma.id, is_box: false }).expect(200);
-      const nonBoxIds = (nonBoxes.body as { data: Array<{ id: number }> }).data.map(({ id }) => id);
-      expect(nonBoxIds).toContain(target.id);
-      expect(nonBoxIds).not.toContain(boxProduct.id);
+      const nonBoxIds = (nonBoxes.body as { data: Array<{ id: string }> }).data.map(({ id }) => id);
+      expect(nonBoxIds).toContain(String(target.id));
+      expect(nonBoxIds).not.toContain(String(boxProduct.id));
     } finally {
       await boxItems.delete({ box_id: boxProduct.id });
       await boxes.delete({ product_id: boxProduct.id });
@@ -188,10 +188,10 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('Public
     try {
       const query = (sort: string, page = 1) => request(app.getHttpServer()).get('/api/v1/products').query({ grandma_id: grandma.id, sort, page, limit: 1 });
       const ascending = await query('price_asc').expect(200);
-      expect(ascending.body.data[0].id).toBe(second.id);
+      expect(ascending.body.data[0].id).toBe(String(second.id));
       expect(ascending.body.meta).toMatchObject({ page: 1, limit: 1, total: 3, total_pages: 3 });
-      expect((await query('price_asc', 2).expect(200)).body.data[0].id).toBe(first.id);
-      expect((await query('price_desc').expect(200)).body.data[0].id).toBe(expensive.id);
+      expect((await query('price_asc', 2).expect(200)).body.data[0].id).toBe(String(first.id));
+      expect((await query('price_desc').expect(200)).body.data[0].id).toBe(String(expensive.id));
       const overflow = await query('newest', 9).expect(200);
       expect(overflow.body).toMatchObject({ data: [], meta: { page: 9, limit: 1, total: 3, total_pages: 3 } });
     } finally {

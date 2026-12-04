@@ -186,8 +186,19 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     const server = app.getHttpServer();
     const publicList = await request(server).get('/api/v1/subscription-plans').expect(200);
     expect(publicList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: planId, price: 10 })]));
-    expect(publicList.body.data.find((row: { id: number }) => row.id === planId).box.price).toBe(99);
-    expect(publicList.body.data.find((row: { id: number }) => row.id === planId).box.category).not.toHaveProperty('allows_shipping');
+    const publicPlanRow = publicList.body.data.find((row: { id: number }) => row.id === planId);
+    expect(publicPlanRow.box.price).toBe(99);
+    expect(publicPlanRow.box.category).not.toHaveProperty('allows_shipping');
+    expect(typeof publicPlanRow.id).toBe('number');
+    expect(typeof publicPlanRow.grandma.id).toBe('number');
+    expect(publicPlanRow.season_id).toBe(season.id);
+    expect(typeof publicPlanRow.box.id).toBe('string');
+    expect(publicPlanRow.box.id).toBe(String(boxProduct.id));
+    expect(typeof publicPlanRow.box.category.id).toBe('string');
+    expect(publicPlanRow.box.category.id).toBe(String(category.id));
+    expect(publicPlanRow.box.box.voice_message_id).toBeNull();
+    expect(typeof publicPlanRow.box.box.items[0].id).toBe('string');
+    expect(publicPlanRow.box.box.items[0].product_id).toBeNull();
     const filteredPublicList = await request(server).get('/api/v1/subscription-plans')
       .query({ page: 1, limit: 1, plan_type: 'weekly', grandma_id: grandma.id }).expect(200);
     expect(filteredPublicList.body.data.map((row: { id: number }) => row.id)).toEqual([planId]);
@@ -227,7 +238,17 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     const adminList = await request(server).get('/api/v1/admin/subscription-plans').set(auth(editorToken))
       .query({ page: 1, limit: 20, plan_type: 'weekly', grandma_id: grandma.id, availability_status: 'active' }).expect(200);
     expect(adminList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: planId, box: expect.objectContaining({ price: 99 }) })]));
-    expect(adminList.body.data.find((row: { id: number }) => row.id === planId).box.category).toHaveProperty('allows_shipping', true);
+    const adminPlanRow = adminList.body.data.find((row: { id: number }) => row.id === planId);
+    expect(adminPlanRow.box.category).toHaveProperty('allows_shipping', true);
+    expect(typeof adminPlanRow.id).toBe('number');
+    expect(typeof adminPlanRow.grandma.id).toBe('number');
+    expect(adminPlanRow.season_id).toBe(season.id);
+    expect(typeof adminPlanRow.box.id).toBe('string');
+    expect(adminPlanRow.box.id).toBe(String(boxProduct.id));
+    expect(typeof adminPlanRow.box.category.id).toBe('string');
+    expect(adminPlanRow.box.box.voice_message_id).toBeNull();
+    expect(typeof adminPlanRow.box.box.items[0].id).toBe('string');
+    expect(adminPlanRow.box.box.items[0].product_id).toBeNull();
     await request(server).get('/api/v1/admin/subscription-plans').set(auth(editorToken)).query({ availability_status: 'bad' }).expect(422);
     await request(server).get('/api/v1/admin/subscription-plans').set(auth(editorToken)).query({ limit: 101 }).expect(422);
     await request(server).get('/api/v1/admin/subscription-plans/2147483647').set(auth(editorToken)).expect(404);
@@ -267,7 +288,7 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     }
     const removedBox = await request(server).put(`/api/v1/admin/products/${unreferencedBoxProduct.id}`).set(auth(superAdminToken))
       .send(productUpdateWithoutBox(unreferencedBoxProduct)).expect(200);
-    expect(removedBox.body).toMatchObject({ id: unreferencedBoxProduct.id, is_box: false, box: null });
+    expect(removedBox.body).toMatchObject({ id: String(unreferencedBoxProduct.id), is_box: false, box: null });
     expect(await db.getRepository(Box).existsBy({ product_id: unreferencedBoxProduct.id })).toBe(false);
     expect(await db.getRepository(BoxItem).countBy({ box_id: unreferencedBoxProduct.id })).toBe(0);
 

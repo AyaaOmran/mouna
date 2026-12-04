@@ -1,11 +1,12 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { CategoryService } from './category.service.js';
+import { asCatalogId } from './product-response.mapper.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 
 class CategoryResponse {
-  @ApiProperty()
-  id!: number;
+  @ApiProperty({ type: String })
+  id!: string;
 
   @ApiProperty()
   name!: string;
@@ -32,7 +33,7 @@ export class CategoriesController {
   async list(): Promise<CategoryResponse[]> {
     const categories = await this.categories.listPublic();
     return categories.map(({ id, name, status, created_at, updated_at }) => ({
-      id, name, status, created_at, updated_at,
+      id: asCatalogId(id)!, name, status, created_at, updated_at,
     }));
   }
 }

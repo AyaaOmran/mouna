@@ -68,7 +68,7 @@ Ten section permissions with operation `manage`: grandmas, products, categories,
 
 Read-only access exceptions: `GET /admin/categories` and `GET /admin/seasons` accept `products` or `categories`, so the product editor can load its reference lists. `GET /admin/orders` and `GET /admin/orders/{id}` accept `orders`, `events`, or `gifts`; the query/detail result must be scoped to the event or gift view when the latter permission is used. Mutations always require the owning section. In OpenAPI, an array in `x-required-permission` means OR.
 
-ADR-019 replaces the ten sections with 26 function-level keys grouped into seven sections.
+ADR-019 replaces the ten sections with 24 active function-level keys grouped into seven sections.
 
 ## ADR-011 External boundaries and performance
 
@@ -121,9 +121,9 @@ ADR-022 adds the deterministic sort tie-breaker, the unpaginated allow-list, the
 
 **Status:** Accepted, 28 November 2026.
 
-**Decision:** Socket.IO is approved only for authenticated order-status monitoring. `OrdersModule` owns the gateway, which emits the documented `order.status.updated` event after the order-status transaction commits. REST stays the source of truth. The socket accepts authenticated room subscriptions only; it accepts no state-changing command. Customers join only their own orders; admin access follows the HTTP order-detail authorization and its event/gift read scoping.
+**Decision:** Socket.IO serves authenticated order-status monitoring and account notification updates on one transport. `OrdersModule` owns `order.status.updated` and emits it after the order-status transaction commits. Customers join only their own orders and admin access follows HTTP order-detail authorization. `NotificationsModule` sends committed notification signals to the authenticated account's room. REST owns resource data and state-changing commands.
 
-**Consequences:** Add the Socket.IO Nest packages during Phase 0. No Socket.IO Redis adapter is used for the one-instance deployment. A later multi-instance deployment needs that adapter plus sticky-session support. See [ADR-016](adr/ADR-016-order-status-socketio.md) and [REALTIME.md](../api/REALTIME.md).
+**Consequences:** Both namespaces use `socket.io` and PostgreSQL `LISTEN`/`NOTIFY`. Load balancers need sticky sessions for Socket.IO polling. See [ADR-016](adr/ADR-016-order-status-socketio.md) and [REALTIME.md](../api/REALTIME.md).
 
 ## ADR-017 Arabic-only product surface
 
@@ -178,7 +178,7 @@ ADR-022 adds the deterministic sort tie-breaker, the unpaginated allow-list, the
 | Products | `products.view`, `products.create_edit`, `products.manage_price_stock`, `products.manage_availability_publish` |
 | Grandmas | `grandmas.view`, `grandmas.create_edit`, `grandmas.change_status`, `grandmas.set_of_month` |
 | Subscriptions | `subscriptions.view`, `subscriptions.manage_plans`, `subscriptions.view_deliveries`, `subscriptions.update_delivery_status` |
-| Customers | `customers.view`, `customers.view_addresses`, `customers.view_orders_subscriptions` |
+| Customers | `customers.view` (detail includes addresses) |
 | Reports | `reports.orders_sales`, `reports.subscriptions`, `reports.grandma_dues` |
 
 Rules:

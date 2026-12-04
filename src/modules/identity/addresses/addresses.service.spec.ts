@@ -37,7 +37,11 @@ describe('AddressesService', () => {
     }));
 
     await expect(service.create(7, { delivery_zone_id: 3, city: 'دمشق', street: 'الشارع', phone: '+963900000000', is_default: false }))
-      .resolves.toMatchObject({ id: 10 });
+      .resolves.toMatchObject({
+        id: '10',
+        delivery_zone_id: '3',
+        delivery_zone: { id: '3' },
+      });
 
     await expect(service.create(7, { delivery_zone_id: 3, city: 'دمشق', street: 'السادس', phone: '+963900000000', is_default: false }))
       .rejects.toBeInstanceOf(ConflictException);
@@ -80,6 +84,11 @@ describe('AddressesService', () => {
     const result = await service.list(7);
     expect(result).toHaveLength(1);
     expect(result[0]).not.toHaveProperty('user_id');
+    expect(result[0].id).toBe('1');
+    expect(result[0].delivery_zone_id).toBe('3');
+    expect(typeof result[0].id).toBe('string');
+    expect(typeof result[0].delivery_zone_id).toBe('string');
     expect(result[0].delivery_zone).toMatchObject({ id: '3', is_active: true });
+    expect(typeof result[0].delivery_zone?.id).toBe('string');
   });
 });

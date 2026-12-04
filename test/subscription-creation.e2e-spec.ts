@@ -656,6 +656,15 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const server = app.getHttpServer();
     const ownActive = await createSubscription();
     const ownActiveId = ownActive.body.id as number;
+    expect(ownActive.body.id).toBe(ownActiveId);
+    expect(ownActive.body.customer_id).toBe(customer.id);
+    expect(ownActive.body.address).toMatchObject({
+      id: String(address.id),
+      delivery_zone_id: String(address.delivery_zone_id),
+    });
+    expect(typeof ownActive.body.address.id).toBe('string');
+    expect(typeof ownActive.body.address.delivery_zone_id).toBe('string');
+    expect(ownActive.body.address).not.toHaveProperty('delivery_zone');
     await db.getRepository(Subscription).update({ id: ownActiveId }, { status: 'active' });
     const deliveryRepo = db.getRepository(SubscriptionDelivery);
     await deliveryRepo.save([
@@ -685,6 +694,13 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .set(auth(customerToken)).expect(200);
     expect(allActive.body.data.map(({ id }: { id: number }) => id)).toContain(ownActiveId);
     expect(allActive.body.data.map(({ id }: { id: number }) => id)).not.toContain(otherOwnedId);
+    const listedOwn = allActive.body.data.find((row: { id: number }) => row.id === ownActiveId);
+    expect(listedOwn.address).toMatchObject({
+      id: String(address.id),
+      delivery_zone_id: String(address.delivery_zone_id),
+    });
+    expect(listedOwn.address).not.toHaveProperty('delivery_zone');
+    expect(listedOwn.id).toBe(ownActiveId);
     const pending = await request(server).get('/api/v1/subscriptions?status=pending_payment&limit=100')
       .set(auth(customerToken)).expect(200);
     expect(pending.body.data.map(({ id }: { id: number }) => id)).not.toContain(ownActiveId);
@@ -704,7 +720,15 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
         id: ownActiveId, customer_id: customer.id, status: 'active',
         deliveries_done: 1, deliveries_remaining: 1,
       });
-      expect(detail.body.address).toMatchObject({ id: address.id, city: originalAddress.city, street: originalAddress.street });
+      expect(detail.body.address).toMatchObject({
+        id: String(address.id),
+        delivery_zone_id: String(address.delivery_zone_id),
+        city: originalAddress.city,
+        street: originalAddress.street,
+      });
+      expect(typeof detail.body.address.id).toBe('string');
+      expect(typeof detail.body.address.delivery_zone_id).toBe('string');
+      expect(detail.body.address).not.toHaveProperty('delivery_zone');
       expect(detail.body.address.deleted_at).toBeTruthy();
       expect(detail.body.deliveries).toHaveLength(3);
       expect(detail.body.deliveries.map(({ status }: { status: string }) => status)).toEqual(['delivered', 'scheduled', 'cancelled']);
@@ -1034,6 +1058,13 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
     const detail = await request(server).get(`/api/v1/admin/subscriptions/${ownId}`).set(auth(adminToken)).expect(200);
     expect(detail.body).toMatchObject({ id: ownId, customer_id: customer.id, status: 'active' });
+    expect(detail.body.address).toMatchObject({
+      id: String(address.id),
+      delivery_zone_id: String(address.delivery_zone_id),
+    });
+    expect(typeof detail.body.address.id).toBe('string');
+    expect(typeof detail.body.address.delivery_zone_id).toBe('string');
+    expect(detail.body.address).not.toHaveProperty('delivery_zone');
     expect(detail.body.plan.box.category).toHaveProperty('allows_shipping', true);
     expect(detail.body.deliveries_done).toBe(1);
     expect(detail.body.deliveries_remaining).toBe(1);

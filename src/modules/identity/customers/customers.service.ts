@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, IsNull, type Repository } from 'typeorm';
 import type { AuthenticatedRequestUser } from '../../../common/guards/jwt-auth.guard.js';
 import { pageResult } from '../../../common/pagination.js';
+import { toDeliveryZoneResponse } from '../../delivery/delivery-reference.mapper.js';
 import { Address } from '../entities/address.entity.js';
 import { User, UserRole } from '../entities/user.entity.js';
 
@@ -96,9 +97,11 @@ export class CustomersService {
       created_at: user.created_at,
       updated_at: user.updated_at,
       addresses: addresses.map((address) => ({
-        id: address.id,
-        delivery_zone_id: address.delivery_zone_id,
-        delivery_zone: address.delivery_zone,
+        id: String(address.id),
+        delivery_zone_id: String(address.delivery_zone_id),
+        delivery_zone: address.delivery_zone
+          ? toDeliveryZoneResponse(address.delivery_zone)
+          : undefined,
         city: address.city,
         street: address.street,
         access_details: address.access_details,

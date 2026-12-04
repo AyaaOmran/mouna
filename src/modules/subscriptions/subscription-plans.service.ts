@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import { pageResult } from '../../common/pagination.js';
+import { asCatalogId } from '../catalog/product-response.mapper.js';
 import { ProductsService } from '../catalog/products.service.js';
 import { SubscriptionPlan } from './entities/subscription-plan.entity.js';
 
@@ -118,7 +119,9 @@ export class SubscriptionPlansService {
     const box = await this.products.view(plan.box_id);
     const { allows_shipping: _allowsShipping, ...category } = box.category;
     return {
-      id: plan.id, grandma: { id: plan.grandma.id, name: plan.grandma.name }, season_id: plan.season_id,
+      id: asCatalogId(plan.id)!,
+      grandma: { id: asCatalogId(plan.grandma.id)!, name: plan.grandma.name },
+      season_id: asCatalogId(plan.season_id),
       box: publicOnly ? { ...box, category } : box,
       plan_type: plan.plan_type, name: plan.name, image_url: plan.image_url,
       price: Number(plan.price), duration_days: plan.duration_days, deliveries_count: plan.deliveries_count,

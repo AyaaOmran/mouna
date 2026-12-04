@@ -94,6 +94,10 @@ The mock gateway is available in every environment when explicitly enabled with 
 
 Migration `AddPaymentSessionUrl1796002000012` was applied to local `mouna_dev` and `mouna_test`; both report all 24 migrations applied. The full unit/integration suite passed 698/698 tests across 88 files on a fresh disposable local test database, and migration tests passed 14/14. Build, lint, API lint, migration drift check, and `git diff --check` passed. The Redis-backed E2E suite remains unverified because Redis and the Docker daemon are unavailable in the local environment. Payments remains In Progress; a real gateway and live provider redirect/reconciliation are still pending.
 
+## 21. Response Id serialization (2026-12-05)
+
+`PaymentStatusService` and admin subscription refund responses now emit Swagger `Id` fields as strings (`id`, `order_id`, `subscription_id`, `payment_method_id`, `recorded_by`), keeping nullable parents as JSON `null`. Order payment/refund mappers and PaymentMethod mappers were already correct. Targeted payments unit/integration tests (36) and `subscription-creation` E2E (19) passed; build and lint exited 0.
+
 ## 19. Known limitations
 
 The live gateway still needs a vendor decision. Provider session expiration and recovery of pending rows without a checkout URL require provider reconciliation. Refunds are recorded outside the gateway.

@@ -17,9 +17,12 @@ import { CheckoutRequestDto } from './dto/checkout-request.dto.js';
 import { CreateOrderRequestDto } from './dto/create-order-request.dto.js';
 import { ListMyOrdersQuery } from './dto/list-my-orders.query.js';
 import { OptionalReasonRequestDto } from './dto/optional-reason-request.dto.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import { UserRole } from '../identity/entities/user.entity.js';
 import { OrdersService } from './orders.service.js';
 
 @ApiTags('Orders')
+@Roles(UserRole.CUSTOMER)
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}

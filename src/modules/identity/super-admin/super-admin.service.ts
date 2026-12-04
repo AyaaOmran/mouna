@@ -27,6 +27,31 @@ import type {
   PermissionAssignment,
 } from './super-admin.dto.js';
 
+export function expandPermissionKeys(permissionKeys: readonly string[]): string[] {
+  const expanded = new Set(permissionKeys);
+  for (const key of permissionKeys) {
+    const dot = key.indexOf('.');
+    if (dot <= 0) continue;
+    const resource = key.slice(0, dot);
+    const action = key.slice(dot + 1);
+    const mutatingAction =
+      action === 'create_edit' ||
+      action === 'accept_reject' ||
+      action === 'cancel' ||
+      action === 'change_status' ||
+      action === 'set_of_month' ||
+      action === 'manage_plans' ||
+      action === 'update_delivery_status' ||
+      action.startsWith('manage_') ||
+      action.startsWith('update_') ||
+      action.startsWith('create_') ||
+      action.startsWith('edit_') ||
+      action.startsWith('delete_');
+    if (mutatingAction) expanded.add(`${resource}.view`);
+  }
+  return [...expanded];
+}
+
 @Injectable()
 export class SuperAdminService {
   constructor(
@@ -210,11 +235,18 @@ export class SuperAdminService {
   private async validatePermissionIds(manager: EntityManager, ids: number[]): Promise<Permission[]> {
     const uniqueIds = [...new Set(ids)];
     if (uniqueIds.length === 0) return [];
-    const permissions = await manager.getRepository(Permission).findBy({ id: In(uniqueIds) });
-    if (permissions.length !== uniqueIds.length) {
+    const repository = manager.getRepository(Permission);
+    const selected = await repository.findBy({ id: In(uniqueIds) });
+    if (selected.length !== uniqueIds.length) {
       throw new UnprocessableEntityException({ code: 'PERMISSION_NOT_FOUND', message: 'إحدى الصلاحيات غير موجودة' });
     }
-    return permissions;
+
+    const expandedKeys = expandPermissionKeys(selected.map((permission) => permission.key));
+    const expanded = await repository.findBy({ key: In(expandedKeys) });
+    if (expanded.length !== expandedKeys.length) {
+      throw new UnprocessableEntityException({ code: 'PERMISSION_NOT_FOUND', message: 'إحدى الصلاحيات غير موجودة' });
+    }
+    return expanded;
   }
 
   private async replacePermissionRows(manager: EntityManager, userId: number, permissions: Permission[]) {

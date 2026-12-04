@@ -12,11 +12,14 @@ import {
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { Request } from 'express';
+import { Roles } from '../../../common/decorators/roles.decorator.js';
 import { adminActor } from '../activity-log.service.js';
 import { AddressInputDto } from './address-input.dto.js';
 import { AddressResponseDto } from './address-response.dto.js';
+import { UserRole } from '../entities/user.entity.js';
 import { AddressesService } from './addresses.service.js';
 
+@Roles(UserRole.CUSTOMER)
 @Controller('me/addresses')
 export class AddressesController {
   constructor(private readonly addresses: AddressesService) {}

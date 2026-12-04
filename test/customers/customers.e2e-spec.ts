@@ -93,7 +93,6 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
 
     await grant(admin.id, 'customers.view');
     await grant(viewAddressesAdmin.id, 'customers.view');
-    await grant(viewAddressesAdmin.id, 'customers.view_addresses');
 
     zone = await db.getRepository(DeliveryZone).save({
       name: `customers-e2e-${suffix}`,
@@ -158,16 +157,16 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       .auth(tokenFor(admin.id), { type: 'bearer' }).expect(404);
   });
 
-  it('includes addresses only with customers.view_addresses or super_admin', async () => {
-    const withoutPermission = await request(app.getHttpServer())
+  it('includes addresses for every admin with customers.view and for super_admin', async () => {
+    const asAdmin = await request(app.getHttpServer())
       .get(`/api/v1/admin/customers/${customer.id}`)
       .auth(tokenFor(admin.id), { type: 'bearer' }).expect(200);
-    expect(withoutPermission.body.addresses).toEqual([]);
+    expect(asAdmin.body.addresses).toHaveLength(1);
 
-    const withPermission = await request(app.getHttpServer())
+    const asViewAdmin = await request(app.getHttpServer())
       .get(`/api/v1/admin/customers/${customer.id}`)
       .auth(tokenFor(viewAddressesAdmin.id), { type: 'bearer' }).expect(200);
-    expect(withPermission.body.addresses).toHaveLength(1);
+    expect(asViewAdmin.body.addresses).toHaveLength(1);
 
     const asSuperAdmin = await request(app.getHttpServer())
       .get(`/api/v1/admin/customers/${customer.id}`)

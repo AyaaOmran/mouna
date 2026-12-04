@@ -30,6 +30,14 @@
 - `npm.cmd run test:e2e -- test/notifications.socket.e2e-spec.ts` passed 1/1 on the isolated database. It exercised valid and rejected sessions, room isolation, rollback, committed delivery, and unread-count refresh after marking a notification read. `npm.cmd test -- test/admin-order-decision.integration.spec.ts` passed 27/27 there after the shared test database's seed-test trigger blocked its setup.
 - `npm.cmd test -- src/modules/notifications/notifications.service.spec.ts src/modules/notifications/notifications.controller.spec.ts src/modules/identity/notification-writer.service.spec.ts` passed 13/13.
 - Account and reminder E2E remain pending because Redis was unavailable. The feature is Implemented. Apply the migration in the deployment database and connect the authenticated frontend to receive live updates.
+## 2026-12-04 — Section 10 roles and permissions audit fixes
+
+- Authority: `docs/product/USER_ROLES_AND_PERMISSIONS.md`, authentication and customer-admin feature docs, and ADR-026.
+- Scope: Orders, Addresses, Notifications and account mutation endpoints are customer-only; `GET /me` remains available to customer, admin and super_admin. `PermissionsGuard` now fails closed for unprotected `/admin/*` paths. Customer detail always includes active addresses for callers already authorized by `customers.view`. The two unused customer address/order permission keys were removed from the runtime catalogue and product docs. Super Admin permission assignment expands mutating keys with the matching `*.view` key.
+- Contract/schema: No new endpoint or entity. This does require a forward cleanup migration to remove legacy `customers.view_addresses` and `customers.view_orders_subscriptions` permission rows and assignments if those rows already exist in a deployed/database-populated environment; do not edit applied migrations.
+- Verification: Unit/Luna verification passed 6 affected Vitest files and 39 tests. The Account and Customers E2E suites were attempted with `npm run test:e2e -- test/account/account.e2e-spec.ts test/customers/customers.e2e-spec.ts`, but both suites timed out in setup because Redis was unavailable at `127.0.0.1:6379`; 11 tests were skipped and no E2E pass is claimed.
+- Remaining: start Redis/PostgreSQL `_test` services and rerun the two E2E specs before marking the related features Verified.
+- Cleanup migration: `1796002000016-RemoveUnusedCustomerPermissions.ts` removes legacy `customers.view_addresses` and `customers.view_orders_subscriptions` assignments and rows in `up`, and idempotently restores only those keys in `down`.
 
 ## 2026-12-04 — Payments: reject electronic initiation for a cash order
 

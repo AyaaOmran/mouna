@@ -630,7 +630,7 @@ ADR-010. Seed 26 keys:
 | Products | `products.view`, `products.create_edit`, `products.manage_price_stock`, `products.manage_availability_publish` |
 | Grandmas | `grandmas.view`, `grandmas.create_edit`, `grandmas.change_status`, `grandmas.set_of_month` |
 | Subscriptions | `subscriptions.view`, `subscriptions.manage_plans`, `subscriptions.view_deliveries`, `subscriptions.update_delivery_status` |
-| Customers | `customers.view`, `customers.view_addresses`, `customers.view_orders_subscriptions` |
+| Customers | `customers.view` (detail includes addresses) |
 | Reports | `reports.orders_sales`, `reports.subscriptions`, `reports.grandma_dues` |
 
 `spec §36 AdminPermission` confirms one `permission_key` per record. The current

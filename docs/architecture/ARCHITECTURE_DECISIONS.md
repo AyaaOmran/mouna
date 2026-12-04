@@ -68,7 +68,7 @@ Ten section permissions with operation `manage`: grandmas, products, categories,
 
 Read-only access exceptions: `GET /admin/categories` and `GET /admin/seasons` accept `products` or `categories`, so the product editor can load its reference lists. `GET /admin/orders` and `GET /admin/orders/{id}` accept `orders`, `events`, or `gifts`; the query/detail result must be scoped to the event or gift view when the latter permission is used. Mutations always require the owning section. In OpenAPI, an array in `x-required-permission` means OR.
 
-ADR-019 replaces the ten sections with 26 function-level keys grouped into seven sections.
+ADR-019 replaces the ten sections with 24 active function-level keys grouped into seven sections.
 
 ## ADR-011 External boundaries and performance
 
@@ -178,7 +178,7 @@ ADR-022 adds the deterministic sort tie-breaker, the unpaginated allow-list, the
 | Products | `products.view`, `products.create_edit`, `products.manage_price_stock`, `products.manage_availability_publish` |
 | Grandmas | `grandmas.view`, `grandmas.create_edit`, `grandmas.change_status`, `grandmas.set_of_month` |
 | Subscriptions | `subscriptions.view`, `subscriptions.manage_plans`, `subscriptions.view_deliveries`, `subscriptions.update_delivery_status` |
-| Customers | `customers.view`, `customers.view_addresses`, `customers.view_orders_subscriptions` |
+| Customers | `customers.view` (detail includes addresses) |
 | Reports | `reports.orders_sales`, `reports.subscriptions`, `reports.grandma_dues` |
 
 Rules:

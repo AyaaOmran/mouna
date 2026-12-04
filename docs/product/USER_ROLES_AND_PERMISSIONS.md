@@ -42,8 +42,6 @@ One `Permission` row per key. `UserPermission` assigns keys to an admin. Holding
 | | `subscriptions.view_deliveries` | Delivery list and detail |
 | | `subscriptions.update_delivery_status` | Delivery status, cancellation decisions, subscription refunds |
 | Customers | `customers.view` | Customer list and profile |
-| | `customers.view_addresses` | Saved addresses |
-| | `customers.view_orders_subscriptions` | A customer's orders and subscriptions |
 | Reports | `reports.orders_sales` | Orders and sales report |
 | | `reports.subscriptions` | Subscriptions report |
 | | `reports.grandma_dues` | Grandma dues report |
@@ -57,7 +55,7 @@ Rules (`spec §12`):
 - There is no `events`, `gifts`, `delivery`, `categories`, `boxes`, or `settings` key. Event and gift orders are filters on the single orders table.
 - Delivery zones, periods, countries, and settings are seeded before launch, so they have no admin keys (ADR-021).
 
-Insert these 26 rows in an idempotent data migration (ADR-025). Do not add keys without a new ADR.
+Insert these 24 active rows in an idempotent data migration (ADR-025). Do not add keys without a new ADR. Customer addresses are covered by `customers.view`; customer orders and subscriptions are covered by `orders.view` and `subscriptions.view` respectively.
 
 ## Route to key mapping
 
@@ -87,8 +85,7 @@ Insert these 26 rows in an idempotent data migration (ADR-025). Do not add keys 
 | `GET /admin/subscription-deliveries*` | `subscriptions.view_deliveries` |
 | Delivery status change, cancellation decision, subscription refund | `subscriptions.update_delivery_status` |
 | `GET /admin/customers`, `GET /admin/customers/{id}` | `customers.view` |
-| `GET /admin/customers/{id}/addresses` | `customers.view_addresses` |
-| `GET /admin/customers/{id}/orders`, `/subscriptions` | `customers.view_orders_subscriptions` |
+| `GET /admin/customers/{id}` | `customers.view`; detail includes the customer's addresses |
 | `GET /admin/reports/sales` | `reports.orders_sales` |
 | `GET /admin/reports/subscriptions` | `reports.subscriptions` |
 | `GET /admin/reports/grandma-dues` | `reports.grandma_dues` |

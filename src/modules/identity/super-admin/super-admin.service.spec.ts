@@ -13,7 +13,7 @@ import { User, UserRole, UserStatus } from '../entities/user.entity.js';
 import { PaymentMethod } from '../../payments/entities/payment-method.entity.js';
 import type { PasswordService } from '../auth/password.service.js';
 import type { ActivityLogService } from '../activity-log.service.js';
-import { SuperAdminService } from './super-admin.service.js';
+import { expandPermissionKeys, SuperAdminService } from './super-admin.service.js';
 
 function admin(overrides: Partial<User> = {}): User {
   return {
@@ -42,6 +42,13 @@ function queryBuilder() {
 }
 
 describe('SuperAdminService', () => {
+  it('automatically adds matching view permissions for mutating keys', () => {
+    expect(expandPermissionKeys(['orders.manage_payment_shipping']))
+      .toEqual(expect.arrayContaining(['orders.manage_payment_shipping', 'orders.view']));
+    expect(expandPermissionKeys(['products.create_edit', 'grandmas.change_status']))
+      .toEqual(expect.arrayContaining(['products.view', 'grandmas.view']));
+  });
+
   let service: SuperAdminService;
   let repos: Map<unknown, Record<string, ReturnType<typeof vi.fn>>>;
   let users: Record<string, ReturnType<typeof vi.fn>>;

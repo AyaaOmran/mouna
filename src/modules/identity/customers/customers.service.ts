@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, IsNull, type Repository } from 'typeorm';
 import type { AuthenticatedRequestUser } from '../../../common/guards/jwt-auth.guard.js';
 import { pageResult } from '../../../common/pagination.js';
-import { UserPermission } from '../entities/user-permission.entity.js';
 import { Address } from '../entities/address.entity.js';
 import { User, UserRole } from '../entities/user.entity.js';
 
@@ -18,7 +17,6 @@ export class CustomersService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Address) private readonly addresses: Repository<Address>,
-    @InjectRepository(UserPermission) private readonly permissions: Repository<UserPermission>,
   ) {}
 
   async list(query: CustomerListQuery) {
@@ -64,7 +62,7 @@ export class CustomersService {
     return pageResult(data, page, limit, total);
   }
 
-  async detail(customerId: number, caller: AuthenticatedRequestUser) {
+  async detail(customerId: number, _caller: AuthenticatedRequestUser) {
     const user = await this.users.findOne({
       select: {
         id: true,
@@ -82,21 +80,11 @@ export class CustomersService {
       throw new NotFoundException({ code: 'NOT_FOUND', message: 'العميل غير موجود.' });
     }
 
-    const canViewAddresses = caller.role === 'super_admin' || (
-      caller.role === 'admin' && await this.permissions.existsBy({
-        user_id: caller.id,
-        permission: { key: 'customers.view_addresses' },
-      })
-    );
-
-    let addresses: Address[] = [];
-    if (canViewAddresses) {
-      addresses = await this.addresses.find({
-        where: { user_id: customerId, deleted_at: IsNull() },
-        relations: { delivery_zone: true },
-        order: { is_default: 'DESC', id: 'ASC' },
-      });
-    }
+    const addresses = await this.addresses.find({
+      where: { user_id: customerId, deleted_at: IsNull() },
+      relations: { delivery_zone: true },
+      order: { is_default: 'DESC', id: 'ASC' },
+    });
 
     return {
       id: user.id,

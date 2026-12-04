@@ -37,6 +37,8 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
   let app: INestApplication;
   let db: DataSource;
   let customer: User;
+  let admin: User;
+  let superAdmin: User;
   let passwordService: PasswordService;
 
   const tokenFor = (id: number) => new JwtService().sign({ sub: id }, {
@@ -65,6 +67,9 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       await db.getRepository(OtpChallenge).delete({ user_id: customer.id });
       await db.getRepository(User).delete(customer.id);
     }
+    if (admin?.id) await db.getRepository(User).delete(admin.id);
+    if (superAdmin?.id) await db.getRepository(User).delete(superAdmin.id);
+
     customer = await db.getRepository(User).save({
       role: UserRole.CUSTOMER,
       status: UserStatus.ACTIVE,
@@ -72,6 +77,22 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       last_name: 'علي',
       phone: `+9639${randomUUID().replace(/[^0-9]/g, '').padEnd(8, '1').slice(0, 8)}`,
       password_hash: await passwordService.hash('old-password'),
+    });
+    admin = await db.getRepository(User).save({
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+      first_name: 'مدير',
+      last_name: 'اختبار',
+      phone: `+9637${randomUUID().replace(/[^0-9]/g, '').padEnd(8, '2').slice(0, 8)}`,
+      password_hash: await passwordService.hash('admin-password'),
+    });
+    superAdmin = await db.getRepository(User).save({
+      role: UserRole.SUPER_ADMIN,
+      status: UserStatus.ACTIVE,
+      first_name: 'مدير',
+      last_name: 'عام',
+      phone: `+9637${randomUUID().replace(/[^0-9]/g, '').padEnd(8, '3').slice(0, 8)}`,
+      password_hash: await passwordService.hash('super-password'),
     });
   });
 
@@ -82,6 +103,8 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       await db.getRepository(OtpChallenge).delete({ user_id: customer.id });
       await db.getRepository(User).delete(customer.id);
     }
+    if (admin?.id) await db.getRepository(User).delete(admin.id);
+    if (superAdmin?.id) await db.getRepository(User).delete(superAdmin.id);
     await app?.close();
   });
 
@@ -96,6 +119,32 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       .send({ first_name: 'منى', last_name: 'حسن' }).expect(200);
     expect(updated.body).toMatchObject({ first_name: 'منى', last_name: 'حسن' });
     expect(updated.body).not.toHaveProperty('password_hash');
+  });
+
+  it('allows GET /me for every role and forbids account mutations for admin roles', async () => {
+    await request(app.getHttpServer()).get('/api/v1/me')
+      .auth(tokenFor(customer.id), { type: 'bearer' }).expect(200);
+    await request(app.getHttpServer()).get('/api/v1/me')
+      .auth(tokenFor(admin.id), { type: 'bearer' }).expect(200);
+    await request(app.getHttpServer()).get('/api/v1/me')
+      .auth(tokenFor(superAdmin.id), { type: 'bearer' }).expect(200);
+
+    await request(app.getHttpServer()).patch('/api/v1/me')
+      .auth(tokenFor(admin.id), { type: 'bearer' }).send({ first_name: 'آخر' }).expect(403);
+    await request(app.getHttpServer()).put('/api/v1/me/password')
+      .auth(tokenFor(superAdmin.id), { type: 'bearer' })
+      .send({ current_password: 'old-password', password: 'new-password', confirm_password: 'new-password' }).expect(403);
+    await request(app.getHttpServer()).post('/api/v1/me/phone/change-request')
+      .auth(tokenFor(admin.id), { type: 'bearer' }).send({ phone: '+963911111111' }).expect(403);
+  });
+
+  it('forbids admin mutations on orders, addresses and notifications', async () => {
+    await request(app.getHttpServer()).post('/api/v1/orders')
+      .auth(tokenFor(admin.id), { type: 'bearer' }).send({}).expect(403);
+    await request(app.getHttpServer()).post('/api/v1/me/addresses')
+      .auth(tokenFor(admin.id), { type: 'bearer' }).send({}).expect(403);
+    await request(app.getHttpServer()).patch('/api/v1/me/notifications/1')
+      .auth(tokenFor(admin.id), { type: 'bearer' }).send({ status: 'read' }).expect(403);
   });
 
   it('changes phone only after OTP verification', async () => {

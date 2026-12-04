@@ -24,7 +24,7 @@ info:
       Business-rule conflicts (state transitions, uniqueness, still-referenced records) return `409`.
     - **Computed values** are read-only and never stored: `can_cancel`, `cancel_deadline`, `review_deadline`, item `can_review`,
       product `availability`, season `status`, delivered and remaining deliveries.
-    - **Authorization:** bearer token plus role. Admin operations declare `x-required-permission` with one of the 26 function keys
+    - **Authorization:** bearer token plus role. Admin operations declare `x-required-permission` with one of the 24 active function keys
       (spec §12, ADR-019). A Super Admin passes every admin check. Customer resources are scoped to the token owner.
       Another customer's resource returns `404`, so its existence is not revealed.
     - **Language:** Arabic only, RTL. Human-readable response text is Arabic. Field names, enums, status codes, error codes,
@@ -34,7 +34,7 @@ info:
     driver role, quotes, SMS/WhatsApp notifications, automatic settlement.
 
     **Resolved by the ADRs and applied here:** token format and lifetime, OTP length, payment ordering and ownership,
-    cash-paid timing, rating scale, the 26 function keys (grandmas, products, categories, orders,
+    cash-paid timing, rating scale, the 24 active function keys (grandmas, products, categories, orders,
     subscriptions, events, delivery, gifts, customers, reports), pagination, localization, and subscription plan
     box linkage and contents (ADR-027, closes A-02). Partial refunds keep `payment_status = paid` until cumulative
     refunds equal the eligible amount, then `refunded`; there is no `partially_refunded` value (C-04). Arrays in
@@ -3809,8 +3809,6 @@ components:
         - subscriptions.view_deliveries
         - subscriptions.update_delivery_status
         - customers.view
-        - customers.view_addresses
-        - customers.view_orders_subscriptions
         - reports.orders_sales
         - reports.subscriptions
         - reports.grandma_dues
@@ -4109,12 +4107,10 @@ components:
             - subscriptions.view_deliveries
             - subscriptions.update_delivery_status
             - customers.view
-            - customers.view_addresses
-            - customers.view_orders_subscriptions
             - reports.orders_sales
             - reports.subscriptions
             - reports.grandma_dues
-          description: One of the 26 function keys (spec §12, ADR-019).
+          description: One of the 24 active function keys (spec §12, ADR-019). Customer addresses use `customers.view`; customer orders and subscriptions use `orders.view` and `subscriptions.view`.
     PermissionAssignment:
       type: object
       additionalProperties: false

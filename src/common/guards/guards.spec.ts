@@ -20,6 +20,10 @@ import { AdminAudioController } from '../../modules/grandmas/admin-audio.control
 import { AdminProductsController } from '../../modules/catalog/admin-products.controller.js';
 import { AdminProductImagesUploadController } from '../../modules/catalog/admin-product-images-upload.controller.js';
 import { AdminOrdersController } from '../../modules/orders/admin-orders.controller.js';
+import { OrdersController } from '../../modules/orders/orders.controller.js';
+import { AddressesController } from '../../modules/identity/addresses/addresses.controller.js';
+import { NotificationsController } from '../../modules/notifications/notifications.controller.js';
+import { AccountController } from '../../modules/identity/account/account.controller.js';
 
 function context(request: Record<string, unknown>): ExecutionContext {
   return {
@@ -124,6 +128,33 @@ describe('JwtAuthGuard', () => {
 });
 
 describe('PermissionsGuard', () => {
+  it('protects customer-only controllers and account mutations by role', () => {
+    const reflector = new Reflector();
+    const customerOnly = [
+      [OrdersController, OrdersController.prototype.create],
+      [AddressesController, AddressesController.prototype.create],
+      [NotificationsController, NotificationsController.prototype.list],
+    ] as const;
+    for (const [controller, handler] of customerOnly) {
+      expect(reflector.getAllAndOverride<string[]>(ROLES_KEY, [handler, controller]))
+        .toEqual([UserRole.CUSTOMER]);
+    }
+
+    expect(reflector.getAllAndOverride<string[]>(ROLES_KEY, [
+      AccountController.prototype.getProfile,
+      AccountController,
+    ])).toBeUndefined();
+    for (const handler of [
+      AccountController.prototype.updateProfile,
+      AccountController.prototype.requestPhoneChange,
+      AccountController.prototype.verifyPhoneChange,
+      AccountController.prototype.changePassword,
+    ]) {
+      expect(reflector.getAllAndOverride<string[]>(ROLES_KEY, [handler, AccountController]))
+        .toEqual([UserRole.CUSTOMER]);
+    }
+  });
+
   it('enforces the permission keys declared on Grandma and Product admin handlers', async () => {
     const handlers = [
       [AdminGrandmasController, AdminGrandmasController.prototype.list, 'grandmas.view'],
@@ -210,6 +241,22 @@ describe('PermissionsGuard', () => {
       userPermissionRepository,
     };
   }
+
+  it('fails closed for unprotected /admin/* routes', async () => {
+    const mocks = createGuard({});
+    const requestContext = {
+      getHandler: () => function handler() {},
+      getClass: () => function Controller() {},
+      switchToHttp: () => ({
+        getRequest: () => ({
+          user: { id: 3, role: UserRole.ADMIN },
+          originalUrl: '/api/v1/admin/unprotected',
+        }),
+      }),
+    } as unknown as ExecutionContext;
+
+    await expect(mocks.guard.canActivate(requestContext)).rejects.toBeInstanceOf(ForbiddenException);
+  });
 
   it('allows routes with no role or permission metadata', async () => {
     const mocks = createGuard({});

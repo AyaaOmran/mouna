@@ -25,8 +25,8 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Delivery reference data | Implemented | Public reference GETs including product-aware availability. The persisted-product lead-time HTTP case passed on `mouna_test`. |
 | Dashboard | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. |
-| Admin customers | Not Started | |
-| Super Admin | Not Started | |
+| Admin customers | Implemented | Address details are now included with `customers.view`; full E2E verification is blocked locally by unavailable Redis/PostgreSQL setup. |
+| Super Admin | Implemented | Edit/manage/create/delete permission assignments automatically expand to include the matching `*.view` permission. Migration `1796002000013` removes legacy unused customer permission keys. |
 | Static pages | Not Started | Backend has no work beyond refusing a CMS. |
 
 Feature E Subscription Plans: plan services and seven HTTP routes are implemented on branch `feature/subscription-plans`. Focused tests passed, and the latest Redis-backed full HTTP suite passed 56 tests with one opt-in auth throttling test skipped. Cross-module follow-up remains pending, so the slice is not Verified. Existing plan schema and subscription foreign key are reused.

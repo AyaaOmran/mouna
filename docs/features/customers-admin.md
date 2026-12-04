@@ -14,7 +14,7 @@ Admin with `customers.*` keys.
 
 ## 4. Permissions
 
-`customers.view` for the list and profile; `customers.view_addresses` for addresses; `customers.view_orders_subscriptions` for order and subscription history.
+`customers.view` for the list and profile. Customer detail includes addresses and requires no separate address permission.
 
 ## 5. Business rules
 
@@ -74,7 +74,7 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md).
 
 ## 17. Implementation status
 
-Not Started.
+Implemented. Full addresses are included for every admin with `customers.view`; unit and HTTP verification are pending Redis/PostgreSQL availability.
 
 ## 18. Progress
 

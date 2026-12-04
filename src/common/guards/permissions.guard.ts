@@ -11,6 +11,7 @@ import { UserPermission } from '../../modules/identity/entities/user-permission.
 import { UserRole } from '../../modules/identity/entities/user.entity.js';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
 import { REQUIRE_PERMISSION_KEY } from '../decorators/require-permission.decorator.js';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import type { AuthenticatedRequestUser } from './jwt-auth.guard.js';
 
 @Injectable()
@@ -31,9 +32,23 @@ export class PermissionsGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    if (!roles?.length && !requiredKeys?.length) return true;
+    const request = context.switchToHttp().getRequest<{
+      user?: AuthenticatedRequestUser;
+      url?: string;
+      originalUrl?: string;
+    }>();
 
-    const request = context.switchToHttp().getRequest<{ user?: AuthenticatedRequestUser }>();
+    if (!roles?.length && !requiredKeys?.length) {
+      const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      const path = request.originalUrl ?? request.url ?? '';
+      if (!isPublic && path.includes('/admin/')) throw this.forbidden();
+      return true;
+    }
+
+
     const user = request.user;
     if (!user) throw this.forbidden();
 

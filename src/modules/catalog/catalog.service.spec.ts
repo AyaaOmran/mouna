@@ -28,7 +28,7 @@ describe('CategoryService', () => {
 
 describe('SeasonService', () => {
   const service = new SeasonService({} as Repository<Season>, {} as DataSource);
-  const season = { start_date: '2026-12-01', end_date: '2026-12-01' } as Season;
+  const season = { id: 7, name: 'موسم', start_date: '2026-12-01', end_date: '2026-12-01' } as Season;
 
   it('computes upcoming, active, and ended status including equal boundaries', () => {
     expect(service.status(season, '2026-11-30')).toBe('upcoming');
@@ -50,6 +50,8 @@ describe('SeasonService', () => {
     const result = await listing.list(1, 20, '2026-12-01', 'active');
     expect(query.where).toHaveBeenCalledWith('season.start_date <= :today AND season.end_date >= :today', { today: '2026-12-01' });
     expect(result.data[0].status).toBe('active');
+    expect(result.data[0].id).toBe(String(season.id));
+    expect(typeof result.data[0].id).toBe('string');
     expect(result.meta).toEqual({ page: 1, limit: 20, total: 1, total_pages: 1 });
   });
 

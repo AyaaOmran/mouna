@@ -1,6 +1,8 @@
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
+import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
+import { createValidationPipe } from '../../common/create-validation-pipe.js';
 import { AdminProductsController, ProductActivityWriter } from './admin-products.controller.js';
 import { ProductsService } from './products.service.js';
 
@@ -30,6 +32,42 @@ describe('AdminProductsController contract', () => {
         expect(paths[path]?.[method]).toMatchObject({ operationId, 'x-required-permission': permission });
       }
     } finally { await app.close(); }
+  });
+
+  it('returns a string id when adding a product image', async () => {
+    const addImage = vi.fn().mockResolvedValue({
+      id: 88,
+      image_url: 'https://example.com/image.png',
+    });
+    const module = await Test.createTestingModule({
+      controllers: [AdminProductsController],
+      providers: [
+        { provide: ProductsService, useValue: { addImage } },
+        { provide: ProductActivityWriter, useValue: { record: vi.fn() } },
+      ],
+    }).compile();
+    const app = module.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(createValidationPipe());
+    await app.init();
+    try {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/admin/products/7/images')
+        .send({ image_url: 'https://example.com/image.png' })
+        .expect(201);
+      expect(response.body).toEqual({
+        id: '88',
+        image_url: 'https://example.com/image.png',
+      });
+      expect(typeof (response.body as { id: string }).id).toBe('string');
+      expect(addImage).toHaveBeenCalledWith(
+        7,
+        'https://example.com/image.png',
+        expect.any(Function),
+      );
+    } finally {
+      await app.close();
+    }
   });
 
 });

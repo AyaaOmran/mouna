@@ -1,12 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 class PublicGrandmaRef {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty() name!: string;
 }
 
 class PublicCategory {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ enum: ['active', 'hidden'] }) status!: string;
   @ApiPropertyOptional({ format: 'date-time' }) created_at?: Date;
@@ -14,7 +14,7 @@ class PublicCategory {
 }
 
 class PublicSeason {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ format: 'date' }) start_date!: string;
   @ApiProperty({ format: 'date' }) end_date!: string;
@@ -32,20 +32,20 @@ class PublicVoice {
 }
 
 class PublicBoxItem {
-  @ApiProperty() id!: number;
-  @ApiPropertyOptional({ nullable: true }) product_id?: number | null;
+  @ApiProperty({ type: String }) id!: string;
+  @ApiPropertyOptional({ type: String, nullable: true }) product_id?: string | null;
   @ApiPropertyOptional({ nullable: true }) item_name?: string | null;
   @ApiProperty() quantity!: number;
 }
 
 class PublicBox {
-  @ApiPropertyOptional({ nullable: true }) voice_message_id?: number | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) voice_message_id?: string | null;
   @ApiPropertyOptional({ type: PublicVoice, nullable: true }) voice_message?: PublicVoice | null;
   @ApiProperty({ type: [PublicBoxItem] }) items!: PublicBoxItem[];
 }
 
 class PublicProductImage {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ format: 'uri' }) image_url!: string;
 }
 
@@ -56,7 +56,7 @@ class PublicProductChannels {
 }
 
 export class PublicProductResponse {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: PublicGrandmaRef }) grandma!: PublicGrandmaRef;
   @ApiProperty({ type: PublicCategory }) category!: PublicCategory;
   @ApiPropertyOptional({ type: PublicSeason, nullable: true }) season?: PublicSeason | null;

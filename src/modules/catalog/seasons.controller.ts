@@ -29,7 +29,7 @@ class SeasonQuery {
 }
 
 class SeasonResponse {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ format: 'date' }) start_date!: string;
   @ApiProperty({ format: 'date' }) end_date!: string;

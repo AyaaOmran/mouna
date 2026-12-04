@@ -12,6 +12,7 @@ import { GrandmasService } from '../grandmas/grandmas.service.js';
 import { VoicePageUrl } from '../grandmas/voice-page-url.js';
 import { ProductRatingsService } from '../reviews/product-ratings.service.js';
 import { ProductPopularityService } from '../orders/product-popularity.service.js';
+import { mapPublicProductResponse } from './product-response.mapper.js';
 
 export interface PublicProductFilters {
   page: number;
@@ -104,43 +105,30 @@ export class PublicProductsService {
     const voices = await this.grandmas.findActiveVoicesByIds(voiceIds);
     const today = this.storeDate.today();
     return products.map((product) => {
-      const box = boxes.find((entry) => entry.product_id === product.id);
-      const voice = box && voices.find((entry) => entry.id === box.voice_message_id);
+      const box = boxes.find((entry) => entry.product_id === product.id) ?? null;
+      const voiceEntity = box && voices.find((entry) => entry.id === box.voice_message_id);
       const season = product.season;
-      return {
-        id: product.id, name: product.name, description: product.description,
-        sale_unit: product.sale_unit, storage_method: product.storage_method,
-        status: product.status, fulfillment_type: product.fulfillment_type,
-        lead_time_days: product.lead_time_days, allow_scheduling: product.allow_scheduling,
-        created_at: product.created_at, updated_at: product.updated_at,
-        price: Number(product.price), stock: product.stock === null ? null : Number(product.stock),
-        rating_avg: ratings.get(product.id) ?? null,
-        grandma: { id: product.grandma.id, name: product.grandma.name },
-        category: {
-          id: product.category.id, name: product.category.name, status: product.category.status,
-          created_at: product.category.created_at, updated_at: product.category.updated_at,
-        },
-        season: season ? {
-          id: season.id, name: season.name, start_date: season.start_date, end_date: season.end_date,
-          created_at: season.created_at, updated_at: season.updated_at,
-          status: this.seasons.status(season, today),
-        } : null,
-        channels: { regular: product.channel_regular, shipping: product.channel_shipping, event: product.channel_event },
-        availability: product.fulfillment_type === 'made_to_order'
-          ? 'made_to_order' : Number(product.stock) > 0 ? 'available' : 'unavailable',
-        images: images.filter((image) => image.product_id === product.id)
-          .map(({ id, image_url }) => ({ id, image_url })),
-        is_box: Boolean(box),
-        box: box ? {
-          voice_message_id: box.voice_message_id,
-          voice_message: voice ? {
-            uuid: voice.uuid, audio_url: voice.audio_url, public_url: this.voiceUrls.forUuid(voice.uuid),
-            title: voice.title, grandma: { id: voice.grandma.id, name: voice.grandma.name },
-          } : null,
-          items: items.filter((item) => item.box_id === product.id)
-            .map(({ id, product_id, item_name, quantity }) => ({ id, product_id, item_name, quantity: Number(quantity) })),
-        } : null,
-      };
+      const productImages = images.filter((image) => image.product_id === product.id);
+      const productBoxItems = box
+        ? items.filter((item) => item.box_id === product.id)
+        : [];
+      return mapPublicProductResponse({
+        product,
+        images: productImages,
+        box,
+        boxItems: productBoxItems,
+        seasonStatus: season ? this.seasons.status(season, today) : null,
+        ratingAvg: ratings.get(product.id) ?? null,
+        voice: voiceEntity
+          ? {
+              uuid: voiceEntity.uuid,
+              audio_url: voiceEntity.audio_url,
+              public_url: this.voiceUrls.forUuid(voiceEntity.uuid),
+              title: voiceEntity.title,
+              grandma: { id: voiceEntity.grandma.id, name: voiceEntity.grandma.name },
+            }
+          : null,
+      });
     });
   }
 }

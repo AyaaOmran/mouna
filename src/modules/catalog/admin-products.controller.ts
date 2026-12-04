@@ -58,14 +58,14 @@ class ProductQuery {
 class IdParam { @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) productId!: number; }
 class ImageIdParam extends IdParam { @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) imageId!: number; }
 class ImageInputDto { @ApiProperty({ format: 'uri' }) @IsUrl({ require_protocol: true, require_tld: false }) image_url!: string; }
-class ImageResponse { @ApiProperty() id!: number; @ApiProperty({ format: 'uri' }) image_url!: string; }
-class GrandmaRefResponse { @ApiProperty() id!: number; @ApiProperty() name!: string; }
-class CategoryResponse { @ApiProperty() id!: number; @ApiProperty() name!: string; @ApiProperty({ enum: ['active', 'hidden'] }) status!: string; @ApiProperty() allows_shipping!: boolean; }
-class SeasonResponse { @ApiProperty() id!: number; @ApiProperty() name!: string; @ApiProperty({ format: 'date' }) start_date!: string; @ApiProperty({ format: 'date' }) end_date!: string; @ApiProperty({ enum: ['upcoming', 'active', 'ended'] }) status!: string; }
-class BoxItemResponse { @ApiProperty() id!: number; @ApiPropertyOptional({ nullable: true }) product_id?: number | null; @ApiPropertyOptional({ nullable: true }) item_name?: string | null; @ApiProperty() quantity!: number; }
-class BoxResponse { @ApiPropertyOptional({ nullable: true }) voice_message_id?: number | null; @ApiProperty({ type: [BoxItemResponse] }) items!: BoxItemResponse[]; }
+class ImageResponse { @ApiProperty({ type: String }) id!: string; @ApiProperty({ format: 'uri' }) image_url!: string; }
+class GrandmaRefResponse { @ApiProperty({ type: String }) id!: string; @ApiProperty() name!: string; }
+class CategoryResponse { @ApiProperty({ type: String }) id!: string; @ApiProperty() name!: string; @ApiProperty({ enum: ['active', 'hidden'] }) status!: string; @ApiProperty() allows_shipping!: boolean; }
+class SeasonResponse { @ApiProperty({ type: String }) id!: string; @ApiProperty() name!: string; @ApiProperty({ format: 'date' }) start_date!: string; @ApiProperty({ format: 'date' }) end_date!: string; @ApiProperty({ enum: ['upcoming', 'active', 'ended'] }) status!: string; }
+class BoxItemResponse { @ApiProperty({ type: String }) id!: string; @ApiPropertyOptional({ type: String, nullable: true }) product_id?: string | null; @ApiPropertyOptional({ nullable: true }) item_name?: string | null; @ApiProperty() quantity!: number; }
+class BoxResponse { @ApiPropertyOptional({ type: String, nullable: true }) voice_message_id?: string | null; @ApiProperty({ type: [BoxItemResponse] }) items!: BoxItemResponse[]; }
 class ProductResponse {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: GrandmaRefResponse }) grandma!: GrandmaRefResponse;
   @ApiProperty({ type: CategoryResponse }) category!: CategoryResponse;
   @ApiPropertyOptional({ type: SeasonResponse, nullable: true }) season?: SeasonResponse | null;
@@ -124,7 +124,7 @@ export class AdminProductsController {
   @Post(':productId/images') @ApiOperation({ operationId: 'adminAddProductImage' }) @RequirePermission('products.create_edit') @ApiExtension('x-required-permission', 'products.create_edit') @ApiCreatedResponse({ type: ImageResponse })
   async addImage(@Param() params: IdParam, @Body() input: ImageInputDto, @Req() request: Request) {
     const image = await this.products.addImage(params.productId, input.image_url, (manager, entity) => this.activity.record(manager, request, entity, 'product_image.create'));
-    return { id: image.id, image_url: image.image_url };
+    return { id: String(image.id), image_url: image.image_url };
   }
 
   @Delete(':productId/images/:imageId') @HttpCode(204) @ApiOperation({ operationId: 'adminDeleteProductImage' }) @RequirePermission('products.create_edit') @ApiExtension('x-required-permission', 'products.create_edit') @ApiNoContentResponse()

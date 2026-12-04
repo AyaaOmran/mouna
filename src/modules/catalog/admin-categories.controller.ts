@@ -5,6 +5,7 @@ import { IsBoolean, IsIn, IsInt, IsString, MaxLength, Min, MinLength } from 'cla
 import type { Request } from 'express';
 import type { EntityManager } from 'typeorm';
 import { CategoryService } from './category.service.js';
+import { asCatalogId } from './product-response.mapper.js';
 import type { Category } from './entities/category.entity.js';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 
@@ -34,7 +35,7 @@ class CategoryIdParam {
 }
 
 class CategoryAdminResponse {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ enum: ['active', 'hidden'] }) status!: 'active' | 'hidden';
   @ApiProperty() allows_shipping!: boolean;
@@ -86,6 +87,6 @@ export class AdminCategoriesController {
 
   private map(category: Category): CategoryAdminResponse {
     const { id, name, status, allows_shipping, created_at, updated_at } = category;
-    return { id, name, status, allows_shipping, created_at, updated_at };
+    return { id: asCatalogId(id)!, name, status, allows_shipping, created_at, updated_at };
   }
 }

@@ -13,7 +13,10 @@ describe('AdminSeasonsController', () => {
     const create = vi.fn(async (_input, audit) => { await audit(manager, season); return season; });
     const status = vi.fn().mockReturnValue('active');
     const controller = new AdminSeasonsController({ create, status } as unknown as SeasonService, { record }, { today: () => '2026-12-15' });
-    expect(await controller.create(season, request)).toEqual({ ...season, status: 'active' });
+    const mapped = { id: String(season.id), name: season.name, start_date: season.start_date, end_date: season.end_date, created_at: season.created_at, updated_at: season.updated_at, status: 'active' as const };
+    const created = await controller.create(season, request);
+    expect(created).toEqual(mapped);
+    expect(typeof created.id).toBe('string');
     expect(record).toHaveBeenCalledWith(manager, request, season);
     expect(status).toHaveBeenCalledWith(season, '2026-12-15');
   });
@@ -28,7 +31,12 @@ describe('AdminSeasonsController', () => {
     const listAdmin = vi.fn().mockResolvedValue([season]);
     const status = vi.fn().mockReturnValue('active');
     const controller = new AdminSeasonsController({ listAdmin, status } as unknown as SeasonService, { record: vi.fn() }, { today: () => '2026-12-15' });
-    await expect(controller.list()).resolves.toEqual([{ ...season, status: 'active' }]);
+    await expect(controller.list()).resolves.toEqual([{
+      id: String(season.id), name: season.name, start_date: season.start_date, end_date: season.end_date,
+      created_at: season.created_at, updated_at: season.updated_at, status: 'active',
+    }]);
+    const [mapped] = await controller.list();
+    expect(typeof mapped.id).toBe('string');
     expect(status).toHaveBeenCalledWith(season, '2026-12-15');
   });
 

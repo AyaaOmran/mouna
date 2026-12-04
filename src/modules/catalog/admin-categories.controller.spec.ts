@@ -10,7 +10,9 @@ describe('AdminCategoriesController', () => {
   it('returns the admin shipping field', async () => {
     const service = { listAdmin: vi.fn().mockResolvedValue([row]) };
     const controller = new AdminCategoriesController(service as unknown as CategoryService, { record: vi.fn() });
-    expect(await controller.list()).toEqual([row]);
+    expect(await controller.list()).toEqual([{ ...row, id: String(row.id) }]);
+    const [mapped] = await controller.list();
+    expect(typeof mapped.id).toBe('string');
   });
 
   it('passes the actor request and transaction to the activity writer on create', async () => {
@@ -20,7 +22,8 @@ describe('AdminCategoriesController', () => {
     const create = vi.fn(async (_input, audit) => { await audit(manager, row); return row; });
     const controller = new AdminCategoriesController({ create } as unknown as CategoryService, { record });
     const result = await controller.create({ name: row.name, status: row.status, allows_shipping: true }, request);
-    expect(result).toEqual(row);
+    expect(result).toEqual({ ...row, id: String(row.id) });
+    expect(typeof result.id).toBe('string');
     expect(record).toHaveBeenCalledWith(manager, request, row);
   });
 

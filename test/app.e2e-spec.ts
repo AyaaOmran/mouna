@@ -156,10 +156,14 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
       }
       const category = await request(server).post('/api/v1/admin/categories').auth(tokenFor(editor.id), { type: 'bearer' })
         .send({ name, status: 'active', allows_shipping: false }).expect(201);
-      categoryId = (category.body as { id: number }).id;
+      const categoryBody = category.body as { id: string };
+      expect(typeof categoryBody.id).toBe('string');
+      categoryId = Number(categoryBody.id);
       const season = await request(server).post('/api/v1/admin/seasons').auth(tokenFor(editor.id), { type: 'bearer' })
         .send({ name, start_date: '2026-12-01', end_date: '2026-12-31' }).expect(201);
-      seasonId = (season.body as { id: number }).id;
+      const seasonBody = season.body as { id: string };
+      expect(typeof seasonBody.id).toBe('string');
+      seasonId = Number(seasonBody.id);
       const catalogLogs = await db.getRepository(ActivityLog).findBy({ user_id: editor.id });
       expect(catalogLogs.map(({ action, entity_id }) => [action, entity_id])).toEqual(expect.arrayContaining([
         ['category.create', categoryId], ['season.create', seasonId],
@@ -171,9 +175,9 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
       };
       await request(server).post('/api/v1/admin/products').auth(tokenFor(editor.id), { type: 'bearer' }).send(product).expect(403);
       const productResponse = await request(server).post('/api/v1/admin/products').auth(adminToken, { type: 'bearer' }).send(product).expect(201);
-      expect(productResponse.body).toMatchObject({ season: { id: seasonId, status: expect.any(String) } });
+      expect(productResponse.body).toMatchObject({ season: { id: String(seasonId), status: expect.any(String) } });
       expect(await db.getRepository(ActivityLog).existsBy({ user_id: admin.id, action: 'product.create' })).toBe(true);
-      const productUrl = `/api/v1/admin/products/${(productResponse.body as { id: number }).id}`;
+      const productUrl = `/api/v1/admin/products/${(productResponse.body as { id: string }).id}`;
       for (const change of [{ price: 11 }, { status: 'active' }]) {
         await request(server).put(productUrl).auth(tokenFor(editor.id), { type: 'bearer' }).send({ ...product, ...change }).expect(403);
       }
@@ -230,11 +234,11 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('App E2
     try {
       const base = `/api/v1/products?grandma_id=${grandma.id}&limit=1`;
       const byRating = await request(app.getHttpServer()).get(`${base}&sort=rating&page=1`).expect(200);
-      expect(byRating.body).toMatchObject({ data: [{ id: highRated.id, rating_avg: 5 }], meta: { page: 1, limit: 1, total: 2, total_pages: 2 } });
+      expect(byRating.body).toMatchObject({ data: [{ id: String(highRated.id), rating_avg: 5 }], meta: { page: 1, limit: 1, total: 2, total_pages: 2 } });
       const ratingPageTwo = await request(app.getHttpServer()).get(`${base}&sort=rating&page=2`).expect(200);
-      expect(ratingPageTwo.body.data[0]).toMatchObject({ id: lowRated.id, rating_avg: 2 });
+      expect(ratingPageTwo.body.data[0]).toMatchObject({ id: String(lowRated.id), rating_avg: 2 });
       const byPopularity = await request(app.getHttpServer()).get(`${base}&sort=most_ordered&page=1`).expect(200);
-      expect(byPopularity.body.data[0].id).toBe(lowRated.id);
+      expect(byPopularity.body.data[0].id).toBe(String(lowRated.id));
     } finally {
       await reviewRepo.delete({ product_id: lowRated.id });
       await reviewRepo.delete({ product_id: highRated.id });

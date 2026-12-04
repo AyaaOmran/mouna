@@ -3,6 +3,7 @@ import { Injectable, NotFoundException, UnprocessableEntityException } from '@ne
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import type { EntityManager } from 'typeorm';
+import { asCatalogId } from './product-response.mapper.js';
 import { Season } from './entities/season.entity.js';
 
 type SeasonInput = Pick<Season, 'name' | 'start_date' | 'end_date'>;
@@ -34,7 +35,7 @@ export class SeasonService {
     if (status === 'ended') query.where('season.end_date < :today', { today });
     const [seasons, total] = await query.orderBy('season.id', 'ASC').skip((page - 1) * limit).take(limit).getManyAndCount();
     return pageResult(seasons.map((season) => ({
-        id: season.id,
+        id: asCatalogId(season.id)!,
         name: season.name,
         start_date: season.start_date,
         end_date: season.end_date,

@@ -16,12 +16,14 @@ describe('CategoriesController', () => {
     const controller = new CategoriesController(service as unknown as CategoryService);
 
     await expect(controller.list()).resolves.toEqual([{
-      id: category.id,
+      id: String(category.id),
       name: category.name,
       status: category.status,
       created_at: category.created_at,
       updated_at: category.updated_at,
     }]);
+    const [mapped] = await controller.list();
+    expect(typeof mapped.id).toBe('string');
   });
 
 });

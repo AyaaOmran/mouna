@@ -90,10 +90,11 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
 
     const response = await request(app.getHttpServer()).get('/api/v1/categories').expect(200);
     const visible = response.body as Array<Record<string, unknown>>;
-    const item = visible.find((entry) => entry.id === active.id);
-    expect(item).toMatchObject({ id: active.id, name: active.name, status: 'active' });
+    const item = visible.find((entry) => entry.id === String(active.id));
+    expect(item).toMatchObject({ id: String(active.id), name: active.name, status: 'active' });
+    expect(typeof item?.id).toBe('string');
     expect(item).not.toHaveProperty('allows_shipping');
-    expect(visible.some((entry) => entry.id === hidden.id)).toBe(false);
+    expect(visible.some((entry) => entry.id === String(hidden.id))).toBe(false);
   });
 
   it('returns a conflict for duplicate category names', async () => {
@@ -163,11 +164,14 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
       seasonIds.push(season.id);
     }
     const all = await seasons.list(1, 100, '1873-06-01', 'active');
-    expect(all.data.filter((season) => seasonIds.includes(season.id)).map((season) => season.status)).toEqual(['active', 'active']);
+    const ourSeasonIdStrings = new Set(seasonIds.map(String));
+    expect(all.data.filter((season) => ourSeasonIdStrings.has(season.id as string)).map((season) => season.status)).toEqual(['active', 'active']);
     const outOfRange = await seasons.list(all.meta.total_pages + 1, 100, '1873-06-01', 'active');
     expect(outOfRange.data).toEqual([]);
     expect(outOfRange.meta.total).toBe(all.meta.total);
-    expect(all.data.map((season) => season.id)).toEqual(all.data.map((season) => season.id).sort((a, b) => a - b));
+    expect(all.data.map((season) => season.id)).toEqual(
+      all.data.map((season) => season.id).sort((a, b) => Number(a) - Number(b)),
+    );
   });
 
   it('registers the public season route with the configured store date', async () => {
@@ -176,21 +180,25 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
     const season = await repository.save(repository.create({ name: `today-${suffix}`, start_date: today, end_date: today }));
     seasonIds.push(season.id);
     const response = await request(app.getHttpServer()).get('/api/v1/seasons?status=active&limit=100').expect(200);
-    const body = response.body as { data: Array<{ id: number; status: string }> };
-    expect(body.data.find((item) => item.id === season.id)).toMatchObject({ status: 'active' });
+    const body = response.body as { data: Array<{ id: string; status: string }> };
+    const row = body.data.find((item) => item.id === String(season.id));
+    expect(row).toMatchObject({ status: 'active' });
+    expect(typeof row?.id).toBe('string');
   });
 
   it('maps prepared category writes, updates and conflicts through HTTP', async () => {
     const input = { name: `http-${suffix}`, status: 'active', allows_shipping: true };
     const created = await request(preparedApp.getHttpServer()).post('/api/v1/admin/categories').send(input).expect(201);
     expect(created.body).toMatchObject(input);
-    const id = (created.body as { id: number }).id;
+    const id = (created.body as { id: string }).id;
+    expect(typeof id).toBe('string');
+    categoryIds.push(Number(id));
     await request(preparedApp.getHttpServer()).post('/api/v1/admin/categories').send(input).expect(409);
     const updated = await request(preparedApp.getHttpServer()).put(`/api/v1/admin/categories/${id}`)
       .send({ ...input, status: 'hidden', allows_shipping: false }).expect(200);
     expect(updated.body).toMatchObject({ status: 'hidden', allows_shipping: false });
     const adminList = await request(preparedApp.getHttpServer()).get('/api/v1/admin/categories').expect(200);
-    expect((adminList.body as Array<{ id: number }>).some((category) => category.id === id)).toBe(true);
+    expect((adminList.body as Array<{ id: string }>).some((category) => category.id === id)).toBe(true);
     await request(preparedApp.getHttpServer()).put('/api/v1/admin/categories/2147483647').send(input).expect(404);
     await request(preparedApp.getHttpServer()).post('/api/v1/admin/categories')
       .send({ ...input, allows_shipping: 'false' }).expect(422);
@@ -241,8 +249,9 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
   it('allows shipping edits on categories without the cooked-food identity', async () => {
     const input = { name: `shipping-edit-${suffix}`, status: 'active', allows_shipping: false };
     const created = await request(preparedApp.getHttpServer()).post('/api/v1/admin/categories').send(input).expect(201);
-    const id = (created.body as { id: number }).id;
-    categoryIds.push(id);
+    const id = (created.body as { id: string }).id;
+    expect(typeof id).toBe('string');
+    categoryIds.push(Number(id));
 
     const updated = await request(preparedApp.getHttpServer()).put(`/api/v1/admin/categories/${id}`)
       .send({ ...input, allows_shipping: true }).expect(200);
@@ -253,13 +262,15 @@ describeDatabase('Categories and seasons with PostgreSQL', () => {
     const input = { name: `http-season-${suffix}`, start_date: '1873-05-01', end_date: '1873-07-01' };
     const created = await request(preparedApp.getHttpServer()).post('/api/v1/admin/seasons').send(input).expect(201);
     expect(created.body).toMatchObject({ ...input, status: 'active' });
-    const id = (created.body as { id: number }).id;
+    const id = (created.body as { id: string }).id;
+    expect(typeof id).toBe('string');
+    seasonIds.push(Number(id));
     const updated = await request(preparedApp.getHttpServer()).put(`/api/v1/admin/seasons/${id}`)
       .send({ ...input, start_date: '1873-07-01', end_date: '1873-08-01' }).expect(200);
     expect(updated.body).toMatchObject({ status: 'upcoming' });
     const adminList = await request(preparedApp.getHttpServer()).get('/api/v1/admin/seasons').expect(200);
     expect(Array.isArray(adminList.body)).toBe(true);
-    expect((adminList.body as Array<{ id: number }>).some((season) => season.id === id)).toBe(true);
+    expect((adminList.body as Array<{ id: string }>).some((season) => season.id === id)).toBe(true);
     await request(preparedApp.getHttpServer()).put('/api/v1/admin/seasons/2147483647').send(input).expect(404);
     await request(preparedApp.getHttpServer()).post('/api/v1/admin/seasons')
       .send({ ...input, end_date: '1873-02-01' }).expect(422);

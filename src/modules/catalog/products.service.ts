@@ -13,6 +13,7 @@ import type { RequireFieldPermission } from '../identity/admin-field-permission.
 import { SeasonService } from './season.service.js';
 import { StoreDate } from '../../common/store-date.service.js';
 import { PlanBoxReferenceService } from '../subscriptions/plan-box-reference.service.js';
+import { mapAdminProductResponse } from './product-response.mapper.js';
 
 export type ProductInput = ProductFulfillmentInput & {
   grandma_id: number; category_id: number; season_id?: number | null; name: string; description?: string | null;
@@ -158,26 +159,14 @@ export class ProductsService {
       this.dataSource.getRepository(Box).findOneBy({ product_id: id }),
     ]);
     const items = box ? await this.dataSource.getRepository(BoxItem).find({ where: { box_id: id }, order: { id: 'ASC' } }) : [];
-    const { grandma, category, season } = product;
-    return {
-      id: product.id, name: product.name, description: product.description,
-      sale_unit: product.sale_unit, storage_method: product.storage_method,
-      status: product.status, fulfillment_type: product.fulfillment_type, lead_time_days: product.lead_time_days,
-      allow_scheduling: product.allow_scheduling, created_at: product.created_at, updated_at: product.updated_at,
-      price: Number(product.price), stock: product.stock == null ? null : Number(product.stock),
-      grandma: { id: grandma.id, name: grandma.name },
-      category: { id: category.id, name: category.name, status: category.status, allows_shipping: category.allows_shipping },
-      season: season ? {
-        id: season.id, name: season.name, start_date: season.start_date, end_date: season.end_date,
-        created_at: season.created_at, updated_at: season.updated_at,
-        status: this.seasons.status(season, this.storeDate.today()),
-      } : null,
-      channels: { regular: product.channel_regular, shipping: product.channel_shipping, event: product.channel_event },
-      availability: product.fulfillment_type === 'made_to_order' ? 'made_to_order' : Number(product.stock) > 0 ? 'available' : 'unavailable',
-      images: images.map(({ id: imageId, image_url }) => ({ id: imageId, image_url })),
-      is_box: Boolean(box),
-      box: box ? { voice_message_id: box.voice_message_id, items: items.map(({ id: itemId, product_id, item_name, quantity }) => ({ id: itemId, product_id, item_name, quantity: Number(quantity) })) } : null,
-    };
+    const season = product.season;
+    return mapAdminProductResponse({
+      product,
+      images,
+      box,
+      boxItems: items,
+      seasonStatus: season ? this.seasons.status(season, this.storeDate.today()) : null,
+    });
   }
 
   async list(page: number, limit: number, filters: { q?: string; status?: Product['status']; grandma_id?: number; category_id?: number; availability?: string; is_box?: boolean } = {}) {

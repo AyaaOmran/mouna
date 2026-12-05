@@ -371,10 +371,17 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
     const response = await request(server).post('/api/v1/payments').set(auth(customerToken)).send(body).expect(200);
     expect(response.body).toMatchObject({
-      transaction: { subscription_id: subscriptionId, payment_method_id: electronicMethod.id, amount: 14.6, status: 'succeeded' },
+      transaction: {
+        subscription_id: String(subscriptionId),
+        order_id: null,
+        payment_method_id: String(electronicMethod.id),
+        amount: 14.6,
+        status: 'succeeded',
+      },
       gateway_action: { mock: true },
     });
-    const paymentId = response.body.transaction.id as number;
+    expect(typeof response.body.transaction.id).toBe('string');
+    const paymentId = Number(response.body.transaction.id);
     const payment = await db.getRepository(PaymentTransaction).findOneByOrFail({ id: paymentId });
     expect(payment.gateway_reference).toBe(`mock-${paymentId}`);
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: subscriptionId })).status).toBe('active');
@@ -426,7 +433,14 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const orderResponse = await request(server).post('/api/v1/payments').set(auth(customerToken)).send({
       payment_method_id: electronicMethod.id, order_id: order.id,
     }).expect(200);
-    expect(orderResponse.body.transaction).toMatchObject({ order_id: order.id, subscription_id: null, amount: 25, status: 'succeeded' });
+    expect(orderResponse.body.transaction).toMatchObject({
+      order_id: String(order.id),
+      subscription_id: null,
+      payment_method_id: String(electronicMethod.id),
+      amount: 25,
+      status: 'succeeded',
+    });
+    expect(typeof orderResponse.body.transaction.id).toBe('string');
     expect(await db.getRepository(Order).findOneByOrFail({ id: order.id })).toMatchObject({ status: 'confirmed', payment_status: 'paid' });
     expect(await db.getRepository(OrderStatusHistory).countBy({ order_id: order.id, status: 'confirmed' })).toBe(1);
     expect(await db.getRepository(Notification).countBy({ order_id: order.id, type: NotificationType.ORDER_STATUS_CHANGED })).toBe(1);
@@ -477,7 +491,10 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       const pendingResponse = await request(gatewayApp.getHttpServer()).post('/api/v1/payments').set(auth(customerToken))
         .send({ payment_method_id: electronicMethod.id, subscription_id: failedId }).expect(201);
       expect(pendingResponse.body.transaction.status).toBe('pending');
-      const pendingPayment = await db.getRepository(PaymentTransaction).findOneByOrFail({ id: pendingResponse.body.transaction.id });
+      expect(typeof pendingResponse.body.transaction.id).toBe('string');
+      const pendingPayment = await db.getRepository(PaymentTransaction).findOneByOrFail({
+        id: Number(pendingResponse.body.transaction.id),
+      });
       await request(gatewayApp.getHttpServer()).post('/api/v1/payments').set(auth(customerToken))
         .send({ payment_method_id: electronicMethod.id, subscription_id: failedId }).expect(409);
       const failedEvent = signedE2eEvent({ gatewayReference: pendingPayment.gateway_reference!, status: 'failed', amount: pendingPayment.amount, failureReason: 'declined' });
@@ -496,7 +513,10 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       const lateId = lateSubscription.body.id as number;
       const lateResponse = await request(gatewayApp.getHttpServer()).post('/api/v1/payments').set(auth(customerToken))
         .send({ payment_method_id: electronicMethod.id, subscription_id: lateId }).expect(201);
-      const latePayment = await db.getRepository(PaymentTransaction).findOneByOrFail({ id: lateResponse.body.transaction.id });
+      expect(typeof lateResponse.body.transaction.id).toBe('string');
+      const latePayment = await db.getRepository(PaymentTransaction).findOneByOrFail({
+        id: Number(lateResponse.body.transaction.id),
+      });
       await db.getRepository(Subscription).update({ id: lateId }, { payment_deadline: new Date(Date.now() - 1000) });
       const expiry = gatewayApp.get(SubscriptionExpiryService);
       const lateEvent = signedE2eEvent({ gatewayReference: latePayment.gateway_reference!, status: 'succeeded', amount: latePayment.amount });
@@ -516,7 +536,10 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       const rollbackId = rollbackSubscription.body.id as number;
       const rollbackResponse = await request(gatewayApp.getHttpServer()).post('/api/v1/payments').set(auth(customerToken))
         .send({ payment_method_id: electronicMethod.id, subscription_id: rollbackId }).expect(201);
-      const rollbackPayment = await db.getRepository(PaymentTransaction).findOneByOrFail({ id: rollbackResponse.body.transaction.id });
+      expect(typeof rollbackResponse.body.transaction.id).toBe('string');
+      const rollbackPayment = await db.getRepository(PaymentTransaction).findOneByOrFail({
+        id: Number(rollbackResponse.body.transaction.id),
+      });
       const triggerSuffix = suffix.replaceAll('-', '');
       const triggerName = `fail_payment_notification_${triggerSuffix}`;
       const functionName = `fail_payment_notification_fn_${triggerSuffix}`;
@@ -568,17 +591,33 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const ownedOrderPayment = await request(server).get(`/api/v1/payments/${orderPayment.id}`)
       .set(auth(customerToken)).expect(200);
     expect(ownedOrderPayment.body).toMatchObject({
-      id: orderPayment.id, order_id: order.id, subscription_id: null,
-      payment_method_id: electronicMethod.id, gateway_reference: `status-order-${suffix}`,
-      amount: 25, status: 'failed', failure_reason: 'test failure',
+      id: String(orderPayment.id),
+      order_id: String(order.id),
+      subscription_id: null,
+      payment_method_id: String(electronicMethod.id),
+      gateway_reference: `status-order-${suffix}`,
+      amount: 25,
+      status: 'failed',
+      failure_reason: 'test failure',
     });
+    expect(typeof ownedOrderPayment.body.id).toBe('string');
+    expect(typeof ownedOrderPayment.body.order_id).toBe('string');
+    expect(ownedOrderPayment.body.subscription_id).toBeNull();
     const ownedSubscriptionPayment = await request(server).get(`/api/v1/payments/${subscriptionPayment.id}`)
       .set(auth(customerToken)).expect(200);
     expect(ownedSubscriptionPayment.body).toMatchObject({
-      id: subscriptionPayment.id, order_id: null, subscription_id: subscriptionId,
-      payment_method_id: electronicMethod.id, gateway_reference: `status-subscription-${suffix}`,
-      amount: 14.6, status: 'pending', failure_reason: null,
+      id: String(subscriptionPayment.id),
+      order_id: null,
+      subscription_id: String(subscriptionId),
+      payment_method_id: String(electronicMethod.id),
+      gateway_reference: `status-subscription-${suffix}`,
+      amount: 14.6,
+      status: 'pending',
+      failure_reason: null,
     });
+    expect(typeof ownedSubscriptionPayment.body.id).toBe('string');
+    expect(ownedSubscriptionPayment.body.order_id).toBeNull();
+    expect(typeof ownedSubscriptionPayment.body.subscription_id).toBe('string');
     for (const body of [ownedOrderPayment.body, ownedSubscriptionPayment.body]) {
       expect(body).not.toHaveProperty('customer_id');
       expect(body).not.toHaveProperty('customer');
@@ -734,12 +773,28 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       expect(detail.body.deliveries.map(({ status }: { status: string }) => status)).toEqual(['delivered', 'scheduled', 'cancelled']);
       expect(detail.body.payment_transactions).toHaveLength(1);
       expect(detail.body.payment_transactions[0]).toMatchObject({
-        subscription_id: ownActiveId, payment_method_id: electronicMethod.id, amount: 14.6, status: 'succeeded',
+        id: expect.any(String),
+        order_id: null,
+        subscription_id: String(ownActiveId),
+        payment_method_id: String(electronicMethod.id),
+        amount: 14.6,
+        status: 'succeeded',
       });
+      expect(typeof detail.body.payment_transactions[0].id).toBe('string');
+      expect(detail.body.payment_transactions[0].order_id).toBeNull();
       expect(detail.body.payment_transactions[0]).not.toHaveProperty('customer_id');
       expect(detail.body.payment_transactions[0]).not.toHaveProperty('signature');
       expect(detail.body.refunds).toHaveLength(1);
-      expect(detail.body.refunds[0]).toMatchObject({ subscription_id: ownActiveId, amount: 2.5, reason: 'history test' });
+      expect(detail.body.refunds[0]).toMatchObject({
+        id: expect.any(String),
+        order_id: null,
+        subscription_id: String(ownActiveId),
+        amount: 2.5,
+        reason: 'history test',
+        recorded_by: String(admin.id),
+      });
+      expect(typeof detail.body.refunds[0].id).toBe('string');
+      expect(detail.body.refunds[0].order_id).toBeNull();
       expect(detail.body.refunds[0]).not.toHaveProperty('customer_id');
       expect(detail.body.plan).not.toHaveProperty('allows_shipping');
       for (const body of [detail.body, detail.body.address, detail.body.plan, ...detail.body.deliveries, ...detail.body.payment_transactions, ...detail.body.refunds]) {
@@ -954,7 +1009,18 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .send({ amount: 0, reason: 'bad amount' }).expect(422);
     const partialRefund = await request(server).post(`/api/v1/admin/subscriptions/${refundId}/refunds`).set(auth(adminToken))
       .send({ amount: 10, reason: 'partial' }).expect(201);
-    expect(partialRefund.body).toMatchObject({ subscription_id: refundId, amount: 10, reason: 'partial', recorded_by: admin.id });
+    expect(partialRefund.body).toMatchObject({
+      id: expect.any(String),
+      order_id: null,
+      subscription_id: String(refundId),
+      amount: 10,
+      reason: 'partial',
+      recorded_by: String(admin.id),
+    });
+    expect(typeof partialRefund.body.id).toBe('string');
+    expect(partialRefund.body.order_id).toBeNull();
+    expect(typeof partialRefund.body.subscription_id).toBe('string');
+    expect(typeof partialRefund.body.recorded_by).toBe('string');
     await request(server).post(`/api/v1/admin/subscriptions/${refundId}/refunds`).set(auth(adminToken))
       .send({ amount: 4.61, reason: 'too much after prior refund' }).expect(409);
     await request(server).post(`/api/v1/admin/subscriptions/${refundId}/refunds`).set(auth(adminToken))
@@ -1071,11 +1137,26 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect(detail.body.deliveries).toHaveLength(2);
     expect(detail.body.cancellation_requests).toEqual([expect.objectContaining({ reason: 'admin detail request', status: 'pending' })]);
     expect(detail.body.payment_transactions).toEqual([expect.objectContaining({
-      subscription_id: ownId, payment_method_id: electronicMethod.id, amount: 14.6, status: 'succeeded',
+      id: expect.any(String),
+      order_id: null,
+      subscription_id: String(ownId),
+      payment_method_id: String(electronicMethod.id),
+      amount: 14.6,
+      status: 'succeeded',
     })]);
+    expect(typeof detail.body.payment_transactions[0].id).toBe('string');
+    expect(detail.body.payment_transactions[0].order_id).toBeNull();
     expect(detail.body.refunds).toEqual([expect.objectContaining({
-      subscription_id: ownId, amount: 1.25, reason: 'admin detail refund', recorded_by: admin.id,
+      id: expect.any(String),
+      order_id: null,
+      subscription_id: String(ownId),
+      amount: 1.25,
+      reason: 'admin detail refund',
+      recorded_by: String(admin.id),
     })]);
+    expect(typeof detail.body.refunds[0].id).toBe('string');
+    expect(detail.body.refunds[0].order_id).toBeNull();
+    expect(typeof detail.body.refunds[0].recorded_by).toBe('string');
     for (const body of [detail.body, detail.body.address, detail.body.plan, detail.body.customer,
       ...detail.body.deliveries, ...detail.body.cancellation_requests, ...detail.body.payment_transactions, ...detail.body.refunds]) {
       if (!body) continue;

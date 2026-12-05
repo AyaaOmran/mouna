@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-05 — Payments: stringify response Id fields
+
+- Authority: `docs/api/swagger.yaml` `Id` / `PaymentTransaction` / `Refund`; payments feature §8.
+- Scope: null-safe string serialization for PaymentTransaction and Refund Id fields in `PaymentStatusService` and admin subscription refund responses. No Swagger, entity, migration, request DTO, or Order/PaymentMethod mapper changes.
+- Contract/schema: none (runtime alignment to existing Swagger `Id` strings).
+- Verification: `npx vitest run test/payments-database.integration.spec.ts src/modules/payments` — 36/36 passed; `npm run test:e2e -- test/subscription-creation.e2e-spec.ts` — 19/19 passed; `npm run build` — exited 0; `npm run lint` — exited 0 (existing warnings only); `git diff --check` — clean.
+- Remaining: live gateway vendor and reconciliation still open; Payments stays In Progress.
+
 ## 2026-12-05 — Random WhatsApp OTP codes
 
 - Updated registration, password reset, and phone-change flows so `SMS_PROVIDER=mock` uses configured `OTP_DEMO_CODE` (or a random 6-digit code when unconfigured). Non-mock providers generate a random 6-digit code. A `mock` fallback after UltraMsg delivery now updates the challenge hash to `OTP_DEMO_CODE` when configured.

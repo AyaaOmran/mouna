@@ -471,14 +471,22 @@ describeDatabase('Payments database layer', () => {
 
     const input = { payment_method_id: paymentMethod.id, subscription_id: subscription.id };
     const first = await service.initiate(customer.id, input);
-    const paymentId = first.body.transaction.id as number;
+    expect(typeof first.body.transaction.id).toBe('string');
+    const paymentId = Number(first.body.transaction.id);
     const hostedUrl = `https://gateway.example.test/checkout/${paymentId}`;
     expect(first.resumed).toBe(false);
     expect(first.body).toMatchObject({
-      transaction: { id: paymentId, subscription_id: subscription.id, status: 'pending' },
+      transaction: {
+        id: String(paymentId),
+        order_id: null,
+        subscription_id: String(subscription.id),
+        payment_method_id: String(paymentMethod.id),
+        status: 'pending',
+      },
       payment_url: hostedUrl,
       gateway_action: { payment_url: hostedUrl },
     });
+    expect(first.body.transaction.order_id).toBeNull();
     expect(first.body.transaction).not.toHaveProperty('payment_url');
     expect(requests).toHaveLength(1);
     expect(requests[0]?.returnUrl).toBe(`https://shop.example.test/payment-return?source=checkout&payment_id=${paymentId}`);
@@ -488,7 +496,8 @@ describeDatabase('Payments database layer', () => {
 
     const resumed = await service.initiate(customer.id, input);
     expect(resumed.resumed).toBe(true);
-    expect(resumed.body.transaction.id).toBe(paymentId);
+    expect(resumed.body.transaction.id).toBe(String(paymentId));
+    expect(typeof resumed.body.transaction.id).toBe('string');
     expect(resumed.body.payment_url).toBe(hostedUrl);
     expect(resumed.body.gateway_action?.payment_url).toBe(hostedUrl);
     expect(requests).toHaveLength(1);
@@ -501,7 +510,8 @@ describeDatabase('Payments database layer', () => {
 
     const retry = await service.initiate(customer.id, input);
     expect(retry.resumed).toBe(false);
-    expect(retry.body.transaction.id).not.toBe(paymentId);
+    expect(typeof retry.body.transaction.id).toBe('string');
+    expect(retry.body.transaction.id).not.toBe(String(paymentId));
     expect(retry.body.transaction.status).toBe('pending');
     expect(requests).toHaveLength(2);
 

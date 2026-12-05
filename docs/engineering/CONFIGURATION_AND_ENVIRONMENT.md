@@ -14,6 +14,28 @@ Validate environment variables at startup with the existing Joi schema. Extend t
 | `CORS_ORIGIN` | Comma-separated allowlist |
 | `STORE_TIMEZONE` | IANA timezone for catalog season dates; defaults to `Asia/Damascus` |
 
+## Customer chatbot
+
+| Variable | Purpose |
+|---|---|
+| `LLM_PROVIDER` | `openrouter`, `openai`, `anthropic`, or a custom OpenAI-compatible name with a base URL. |
+| `LLM_API_KEY` | Server-side secret for the selected provider. |
+| `LLM_MODEL` | Model ID for the selected provider. |
+| `LLM_BASE_URL` | Optional HTTP(S) API root override. Required for a custom provider name. |
+| `CHATBOT_HISTORY_LIMIT` | Maximum retained messages per conversation. Default 10, range 1–50. |
+| `CHATBOT_RATE_LIMIT_PER_MINUTE` | Accepted messages per IP in 60 seconds. Default 10. |
+| `CHATBOT_RATE_LIMIT_PER_DAY` | Accepted messages per IP in 24 hours. Default 50. |
+| `CHATBOT_GLOBAL_PER_MINUTE` | Accepted messages across all visitors in 60 seconds. Default 15. |
+| `CHATBOT_GLOBAL_PER_DAY` | Accepted messages across all visitors in 24 hours. Default 0, disabled. |
+| `CHATBOT_FLOOD_PER_MINUTE` | All incoming chat socket events per IP in 60 seconds. Default 30. |
+| `CHATBOT_MAX_SOCKETS_PER_IP` | Concurrent sockets per IP. Default 5. |
+| `CHATBOT_MAX_CONVERSATIONS_PER_IP` | Active conversations per IP and API process. Default 10. |
+| `CHATBOT_TRUST_PROXY_HOPS` | Trusted hops from the peer toward the client. Default 0, use the socket peer. |
+| `CHATBOT_IP_HASH_SECRET` | HMAC secret. Empty generates an ephemeral secret. Share one random secret across instances. |
+| `CORS_ORIGIN` | Existing comma-separated allowlist. Include the React app's origin. |
+
+Set `LLM_PROVIDER`, `LLM_API_KEY`, and `LLM_MODEL` to enable replies. Ship `docs/chatbot-knowledge/` beside `dist/`. The application logs the configured provider, model and knowledge size on startup. See the [chatbot feature](../features/chatbot.md) for defaults and validation behavior.
+
 ## Database variables
 
 | Variable | Purpose |

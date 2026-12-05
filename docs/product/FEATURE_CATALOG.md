@@ -8,6 +8,7 @@ V1 backend features. Frontend-only items are included so the agent does not add 
 | Account profile | [account.md](../features/account.md) | Identity | Authentication |
 | Addresses | [addresses.md](../features/addresses.md) | Identity | Authentication, delivery zones |
 | In-app notifications | [notifications.md](../features/notifications.md) | Notifications | Authentication |
+| Customer chatbot | [chatbot.md](../features/chatbot.md) | Chatbot | Shared realtime transport, Redis, configured LLM provider |
 | Public catalog | [catalog.md](../features/catalog.md) | Catalog | Categories, products |
 | Grandmas, recipes, voice | [grandmas.md](../features/grandmas.md) | Grandmas | Identity for admin |
 | Products and boxes | [products-and-boxes.md](../features/products-and-boxes.md) | Catalog | Grandmas, categories |

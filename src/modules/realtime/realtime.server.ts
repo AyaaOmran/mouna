@@ -49,6 +49,11 @@ export class RealtimeServer implements OnModuleDestroy {
     return namespace;
   }
 
+  publicNamespace<Incoming extends SocketEvents, Outgoing extends SocketEvents>(name: string) {
+    const server = this.server ?? this.attach();
+    return server?.of(name) as Namespace<Incoming, Outgoing, NoEvents> | undefined;
+  }
+
   private attach(): Server | undefined {
     const httpAdapter = this.httpAdapterHost.httpAdapter;
     if (!httpAdapter) return;

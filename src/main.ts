@@ -4,7 +4,6 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { createValidationPipe } from './common/create-validation-pipe.js';
-import type { ValidationError } from 'class-validator';
 import express from 'express';
 import { resolve } from 'node:path';
 import { AppModule } from './app.module.js';

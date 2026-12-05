@@ -26,15 +26,18 @@ export const environmentSchema = databaseJoiSchema
     PAYMENT_RETURN_URL: Joi.string().uri({ scheme: ['https'] }).optional(),
     MOCK_PAYMENT_SECRET: Joi.string().min(32).when('PAYMENT_PROVIDER', {
       is: 'mock',
+      // oxlint-disable-next-line unicorn/no-thenable -- Joi API
       then: Joi.required(),
       otherwise: Joi.optional(),
     }),
     ULTRAMSG_TOKEN: Joi.string().when('SMS_PROVIDER', {
       is: 'ultramsg',
+      // oxlint-disable-next-line unicorn/no-thenable -- Joi API
       then: Joi.required(),
     }),
     STORAGE_PROVIDER: Joi.string().valid('local', 's3').when('NODE_ENV', {
       is: 'production',
+      // oxlint-disable-next-line unicorn/no-thenable -- Joi API
       then: Joi.required(),
       otherwise: Joi.string().default('local'),
     }),

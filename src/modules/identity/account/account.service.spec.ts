@@ -139,7 +139,7 @@ describe('AccountService', () => {
     const result = await mocks.service.requestPhoneChange(7, { phone: '+963911111111' });
 
     expect(result.delivery_mode).toBe('whatsapp');
-    expect(JSON.stringify(result)).not.toMatch(/123456|code_hash|[\"']code[\"']/i);
+    expect(JSON.stringify(result)).not.toMatch(/123456|code_hash|["']code["']/i);
     const message = mocks.smsSender.sendOtp.mock.calls[0][1] as string;
     const code = message.match(/(\d{6})/)?.[1];
     expect(code).toMatch(/^\d{6}$/);

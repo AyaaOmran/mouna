@@ -92,9 +92,15 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    const documents = await readdir(KNOWLEDGE_DIRECTORY, {
-      withFileTypes: true,
-    });
+    let documents;
+    try {
+      documents = await readdir(KNOWLEDGE_DIRECTORY, { withFileTypes: true });
+    } catch {
+      this.logger.error(
+        'Chatbot disabled: knowledge directory could not be read',
+      );
+      return;
+    }
     const names = documents
       .filter(
         (file) =>
@@ -104,27 +110,37 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       )
       .map((file) => file.name)
       .sort();
-    const knowledge = await Promise.all(
-      names.map(async (name) => {
-        const source = await readFile(
-          new URL(encodeURIComponent(name), KNOWLEDGE_DIRECTORY),
-          'utf8',
-        );
-        const content = source
-          .replace(/<!--\s*source:[\s\S]*?-->/gi, '')
-          .trim();
-        if (!content)
-          throw new Error(`Empty chatbot knowledge document: ${name}`);
-        const label = name
-          .replaceAll('&', '&amp;')
-          .replaceAll('"', '&quot;')
-          .replaceAll('<', '&lt;')
-          .replaceAll('>', '&gt;');
-        return `<document name="${label}">\n${content}\n</document>`;
-      }),
-    );
-    if (!knowledge.length)
-      throw new Error('No chatbot knowledge documents found');
+    let knowledge: string[];
+    try {
+      knowledge = await Promise.all(
+        names.map(async (name) => {
+          const source = await readFile(
+            new URL(encodeURIComponent(name), KNOWLEDGE_DIRECTORY),
+            'utf8',
+          );
+          const content = source
+            .replace(/<!--\s*source:[\s\S]*?-->/gi, '')
+            .trim();
+          if (!content)
+            throw new Error(`Empty chatbot knowledge document: ${name}`);
+          const label = name
+            .replaceAll('&', '&amp;')
+            .replaceAll('"', '&quot;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;');
+          return `<document name="${label}">\n${content}\n</document>`;
+        }),
+      );
+    } catch {
+      this.logger.error(
+        'Chatbot disabled: knowledge documents could not be loaded',
+      );
+      return;
+    }
+    if (!knowledge.length) {
+      this.logger.error('Chatbot disabled: no knowledge documents found');
+      return;
+    }
 
     const system = {
       instructions: INSTRUCTIONS,

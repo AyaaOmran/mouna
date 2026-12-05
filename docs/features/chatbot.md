@@ -34,6 +34,8 @@ An additional OpenAI-compatible provider can use its own lowercase name and a `L
 
 Invalid or missing configuration disables replies while the public socket stays available. Official endpoints get a startup metadata check without a generation request. If metadata is unavailable or the key lacks metadata permission, validation continues on the first chat request. Custom endpoints can implement Chat Completions without metadata routes, so upstream credential and model failures there are detected on use. Correct invalid settings and restart the API to re-enable replies.
 
+If the knowledge directory is missing, empty, or unreadable, the chatbot logs the failure and remains disabled while the rest of the application continues starting.
+
 See the [environment settings](../engineering/CONFIGURATION_AND_ENVIRONMENT.md#customer-chatbot) for limits and defaults. Include `docs/chatbot-knowledge/` next to `dist/` when deploying a compiled application. The configured provider receives the visitor message and retained conversation context.
 
 ## Verification

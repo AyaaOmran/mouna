@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readdir } from 'node:fs/promises';
 import { ChatbotLimits } from '../src/chatbot/chatbot-limits.service.js';
 import { normalizeChatbotIp, resolveChatbotIp } from '../src/chatbot/chatbot-ip.js';
 import { ChatbotGateway } from '../src/chatbot/chatbot.gateway.js';
@@ -18,6 +19,10 @@ vi.mock('../src/chatbot/llm-providers.js', () => ({
   createLlmProvider: () => fakeSetup,
   normalizeLlmError: () => ({ invalidConfiguration: false }),
 }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...actual, readdir: vi.fn(actual.readdir) };
+});
 
 const config = (values: Record<string, unknown> = {}) => ({
   get: (key: string, fallback?: unknown) => values[key] ?? fallback,
@@ -99,6 +104,16 @@ describe('chatbot conversations', () => {
     expect(system.knowledge).not.toContain('OPEN_QUESTIONS.md');
     expect(system.knowledge).not.toContain('golden-questions.md');
     expect(system.knowledge).not.toContain('<!-- source:');
+    service.onModuleDestroy();
+  });
+
+  it('disables chatbot replies when the knowledge directory cannot be read', async () => {
+    vi.mocked(readdir).mockRejectedValueOnce(new Error('missing directory'));
+    const service = new ChatbotService(config({ LLM_PROVIDER: 'fake' }), {} as ChatbotLimits);
+    await expect(service.onModuleInit()).resolves.toBeUndefined();
+    expect((service as unknown as { llm?: unknown }).llm).toBeUndefined();
+    await expect(service.respond('owner', undefined, 'hello', new AbortController().signal, () => undefined, () => undefined))
+      .rejects.toMatchObject({ code: 'CHATBOT_DISABLED' });
     service.onModuleDestroy();
   });
 

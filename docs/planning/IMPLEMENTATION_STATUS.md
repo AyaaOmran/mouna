@@ -9,7 +9,7 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Account profile | Implemented | Phone-change random WhatsApp OTP and mock/fallback hash handling pass unit and `_test` database E2E coverage; live SMS delivery remains configuration-dependent. |
 | Addresses | Implemented | HTTP, service, 5-address lock and e2e tests; update-in-place until Orders/Subscriptions reference check lands |
 | Notifications | Verified | PostgreSQL and Socket.IO E2E, account HTTP, and Redis-backed reminder suites passed. Deployment needs migration `1796002000013` and frontend integration. |
-| Customer chatbot | Implemented | Public chat and the frontend handoff are implemented. Full repository verification is blocked by pre-existing merge conflicts. Live smoke and React integration remain pending. |
+| Customer chatbot | Implemented | Public chat is implemented. Full repository verification is blocked by pre-existing merge conflicts. Live smoke and React integration remain pending. Missing knowledge files disable chat without stopping application startup. |
 
 | Public catalog | Verified | Public settings, product list and detail, filters and ranking passed PostgreSQL and HTTP tests. Item review submission remains Feature F work. |
 | Grandmas | Verified | Required PostgreSQL and HTTP feature tests passed. Local production audio delivery requires a persistent media mount and HTTPS readback after deployment. |

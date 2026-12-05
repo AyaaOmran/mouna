@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 vi.hoisted(() => {
   process.env.NODE_ENV = 'test';
-  process.env.REDIS_URL = 'redis://127.0.0.1:16379';
+  process.env.REDIS_URL ??= 'redis://127.0.0.1:16379';
   process.env.JWT_ACCESS_SECRET ??= '0123456789abcdef0123456789abcdef';
   process.env.SMS_PROVIDER ??= 'console';
   process.env.PUBLIC_WEB_ORIGIN ??= 'https://monat.example.test';

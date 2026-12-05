@@ -411,12 +411,12 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
 
     await db.getRepository(Grandma).update({ id: grandma.id }, { status: 'unavailable' });
     const grandmaDetail = await request(server).get(`/api/v1/grandmas/${grandma.id}`).expect(200);
-    expect(grandmaDetail.body).toMatchObject({ id: grandma.id, status: 'unavailable' });
+    expect(grandmaDetail.body).toMatchObject({ id: String(grandma.id), status: 'unavailable' });
     expect(grandmaDetail.body).not.toHaveProperty('admin_phone');
     expect(grandmaDetail.body).not.toHaveProperty('order_hours_from');
     expect(grandmaDetail.body).not.toHaveProperty('order_hours_to');
     const grandmaList = await request(server).get('/api/v1/grandmas').query({ page: 1, limit: 100 }).expect(200);
-    expect(grandmaList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: grandma.id, status: 'unavailable' })]));
+    expect(grandmaList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: String(grandma.id), status: 'unavailable' })]));
     const publicPlan = await request(server).get(`/api/v1/subscription-plans/${planId}`).expect(200);
     expect(publicPlan.body).toMatchObject({ id: String(planId), availability_status: 'active' });
     const visiblePlans = await request(server).get('/api/v1/subscription-plans')

@@ -1,4 +1,3 @@
-import net from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -70,34 +69,12 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
   throw new Error('Admin order HTTP tests require a configured _test database');
 }
 
-function portOpen(host: string, port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = net.connect({ host, port });
-    const finish = (open: boolean) => {
-      socket.removeAllListeners();
-      socket.destroy();
-      resolve(open);
-    };
-    socket.setTimeout(400);
-    socket.once('connect', () => finish(true));
-    socket.once('timeout', () => finish(false));
-    socket.once('error', () => finish(false));
-  });
-}
+import { getE2eDescribe } from './helpers/e2e-environment.js';
 
-async function redisAcceptsConnections(): Promise<boolean> {
-  const url = new URL(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379');
-  const port = Number(url.port || 6379);
-  const hosts =
-    url.hostname === 'localhost' ? ['127.0.0.1', '::1'] : [url.hostname];
-  for (const host of hosts) {
-    if (await portOpen(host, port)) return true;
-  }
-  return false;
-}
-
-const describeDatabase =
-  configured && (await redisAcceptsConnections()) ? describe : describe.skip;
+const describeDatabase = await getE2eDescribe(configured, {
+  requiresRedis: true,
+  suiteName: 'Admin order HTTP tests',
+});
 
 describeDatabase('Admin order reads with PostgreSQL and real guards', () => {
   let app: INestApplication;

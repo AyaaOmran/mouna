@@ -101,7 +101,7 @@ function runAllMigrations(databaseName: string): void {
   );
   if (result.status !== 0) {
     throw new Error(
-      `migration:run failed on ${databaseName}: ${result.stdout ?? ''}${result.stderr ?? ''}`,
+      `migration:run failed on ${databaseName}: ${String(result.stdout ?? '')}${String(result.stderr ?? '')}`,
     );
   }
 }

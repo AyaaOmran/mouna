@@ -8,7 +8,7 @@ import request from 'supertest';
 import type { Queue } from 'bullmq';
 import { DataSource, In } from 'typeorm';
 import { getE2eDescribe } from './helpers/e2e-environment.js';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 const previousPaymentEnvironment = vi.hoisted(() => {
   const previous = {

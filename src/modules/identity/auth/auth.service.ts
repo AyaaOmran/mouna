@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository, type EntityManager } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import { OtpChallenge, OtpPurpose } from '../entities/otp-challenge.entity.js';
 import { RefreshToken } from '../entities/refresh-token.entity.js';
 import { User, UserRole, UserStatus } from '../entities/user.entity.js';
@@ -22,7 +22,7 @@ import { ResetPasswordRequest } from './dto/reset-password-request.dto.js';
 import { OtpService } from './otp.service.js';
 import { PasswordService } from './password.service.js';
 import { SMS_SENDER } from './sms-sender.provider.js';
-import type { OtpDeliveryMode, OtpSendResult, SmsSender } from './sms-sender.js';
+import type { OtpSendResult, SmsSender } from './sms-sender.js';
 import { TokenService } from './token.service.js';
 
 export const REFRESH_ROTATION_GRACE_MS = 60_000;
@@ -198,7 +198,6 @@ export class AuthService {
     return this.dataSource.transaction(async (manager) => {
       const userRepository = manager.getRepository(User);
       const refreshRepository = manager.getRepository(RefreshToken);
-      const otpRepository = manager.getRepository(OtpChallenge);
 
       const user = await userRepository.save(
         userRepository.create({

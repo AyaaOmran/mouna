@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service.js';
 import { OtpService } from './otp.service.js';
@@ -125,7 +125,7 @@ describe('AuthService registration', () => {
     });
 
     expect(result.delivery_mode).toBe('whatsapp');
-    expect(JSON.stringify(result)).not.toMatch(/123456|code_hash|[\"']code[\"']/i);
+    expect(JSON.stringify(result)).not.toMatch(/123456|code_hash|["']code["']/i);
     const message = mocks.smsSender.sendOtp.mock.calls[0][1] as string;
     const code = message.match(/(\d{6})/)?.[1];
     expect(code).toMatch(/^\d{6}$/);

@@ -58,6 +58,12 @@ export class AdminSubscriptionDeliveriesService {
 
   private response(delivery: SubscriptionDelivery) {
     const { id, subscription_id, delivery_date, status, updated_at } = delivery;
-    return { id, subscription_id, delivery_date, status, updated_at };
+    return {
+      id: String(id),
+      subscription_id: String(subscription_id),
+      delivery_date,
+      status,
+      updated_at,
+    };
   }
 }

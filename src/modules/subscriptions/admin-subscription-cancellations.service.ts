@@ -82,6 +82,14 @@ export class AdminSubscriptionCancellationsService {
 
   private response(request: SubscriptionCancellationRequest) {
     const { id, subscription_id, requested_at, reason, status, reviewed_by, reviewed_at } = request;
-    return { id, subscription_id, requested_at, reason, status, reviewed_by, reviewed_at };
+    return {
+      id: String(id),
+      subscription_id: String(subscription_id),
+      requested_at,
+      reason,
+      status,
+      reviewed_by: reviewed_by == null ? null : String(reviewed_by),
+      reviewed_at,
+    };
   }
 }

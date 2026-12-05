@@ -10,7 +10,9 @@ describe('GrandmaDetailController', () => {
     const controller = new GrandmaDetailController(service as unknown as GrandmasService, { forUuid: (uuid) => `https://example.com/${uuid}` });
     const response = await controller.detail({ grandmaId: 1 });
     expect(response).not.toHaveProperty('admin_phone');
-    expect(response.voice_messages).toEqual([{ uuid: 'a-uuid', audio_url: voice.audio_url, public_url: 'https://example.com/a-uuid', title: null, grandma: { id: 1, name: 'جدة' } }]);
+    expect(response.voice_messages).toEqual([{ uuid: 'a-uuid', audio_url: voice.audio_url, public_url: 'https://example.com/a-uuid', title: null, grandma: { id: '1', name: 'جدة' } }]);
+    expect(typeof response.id).toBe('string');
+    expect(typeof response.voice_messages[0].grandma.id).toBe('string');
     expect(response.voice_messages[0]).not.toHaveProperty('id');
   });
 

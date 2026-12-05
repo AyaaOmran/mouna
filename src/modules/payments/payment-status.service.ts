@@ -35,17 +35,24 @@ export class PaymentStatusService {
     return {
       payment_transactions: payments.map((payment) => this.toResponse(payment)),
       refunds: refunds.map(({ id, order_id, subscription_id, amount, reason, recorded_by, recorded_at }) => ({
-        id, order_id, subscription_id, amount: Number(amount), reason, recorded_by, recorded_at,
+        id: String(id),
+        order_id: order_id == null ? null : String(order_id),
+        subscription_id: subscription_id == null ? null : String(subscription_id),
+        amount: Number(amount),
+        reason,
+        recorded_by: String(recorded_by),
+        recorded_at,
       })),
     };
   }
 
   private toResponse(payment: PaymentTransaction) {
     return {
-      id: payment.id,
-      order_id: payment.order_id,
-      subscription_id: payment.subscription_id,
-      payment_method_id: payment.payment_method_id,
+      id: String(payment.id),
+      order_id: payment.order_id == null ? null : String(payment.order_id),
+      subscription_id:
+        payment.subscription_id == null ? null : String(payment.subscription_id),
+      payment_method_id: String(payment.payment_method_id),
       gateway_reference: payment.gateway_reference,
       amount: Number(payment.amount),
       status: payment.status,

@@ -15,11 +15,11 @@ export class AddressDeliveryZoneDto {
 }
 
 export class AddressResponseDto {
-  @ApiProperty({ example: 1 })
-  id!: number;
+  @ApiProperty({ example: '1' })
+  id!: string;
 
-  @ApiProperty({ example: 1 })
-  delivery_zone_id!: number;
+  @ApiProperty({ example: '1' })
+  delivery_zone_id!: string;
 
   @ApiPropertyOptional({ type: AddressDeliveryZoneDto })
   delivery_zone?: AddressDeliveryZoneDto;

@@ -34,9 +34,21 @@ function createSessionMocks() {
     create: vi.fn((value: Record<string, unknown>) => value),
     save: vi.fn(async (value: Record<string, unknown>) => ({ id: 99, ...value })),
   };
+  const managerQuery = vi.fn(async (sql: string) => {
+    if (sql.includes('SELECT id FROM token_chain')) return [{ id: 99 }];
+    if (sql.includes('FOR UPDATE')) return [{
+      id: 99,
+      user_id: 7,
+      expires_at: new Date(Date.now() + 60_000),
+      revoked_at: null,
+      replaced_by_id: null,
+    }];
+    return [];
+  });
   const dataSource = {
     transaction: vi.fn(async (callback: (manager: unknown) => unknown) => callback({
       getRepository: vi.fn(() => transactionRefreshRepository),
+      query: managerQuery,
     })),
   };
   const passwordService = {
@@ -65,6 +77,7 @@ function createSessionMocks() {
     refreshRepository,
     transactionRefreshRepository,
     dataSource,
+    managerQuery,
     passwordService,
     tokenService,
   };
@@ -135,20 +148,50 @@ describe('AuthService login and sessions', () => {
     expect(result.refresh_token).toBe('new-refresh-token');
   });
 
-  it('revokes the refresh-token family when a revoked token is reused', async () => {
+  it('allows reuse of a just-rotated token within the grace window', async () => {
     const mocks = createSessionMocks();
     mocks.refreshRepository.findOne.mockResolvedValue({
       id: 12,
       user_id: 7,
       expires_at: new Date(Date.now() + 60_000),
       revoked_at: new Date(),
+      replaced_by_id: 99,
     });
 
-    await expect(mocks.service.refresh({ refresh_token: 'revoked-token' }))
+    const result = await mocks.service.refresh({ refresh_token: 'rotated-token' });
+
+    expect(result.refresh_token).toBe('new-refresh-token');
+  });
+
+  it('rejects an explicitly logged-out token immediately', async () => {
+    const mocks = createSessionMocks();
+    mocks.refreshRepository.findOne.mockResolvedValue({
+      id: 12,
+      user_id: 7,
+      expires_at: new Date(Date.now() + 60_000),
+      revoked_at: new Date(),
+      replaced_by_id: null,
+    });
+
+    await expect(mocks.service.refresh({ refresh_token: 'logged-out-token' }))
       .rejects.toBeInstanceOf(UnauthorizedException);
-    expect(mocks.refreshRepository.update).toHaveBeenCalledWith(
-      { user_id: 7 },
-      { revoked_at: expect.any(Date) },
+  });
+
+  it('revokes only the affected chain after the grace window', async () => {
+    const mocks = createSessionMocks();
+    mocks.refreshRepository.findOne.mockResolvedValue({
+      id: 12,
+      user_id: 7,
+      expires_at: new Date(Date.now() + 60_000),
+      revoked_at: new Date(Date.now() - 61_000),
+      replaced_by_id: 99,
+    });
+
+    await expect(mocks.service.refresh({ refresh_token: 'old-rotated-token' }))
+      .rejects.toBeInstanceOf(UnauthorizedException);
+    expect(mocks.managerQuery).toHaveBeenCalledWith(
+      expect.stringContaining('WITH RECURSIVE token_chain'),
+      [12],
     );
   });
 

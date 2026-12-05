@@ -94,6 +94,10 @@ P2 database layer: migration `1796002000005-CreateSubscriptionsTables` creates `
 
 Customer subscription list, detail and cancellation-request routes, admin subscription and delivery routes, cancellation decisions, and refund recording are implemented. The mock payment webhook is integrated with transactional activation. Full sequential PostgreSQL/Redis E2E passed 77 tests with one opt-in auth throttling test skipped, and full sequential unit/integration tests passed 266. A real payment provider remains pending. The full Subscriptions feature is not **Verified**.
 
+5 December 2026: Customer (and shared admin) subscription response Id fields for the subscription root, deliveries, and cancellation requests are serialized as Swagger `Id` strings, with nullable `reviewed_by` preserved as JSON null. See `IMPLEMENTATION_PROGRESS.md`.
+
+5 December 2026: Admin cancellation-request list/approve/reject and admin subscription-delivery list/update response Id fields are serialized as Swagger `Id` strings, with nullable `reviewed_by` preserved as JSON null. See `IMPLEMENTATION_PROGRESS.md`.
+
 Customer `POST /subscriptions` creates a pending subscription after checking the active plan, owned address and active zone, optional electronic payment method, and configured payment deadline. Prices are snapshotted from the plan and zone. A delayed BullMQ job and five-minute sweep invoke a row-locking expiry service that cancels only expired pending subscriptions without a successful payment. PostgreSQL/Redis HTTP tests cover these paths, including a real worker and a simulated concurrent payment transaction. An internal paid-activation service generates deliveries in the caller's transaction, with focused database tests passing. Integration with verified payment webhooks remains pending. The selected 30-minute setting is configured in `mouna_dev` and must be configured separately in other environments.
 
 ## 19. Known limitations

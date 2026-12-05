@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GrandmaResponse {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty() name!: string;
   @ApiPropertyOptional({ type: String, nullable: true, format: 'uri' }) image_url?: string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) story?: string | null;
@@ -20,8 +20,8 @@ export class GrandmaAdminResponse extends GrandmaResponse {
 }
 
 export class RecipeResponse {
-  @ApiProperty() id!: number;
-  @ApiProperty() grandma_id!: number;
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) grandma_id!: string;
   @ApiProperty() title!: string;
   @ApiPropertyOptional({ type: String, nullable: true }) content?: string | null;
   @ApiPropertyOptional({ format: 'date-time' }) created_at?: Date;
@@ -29,7 +29,7 @@ export class RecipeResponse {
 }
 
 class GrandmaRefResponse {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty() name!: string;
 }
 
@@ -42,9 +42,9 @@ export class PublicVoiceResponse {
 }
 
 export class VoiceResponse {
-  @ApiProperty() id!: number;
+  @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ format: 'uuid', readOnly: true }) uuid!: string;
-  @ApiProperty() grandma_id!: number;
+  @ApiProperty({ type: String }) grandma_id!: string;
   @ApiProperty({ format: 'uri' }) audio_url!: string;
   @ApiProperty({ format: 'uri', readOnly: true }) public_url!: string;
   @ApiPropertyOptional({ type: String, nullable: true }) title?: string | null;

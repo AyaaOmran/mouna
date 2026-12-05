@@ -49,6 +49,9 @@ describe('SubscriptionPlansService', () => {
     expect(qb.skip).toHaveBeenCalledWith(10);
     expect(result.meta).toEqual({ page: 2, limit: 10, total: 21, total_pages: 3 });
     expect(result.data[0].box.category).not.toHaveProperty('allows_shipping');
+    expect(result.data[0].id).toBe('1');
+    expect(result.data[0].grandma.id).toBe('4');
+    expect(result.data[0].season_id).toBeNull();
   });
 
   it('validates the selected box owner and audits a saved plan in the write transaction', async () => {
@@ -63,6 +66,23 @@ describe('SubscriptionPlansService', () => {
     expect(dataSource.transaction).toHaveBeenCalledOnce();
     expect(result.price).toBe(12.5);
     expect(result.box.price).toBe(99);
+    expect(result.id).toBe('11');
+    expect(result.grandma.id).toBe('4');
+    expect(result.season_id).toBeNull();
+  });
+
+  it('stringifies a non-null season_id on the plan response', async () => {
+    const { service, plansRepo } = harness();
+    plansRepo.findOne.mockResolvedValue({
+      id: 11, grandma: { id: 4, name: 'Grandma' }, box_id: 8, price: '12.50', plan_type: 'weekly', name: 'Plan',
+      season_id: 9, image_url: null, duration_days: 7, deliveries_count: 1, availability_status: 'active',
+    });
+
+    const result = await service.get(11, false);
+
+    expect(result.season_id).toBe('9');
+    expect(result.id).toBe('11');
+    expect(result.grandma.id).toBe('4');
   });
 
   it('rejects a box belonging to another grandma before saving', async () => {

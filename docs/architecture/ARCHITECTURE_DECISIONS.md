@@ -50,7 +50,7 @@ Ratings are integers from 1 to 5. There is no product-variant table.
 
 ## ADR-008 Auth
 
-Short-lived JWT access tokens last 15 minutes. Opaque refresh tokens are stored as hashes, last 30 days, rotate, and are revoked on logout. `OtpChallenge` stores a hashed code, purpose, expiry, attempts, and temporary phone data. Registration creates the customer after OTP success. Password hashing is Argon2id. SMS vendor is not selected. The port is `SmsSender`.
+Short-lived JWT access tokens last 15 minutes. Opaque refresh tokens are stored as hashes, last 30 days, rotate, and are revoked on logout. A 60-second grace window permits concurrent or interrupted refresh retries to continue from the latest active token in the affected rotation chain. Explicit logout remains immediately invalid. Outside grace, reuse revokes only active tokens in that forward `replaced_by_id` chain, preserving independent login sessions. `OtpChallenge` stores a hashed code, purpose, expiry, attempts, and temporary phone data. Registration creates the customer after OTP success. Password hashing is Argon2id. SMS vendor is not selected. The port is `SmsSender`.
 
 ## ADR-009 Localization — Superseded by ADR-017
 

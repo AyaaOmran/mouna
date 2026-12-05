@@ -6,7 +6,7 @@ Security is part of each feature file. This is the system checklist. Nothing her
 
 - Argon2id for passwords. Confirm the memory and time cost against the OWASP Password Storage Cheat Sheet during implementation. The algorithm is approved. The numeric cost is an open item.
 - JWT access tokens, 15 minutes, signed with a secret from configuration. Reject `none` algorithms.
-- Refresh tokens: 32 random bytes, stored as SHA-256, rotated, revoked on logout. Reuse of a revoked token revokes the user's remaining refresh tokens.
+- Refresh tokens: 32 random bytes, stored as SHA-256, rotated, revoked on logout. A normal rotation permits 60-second grace reuse for network/concurrency recovery; it follows the chain to the latest active token. Explicit logout has no grace window. Reuse after 60 seconds revokes active tokens only in the affected `replaced_by_id` chain, not independent login sessions for the same user.
 - OTP stored as a hash. Constant-time compare. Attempt counter. No OTP in logs or responses.
 - Registration does not accept a client-supplied role.
 - Socket.IO order monitoring authenticates the handshake with the same access-token rules as HTTP. Room subscription rechecks customer ownership or `orders.view`. The gateway accepts no state-changing command.

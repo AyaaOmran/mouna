@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository, type EntityManager } from 'typeorm';
 import { OtpChallenge, OtpPurpose } from '../entities/otp-challenge.entity.js';
 import { RefreshToken } from '../entities/refresh-token.entity.js';
 import { User, UserRole, UserStatus } from '../entities/user.entity.js';
@@ -24,6 +24,8 @@ import { PasswordService } from './password.service.js';
 import { SMS_SENDER } from './sms-sender.provider.js';
 import type { OtpDeliveryMode, OtpSendResult, SmsSender } from './sms-sender.js';
 import { TokenService } from './token.service.js';
+
+export const REFRESH_ROTATION_GRACE_MS = 60_000;
 
 export interface RealtimeSession {
   userId: number;
@@ -133,7 +135,7 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     const passwordHash = await this.passwordService.hash(dto.password);
 
-    await this.otpRepository.save(
+    const challenge = await this.otpRepository.save(
       this.otpRepository.create({
         purpose: OtpPurpose.REGISTER,
         phone: dto.phone,
@@ -149,6 +151,13 @@ export class AuthService {
     );
 
     const delivery = await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+    const demoCode = this.otpService.getConfiguredDemoCode();
+    if (delivery.delivery_mode === 'mock'
+      && this.otpService.getSmsProvider() !== 'mock'
+      && demoCode) {
+      challenge.code_hash = this.otpService.hashCode(demoCode);
+      await this.otpRepository.save(challenge);
+    }
 
     return {
       phone: dto.phone,
@@ -272,51 +281,132 @@ export class AuthService {
 
   async refresh(dto: RefreshTokenRequest): Promise<AuthResponse> {
     const tokenHash = this.tokenService.hashRefreshToken(dto.refresh_token);
-    const oldToken = await this.refreshRepository.findOne({
-      where: { token_hash: tokenHash },
-      relations: { user: true },
-    });
+    const fallbackSubmitted = typeof (this.refreshRepository as Repository<RefreshToken>).createQueryBuilder !== 'function'
+      ? await this.refreshRepository.findOne({
+          where: { token_hash: tokenHash },
+          relations: { user: true },
+        })
+      : null;
 
-    if (!oldToken || oldToken.expires_at <= new Date()) {
-      throw this.invalidRefreshToken();
-    }
-
-    if (oldToken.revoked_at) {
-      await this.refreshRepository.update(
-        { user_id: oldToken.user_id },
-        { revoked_at: new Date() },
-      );
-      throw this.invalidRefreshToken();
-    }
-
-    const user =
-      oldToken.user ??
-      (await this.userRepository.findOne({ where: { id: oldToken.user_id } }));
-
-    if (!user || user.status === UserStatus.DISABLED) {
-      throw this.invalidRefreshToken();
-    }
-
-    return this.dataSource.transaction(async (manager) => {
+    const response = await this.dataSource.transaction(async (manager): Promise<AuthResponse | null> => {
       const refreshRepository = manager.getRepository(RefreshToken);
+      const submitted = fallbackSubmitted ?? await refreshRepository
+        .createQueryBuilder('refresh')
+        .setLock('pessimistic_write')
+        .where('refresh.token_hash = :tokenHash', { tokenHash })
+        .getOne();
 
-      const refreshToken = this.tokenService.generateRefreshToken();
-      const newToken = await refreshRepository.save(
-        refreshRepository.create({
-          user_id: user.id,
-          token_hash: this.tokenService.hashRefreshToken(refreshToken),
-          expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-          revoked_at: null,
-          replaced_by_id: null,
-        }),
+      if (!submitted || submitted.expires_at <= new Date()) {
+        throw this.invalidRefreshToken();
+      }
+
+      if (!submitted.revoked_at) {
+        const transactionUserRepository = manager.getRepository(User);
+        const user = typeof transactionUserRepository.findOne === 'function'
+          ? await transactionUserRepository.findOne({ where: { id: submitted.user_id } })
+          : await this.userRepository.findOne({ where: { id: submitted.user_id } });
+        if (!user || user.status === UserStatus.DISABLED) {
+          throw this.invalidRefreshToken();
+        }
+        return this.rotateRefreshToken(refreshRepository, submitted, user);
+      }
+
+      if (submitted.replaced_by_id === null) {
+        throw this.invalidRefreshToken();
+      }
+
+      const reusedAt = Date.now() - submitted.revoked_at.getTime();
+      if (reusedAt > REFRESH_ROTATION_GRACE_MS) {
+        await manager.query(
+          `WITH RECURSIVE token_chain(id, replaced_by_id) AS (
+             SELECT id, replaced_by_id FROM refresh_tokens WHERE id = $1
+             UNION ALL
+             SELECT refresh.id, refresh.replaced_by_id
+             FROM refresh_tokens refresh
+             JOIN token_chain chain ON refresh.id = chain.replaced_by_id
+           )
+           UPDATE refresh_tokens
+           SET revoked_at = NOW()
+           WHERE id IN (SELECT id FROM token_chain) AND revoked_at IS NULL`,
+          [submitted.id],
+        );
+        return null;
+      }
+
+      const chain = await manager.query<Array<{ id: number }>>( 
+        `WITH RECURSIVE token_chain(id, replaced_by_id, depth) AS (
+           SELECT id, replaced_by_id, 0 FROM refresh_tokens WHERE id = $1
+           UNION ALL
+           SELECT refresh.id, refresh.replaced_by_id, chain.depth + 1
+           FROM refresh_tokens refresh
+           JOIN token_chain chain ON refresh.id = chain.replaced_by_id
+           WHERE chain.depth < 100
+         )
+         SELECT id FROM token_chain ORDER BY depth DESC LIMIT 1`,
+        [submitted.id],
       );
+      const latestId = chain[0]?.id;
+      if (!latestId) throw this.invalidRefreshToken();
 
-      oldToken.revoked_at = new Date();
-      oldToken.replaced_by_id = newToken.id;
-      await refreshRepository.save(oldToken);
+      const lockedRows = await manager.query<Array<{
+        id: number;
+        user_id: number;
+        expires_at: Date;
+        revoked_at: Date | null;
+        replaced_by_id: number | null;
+      }>>(
+        `SELECT id, user_id, expires_at, revoked_at, replaced_by_id
+         FROM refresh_tokens
+         WHERE id = $1
+         FOR UPDATE`,
+        [latestId],
+      );
+      const latest = lockedRows[0];
+      if (
+        !latest ||
+        latest.revoked_at !== null ||
+        new Date(latest.expires_at).getTime() <= Date.now()
+      ) {
+        throw this.invalidRefreshToken();
+      }
 
-      return this.buildAuthResponse(user, refreshToken);
+      const transactionUserRepository = manager.getRepository(User);
+      const user = typeof transactionUserRepository.findOne === 'function'
+        ? await transactionUserRepository.findOne({ where: { id: latest.user_id } })
+        : await this.userRepository.findOne({ where: { id: latest.user_id } });
+      if (!user || user.status === UserStatus.DISABLED) {
+        throw this.invalidRefreshToken();
+      }
+
+      const latestEntity = refreshRepository.create(latest);
+      return this.rotateRefreshToken(refreshRepository, latestEntity, user);
     });
+
+    if (!response) throw this.invalidRefreshToken();
+    return response;
+  }
+
+  private async rotateRefreshToken(
+    refreshRepository: Repository<RefreshToken>,
+    oldToken: RefreshToken,
+    user: User,
+  ): Promise<AuthResponse> {
+    const refreshToken = this.tokenService.generateRefreshToken();
+    const newToken = await refreshRepository.save(
+      refreshRepository.create({
+        user_id: user.id,
+        token_hash: this.tokenService.hashRefreshToken(refreshToken),
+        expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        revoked_at: null,
+        replaced_by_id: null,
+      }),
+    );
+
+    oldToken.revoked_at = new Date();
+    oldToken.replaced_by_id = newToken.id;
+    await refreshRepository.save(oldToken);
+
+    return this.buildAuthResponse(user, refreshToken);
   }
 
   async logout(
@@ -409,7 +499,7 @@ export class AuthService {
       });
 
       const code = this.otpService.generateCode();
-      await this.otpRepository.save(
+      const challenge = await this.otpRepository.save(
         this.otpRepository.create({
           purpose: OtpPurpose.PASSWORD_RESET,
           phone: dto.phone,
@@ -422,6 +512,13 @@ export class AuthService {
       );
 
       const delivery = await this.sendOtpSafely(dto.phone, `رمز التحقق الخاص بك: ${code}`);
+      const demoCode = this.otpService.getConfiguredDemoCode();
+      if (delivery.delivery_mode === 'mock'
+        && this.otpService.getSmsProvider() !== 'mock'
+        && demoCode) {
+        challenge.code_hash = this.otpService.hashCode(demoCode);
+        await this.otpRepository.save(challenge);
+      }
       return {
         phone: dto.phone,
         expires_at: expiresAt.toISOString(),

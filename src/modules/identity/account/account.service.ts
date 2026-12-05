@@ -98,7 +98,7 @@ export class AccountService {
     const code = this.otpService.generateCode();
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
-    await this.dataSource.transaction(async (manager) => {
+    const challenge = await this.dataSource.transaction(async (manager) => {
       const repository = manager.getRepository(OtpChallenge);
       await repository.delete({
         user_id: userId,
@@ -121,6 +121,13 @@ export class AccountService {
     try {
       const delivery = await this.smsSender.sendOtp(dto.phone, `رمز التحقق الخاص بك: ${code}`);
       deliveryMode = delivery.delivery_mode;
+      const demoCode = this.otpService.getConfiguredDemoCode();
+      if (delivery.delivery_mode === 'mock'
+        && this.otpService.getSmsProvider() !== 'mock'
+        && demoCode) {
+        challenge.code_hash = this.otpService.hashCode(demoCode);
+        await this.challenges.save(challenge);
+      }
     } catch {
       // SMS delivery is isolated from the OTP HTTP contract.
     }

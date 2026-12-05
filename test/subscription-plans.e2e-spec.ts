@@ -185,13 +185,14 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
   it('enforces permissions and validation, serves public/admin projections, and audits CRUD', async () => {
     const server = app.getHttpServer();
     const publicList = await request(server).get('/api/v1/subscription-plans').expect(200);
-    expect(publicList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: planId, price: 10 })]));
-    const publicPlanRow = publicList.body.data.find((row: { id: number }) => row.id === planId);
+    expect(publicList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: String(planId), price: 10 })]));
+    const publicPlanRow = publicList.body.data.find((row: { id: string }) => row.id === String(planId));
     expect(publicPlanRow.box.price).toBe(99);
     expect(publicPlanRow.box.category).not.toHaveProperty('allows_shipping');
-    expect(typeof publicPlanRow.id).toBe('number');
-    expect(typeof publicPlanRow.grandma.id).toBe('number');
-    expect(publicPlanRow.season_id).toBe(season.id);
+    expect(typeof publicPlanRow.id).toBe('string');
+    expect(typeof publicPlanRow.grandma.id).toBe('string');
+    expect(publicPlanRow.season_id).toBe(String(season.id));
+    expect(typeof publicPlanRow.box.grandma.id).toBe('string');
     expect(typeof publicPlanRow.box.id).toBe('string');
     expect(publicPlanRow.box.id).toBe(String(boxProduct.id));
     expect(typeof publicPlanRow.box.category.id).toBe('string');
@@ -201,7 +202,7 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     expect(publicPlanRow.box.box.items[0].product_id).toBeNull();
     const filteredPublicList = await request(server).get('/api/v1/subscription-plans')
       .query({ page: 1, limit: 1, plan_type: 'weekly', grandma_id: grandma.id }).expect(200);
-    expect(filteredPublicList.body.data.map((row: { id: number }) => row.id)).toEqual([planId]);
+    expect(filteredPublicList.body.data.map((row: { id: string }) => row.id)).toEqual([String(planId)]);
     expect(filteredPublicList.body.meta).toMatchObject({ page: 1, limit: 1, total: 1, total_pages: 1 });
     await request(server).get('/api/v1/subscription-plans').query({ grandma_id: String(grandma.id) }).expect(200);
     await request(server).get('/api/v1/subscription-plans').query({ grandma_id: 'true' }).expect(422);
@@ -237,12 +238,12 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     expect(await readdir(join(mediaDirectory, 'images'))).toHaveLength(2);
     const adminList = await request(server).get('/api/v1/admin/subscription-plans').set(auth(editorToken))
       .query({ page: 1, limit: 20, plan_type: 'weekly', grandma_id: grandma.id, availability_status: 'active' }).expect(200);
-    expect(adminList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: planId, box: expect.objectContaining({ price: 99 }) })]));
-    const adminPlanRow = adminList.body.data.find((row: { id: number }) => row.id === planId);
+    expect(adminList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: String(planId), box: expect.objectContaining({ price: 99 }) })]));
+    const adminPlanRow = adminList.body.data.find((row: { id: string }) => row.id === String(planId));
     expect(adminPlanRow.box.category).toHaveProperty('allows_shipping', true);
-    expect(typeof adminPlanRow.id).toBe('number');
-    expect(typeof adminPlanRow.grandma.id).toBe('number');
-    expect(adminPlanRow.season_id).toBe(season.id);
+    expect(typeof adminPlanRow.id).toBe('string');
+    expect(typeof adminPlanRow.grandma.id).toBe('string');
+    expect(adminPlanRow.season_id).toBe(String(season.id));
     expect(typeof adminPlanRow.box.id).toBe('string');
     expect(adminPlanRow.box.id).toBe(String(boxProduct.id));
     expect(typeof adminPlanRow.box.category.id).toBe('string');
@@ -302,7 +303,7 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     const numericStringIds = await request(server).post('/api/v1/admin/subscription-plans').set(auth(editorToken))
       .send({ ...input, name: `numeric-string-ids-${suffix}`, grandma_id: String(grandma.id), box_id: String(boxProduct.id) }).expect(201);
     await request(server).delete(`/api/v1/admin/subscription-plans/${numericStringIds.body.id}`).set(auth(editorToken)).expect(204);
-    await db.getRepository(ActivityLog).delete({ entity_type: 'subscription_plan', entity_id: numericStringIds.body.id });
+    await db.getRepository(ActivityLog).delete({ entity_type: 'subscription_plan', entity_id: Number(numericStringIds.body.id) });
     const invalidInputs = [
       ['negative price', { ...input, price: -0.01 }],
       ['boolean price', { ...input, price: true }],
@@ -342,13 +343,13 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     const nullImage = await request(server).post('/api/v1/admin/subscription-plans').set(auth(editorToken))
       .send({ ...input, image_url: null });
     if (nullImage.status === 201) {
-      const invalidCreatedId = nullImage.body.id as number;
+      const invalidCreatedId = Number(nullImage.body.id);
       await db.getRepository(SubscriptionPlan).delete(invalidCreatedId);
     }
     expect(nullImage.status).toBe(422);
 
     const created = await request(server).post('/api/v1/admin/subscription-plans').set(auth(editorToken)).send(input).expect(201);
-    createdPlanId = created.body.id as number;
+    createdPlanId = Number(created.body.id);
     expect(created.body).toMatchObject({ image_url: imageUrl, price: 12.5, season_id: null, box: { price: 99 }, plan_type: 'seasonal' });
     expect((await db.getRepository(SubscriptionPlan).findOneByOrFail({ id: createdPlanId })).image_url).toBe(imageUrl);
     expect(await db.getRepository(ActivityLog).existsBy({ action: 'subscription_plan.create', entity_type: 'subscription_plan', entity_id: createdPlanId })).toBe(true);
@@ -363,16 +364,16 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
 
     const unavailable = await request(server).post('/api/v1/admin/subscription-plans').set(auth(editorToken))
       .send({ ...input, name: `unavailable-${suffix}`, availability_status: 'unavailable' }).expect(201);
-    unavailablePlanId = unavailable.body.id as number;
+    unavailablePlanId = Number(unavailable.body.id);
     await request(server).get(`/api/v1/subscription-plans/${unavailablePlanId}`).expect(404);
     const publicSeasonal = await request(server).get('/api/v1/subscription-plans')
       .query({ page: 1, limit: 20, grandma_id: grandma.id, plan_type: 'seasonal' }).expect(200);
-    expect(publicSeasonal.body.data).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: unavailablePlanId })]));
+    expect(publicSeasonal.body.data).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: String(unavailablePlanId) })]));
     const adminUnavailable = await request(server).get('/api/v1/admin/subscription-plans')
       .set(auth(editorToken)).query({ availability_status: 'unavailable', grandma_id: grandma.id }).expect(200);
-    expect(adminUnavailable.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: unavailablePlanId, availability_status: 'unavailable' })]));
+    expect(adminUnavailable.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: String(unavailablePlanId), availability_status: 'unavailable' })]));
     await request(server).get(`/api/v1/admin/subscription-plans/${unavailablePlanId}`).set(auth(editorToken))
-      .expect(200).expect(({ body }) => expect(body).toMatchObject({ id: unavailablePlanId, availability_status: 'unavailable' }));
+      .expect(200).expect(({ body }) => expect(body).toMatchObject({ id: String(unavailablePlanId), availability_status: 'unavailable' }));
     await request(server).delete(`/api/v1/admin/subscription-plans/${unavailablePlanId}`).set(auth(editorToken)).expect(204);
     unavailablePlanId = 0;
 
@@ -417,10 +418,10 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
     const grandmaList = await request(server).get('/api/v1/grandmas').query({ page: 1, limit: 100 }).expect(200);
     expect(grandmaList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: grandma.id, status: 'unavailable' })]));
     const publicPlan = await request(server).get(`/api/v1/subscription-plans/${planId}`).expect(200);
-    expect(publicPlan.body).toMatchObject({ id: planId, availability_status: 'active' });
+    expect(publicPlan.body).toMatchObject({ id: String(planId), availability_status: 'active' });
     const visiblePlans = await request(server).get('/api/v1/subscription-plans')
       .query({ page: 1, limit: 20, grandma_id: grandma.id, plan_type: 'weekly' }).expect(200);
-    expect(visiblePlans.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: planId })]));
+    expect(visiblePlans.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: String(planId) })]));
     await request(server).get(`/api/v1/admin/subscription-plans/${planId}`).set(auth(editorToken)).expect(200);
     await request(server).delete(`/api/v1/admin/subscription-plans/${planId}`).set(auth(editorToken)).expect(409);
   });

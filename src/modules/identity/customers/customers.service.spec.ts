@@ -73,21 +73,48 @@ describe('CustomersService', () => {
   it('returns full active addresses for an admin with customers.view', async () => {
     const { service, users, addresses } = setup();
     vi.mocked(users.findOne).mockResolvedValue(customer as unknown as User);
-    vi.mocked(addresses.find).mockResolvedValue([{ id: 3, user_id: 7, city: 'دمشق' } as Address]);
+    vi.mocked(addresses.find).mockResolvedValue([{
+      id: 3,
+      user_id: 7,
+      delivery_zone_id: 8,
+      delivery_zone: { id: 8, name: 'دمشق', fee: '500.00', isActive: true },
+      city: 'دمشق',
+    } as Address]);
 
     const result = await service.detail(7, { id: 2, role: 'admin' } as AuthenticatedRequestUser);
 
     expect(addresses.find).toHaveBeenCalled();
+    expect(result.id).toBe('7');
+    expect(typeof result.id).toBe('string');
     expect(result.addresses).toHaveLength(1);
+    expect(result.addresses[0]).toMatchObject({
+      id: '3',
+      delivery_zone_id: '8',
+      delivery_zone: { id: '8', name: 'دمشق', fee: 500, is_active: true },
+    });
+    expect(typeof result.addresses[0].id).toBe('string');
+    expect(typeof result.addresses[0].delivery_zone_id).toBe('string');
+    expect(typeof result.addresses[0].delivery_zone?.id).toBe('string');
+    expect(result.addresses[0]).not.toHaveProperty('user_id');
   });
 
   it('returns addresses for super_admin', async () => {
     const { service, users, addresses } = setup();
     vi.mocked(users.findOne).mockResolvedValue(customer as unknown as User);
-    vi.mocked(addresses.find).mockResolvedValue([{ id: 4, user_id: 7 } as Address]);
+    vi.mocked(addresses.find).mockResolvedValue([{
+      id: 4,
+      user_id: 7,
+      delivery_zone_id: 8,
+      delivery_zone: { id: 8, name: 'دمشق', fee: '500.00', isActive: true },
+    } as Address]);
 
     const result = await service.detail(7, { id: 1, role: 'super_admin' });
 
+    expect(result.id).toBe('7');
+    expect(typeof result.id).toBe('string');
     expect(result.addresses).toHaveLength(1);
+    expect(result.addresses[0].id).toBe('4');
+    expect(result.addresses[0].delivery_zone_id).toBe('8');
+    expect(result.addresses[0].delivery_zone?.id).toBe('8');
   });
 });

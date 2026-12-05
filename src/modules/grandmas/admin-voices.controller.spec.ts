@@ -11,7 +11,7 @@ describe('AdminVoicesController', () => {
     const record = vi.fn().mockResolvedValue(undefined);
     const createVoice = vi.fn(async (_id, _input, audit) => { await audit(manager, voice); return voice; });
     const controller = new AdminVoicesController({ createVoice } as unknown as GrandmasService, { record }, { forUuid: (uuid) => `https://example.com/${uuid}` });
-    expect(await controller.create({ grandmaId: 1 }, { audio_url: voice.audio_url, status: 'active' }, request)).toMatchObject({ id: 3, public_url: 'https://example.com/a-uuid' });
+    expect(await controller.create({ grandmaId: 1 }, { audio_url: voice.audio_url, status: 'active' }, request)).toMatchObject({ id: '3', grandma_id: '1', public_url: 'https://example.com/a-uuid' });
     expect(record).toHaveBeenCalledWith(manager, request, voice, 'voice_message.create');
   });
 

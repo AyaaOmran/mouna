@@ -137,8 +137,9 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       .query({ q: customer.first_name, page: 1, limit: 20 })
       .auth(tokenFor(admin.id), { type: 'bearer' }).expect(200);
 
-    expect(qResponse.body.data.every((row: User) => row.role === 'customer')).toBe(true);
-    expect(qResponse.body.data.some((row: User) => row.id === customer.id)).toBe(true);
+    expect(qResponse.body.data.every((row: { role: string }) => row.role === 'customer')).toBe(true);
+    expect(qResponse.body.data.some((row: { id: string }) => row.id === String(customer.id))).toBe(true);
+    expect(qResponse.body.data.every((row: { id: unknown }) => typeof row.id === 'string')).toBe(true);
     expect(qResponse.body.meta).toEqual(expect.objectContaining({ page: 1, limit: 20, total: 1, total_pages: 1 }));
     expect(JSON.stringify(qResponse.body)).not.toContain('password_hash');
 
@@ -161,6 +162,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
     const asAdmin = await request(app.getHttpServer())
       .get(`/api/v1/admin/customers/${customer.id}`)
       .auth(tokenFor(admin.id), { type: 'bearer' }).expect(200);
+    expect(typeof asAdmin.body.id).toBe('string');
     expect(asAdmin.body.addresses).toHaveLength(1);
 
     const asViewAdmin = await request(app.getHttpServer())

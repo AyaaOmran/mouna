@@ -8,12 +8,25 @@ export class OtpService {
   constructor(@Optional() private readonly configService?: ConfigService) {}
 
   generateCode(): string {
+    if (this.getSmsProvider() === 'mock') {
+      const demoCode = this.getConfiguredDemoCode();
+      if (demoCode) return demoCode;
+    }
+    return randomInt(100000, 1000000).toString();
+  }
+
+  getConfiguredDemoCode(): string | undefined {
     const demoCode = this.configService
       ?.get<string>('OTP_DEMO_CODE')
       ?.trim();
+    return demoCode && /^\d{6}$/.test(demoCode) ? demoCode : undefined;
+  }
 
-    if (demoCode && /^\d{6}$/.test(demoCode)) return demoCode;
-    return randomInt(100000, 1000000).toString();
+  getSmsProvider(): string {
+    return this.configService
+      ?.get<string>('SMS_PROVIDER')
+      ?.trim()
+      .toLowerCase() ?? '';
   }
 
   getPrimaryDeliveryMode(): OtpDeliveryMode {

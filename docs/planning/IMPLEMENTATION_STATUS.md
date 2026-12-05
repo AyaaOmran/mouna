@@ -5,8 +5,8 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 
 | Feature | Status | Blocker |
 |---|---|---|
-| Authentication and OTP | Implemented | OTP attempt persistence and INVALID_OTP 400 fixes are implemented; live SMS delivery remains configuration-dependent. Unit coverage passed; HTTP verification had an environment code-capture failure. |
-| Account profile | Implemented | Unit and `_test` database E2E coverage pass; live SMS delivery remains configuration-dependent. |
+| Authentication and OTP | Verified | Random 6-digit WhatsApp OTP, mock demo-code, fallback demo-code hashing, 60-second refresh grace and per-chain reuse revocation pass focused unit and auth E2E coverage. Live UltraMsg delivery remains configuration-dependent. |
+| Account profile | Implemented | Phone-change random WhatsApp OTP and mock/fallback hash handling pass unit and `_test` database E2E coverage; live SMS delivery remains configuration-dependent. |
 | Addresses | Implemented | HTTP, service, 5-address lock and e2e tests; update-in-place until Orders/Subscriptions reference check lands |
 | Notifications | Verified | PostgreSQL and Socket.IO E2E, account HTTP, and Redis-backed reminder suites passed. Deployment needs migration `1796002000013` and frontend integration. |
 
@@ -20,8 +20,8 @@ Grandmas and Categories and seasons are Verified. Products and boxes is Implemen
 | Event orders | Not Started | |
 | Gifts | Not Started | |
 | Reviews | Verified | Required unit, PostgreSQL and HTTP checks passed, including the merged delivery-to-review flow. |
-| Payments and refunds | In Progress | Mock payments can be enabled explicitly in staging or production and return HTTP 200. A cash or missing order payment method cannot start `POST /payments`. Live redirect, session expiry and reconciliation require a real gateway. |
-| Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
+| Payments and refunds | In Progress | Payment/refund response Ids now serialize as strings per Swagger. Mock payments can be enabled explicitly in staging or production and return HTTP 200. A cash or missing order payment method cannot start `POST /payments`. Live redirect, session expiry and reconciliation require a real gateway. |
+| Subscriptions | In Progress | Plan, customer and admin operations, mock payment activation and delivery reminders are implemented and tested. Admin cancellation/delivery response Ids now serialize as strings per Swagger. Real provider integration remains pending. The 30-minute deadline is configured in `mouna_dev`. Feature not **Verified**. |
 | Delivery reference data | Implemented | Public reference GETs including product-aware availability. The persisted-product lead-time HTTP case passed on `mouna_test`. |
 | Dashboard | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. "Preparation approaching" uses the 7-day default in Q16. |
 | Reports | Verified | `npm.cmd run build` passed; `npm.cmd run lint` passed with 0 errors; reports unit suite passed 7/7; `test/reports/reports.e2e-spec.ts` passed 5/5 on `mouna_test`. |

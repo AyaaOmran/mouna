@@ -58,7 +58,7 @@ export class GrandmasController {
     const result = await this.grandmas.list(page, limit, { publicOnly: true, q, is_grandma_of_month });
     return {
       data: result.data.map(({ id, name, image_url, story, bio, status, is_grandma_of_month: flag }) => ({
-        id, name, image_url, story, bio, status, is_grandma_of_month: flag,
+        id: String(id), name, image_url, story, bio, status, is_grandma_of_month: flag,
       })),
       meta: result.meta,
     };

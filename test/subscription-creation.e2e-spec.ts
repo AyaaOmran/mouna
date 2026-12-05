@@ -314,12 +314,15 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
     const before = Date.now();
     const response = await request(server).post('/api/v1/subscriptions').set(auth(customerToken)).send(body).expect(201);
-    const id = response.body.id as number;
+    const id = Number(response.body.id);
+    expect(typeof response.body.id).toBe('string');
+    expect(response.body.id).toBe(String(id));
+    expect(typeof response.body.customer_id).toBe('string');
     const deadline = new Date(response.body.payment_deadline as string).getTime();
     expect(deadline).toBeGreaterThanOrEqual(before + 60 * 60_000 - 2_000);
     expect(deadline).toBeLessThanOrEqual(Date.now() + 60 * 60_000 + 2_000);
     expect(response.body).toMatchObject({
-      customer_id: customer.id, status: 'pending_payment', start_date: body.start_date, end_date: null,
+      customer_id: String(customer.id), status: 'pending_payment', start_date: body.start_date, end_date: null,
       payment_method: { id: String(electronicMethod.id), type: 'electronic', is_active: true },
       subtotal: 12.35, fee_amount: 2.25, total_price: 14.6,
     });
@@ -357,7 +360,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
   it('initiates mock payments for owned subscriptions and orders, activates parents, and rejects invalid or replayed requests', async () => {
     const server = app.getHttpServer();
     const subscriptionResponse = await createSubscription();
-    const subscriptionId = subscriptionResponse.body.id as number;
+    const subscriptionId = Number(subscriptionResponse.body.id);
     const body = { payment_method_id: electronicMethod.id, subscription_id: subscriptionId };
     await request(server).post('/api/v1/payments').send(body).expect(401);
     await request(server).post('/api/v1/payments').set(auth(adminToken)).send(body).expect(403);
@@ -371,10 +374,17 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
     const response = await request(server).post('/api/v1/payments').set(auth(customerToken)).send(body).expect(200);
     expect(response.body).toMatchObject({
-      transaction: { subscription_id: subscriptionId, payment_method_id: electronicMethod.id, amount: 14.6, status: 'succeeded' },
+      transaction: {
+        subscription_id: String(subscriptionId),
+        order_id: null,
+        payment_method_id: String(electronicMethod.id),
+        amount: 14.6,
+        status: 'succeeded',
+      },
       gateway_action: { mock: true },
     });
-    const paymentId = response.body.transaction.id as number;
+    expect(typeof response.body.transaction.id).toBe('string');
+    const paymentId = Number(response.body.transaction.id);
     const payment = await db.getRepository(PaymentTransaction).findOneByOrFail({ id: paymentId });
     expect(payment.gateway_reference).toBe(`mock-${paymentId}`);
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: subscriptionId })).status).toBe('active');
@@ -383,7 +393,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     await request(server).post('/api/v1/payments').set(auth(customerToken)).send(body).expect(409);
 
     const concurrentSubscription = await createSubscription();
-    const concurrentId = concurrentSubscription.body.id as number;
+    const concurrentId = Number(concurrentSubscription.body.id);
     const concurrentPayments = await Promise.all([
       request(server).post('/api/v1/payments').set(auth(customerToken)).send({ payment_method_id: electronicMethod.id, subscription_id: concurrentId }),
       request(server).post('/api/v1/payments').set(auth(customerToken)).send({ payment_method_id: electronicMethod.id, subscription_id: concurrentId }),
@@ -409,7 +419,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const foreignSubscription = await request(server).post('/api/v1/subscriptions').set(auth(otherCustomerToken))
       .send({ ...createBody(), address_id: foreignAddress.id }).expect(201);
     await request(server).post('/api/v1/payments').set(auth(customerToken)).send({
-      payment_method_id: electronicMethod.id, subscription_id: foreignSubscription.body.id,
+      payment_method_id: electronicMethod.id, subscription_id: Number(foreignSubscription.body.id),
     }).expect(404);
 
     const order = await db.getRepository(Order).save({
@@ -426,7 +436,14 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const orderResponse = await request(server).post('/api/v1/payments').set(auth(customerToken)).send({
       payment_method_id: electronicMethod.id, order_id: order.id,
     }).expect(200);
-    expect(orderResponse.body.transaction).toMatchObject({ order_id: order.id, subscription_id: null, amount: 25, status: 'succeeded' });
+    expect(orderResponse.body.transaction).toMatchObject({
+      order_id: String(order.id),
+      subscription_id: null,
+      payment_method_id: String(electronicMethod.id),
+      amount: 25,
+      status: 'succeeded',
+    });
+    expect(typeof orderResponse.body.transaction.id).toBe('string');
     expect(await db.getRepository(Order).findOneByOrFail({ id: order.id })).toMatchObject({ status: 'confirmed', payment_status: 'paid' });
     expect(await db.getRepository(OrderStatusHistory).countBy({ order_id: order.id, status: 'confirmed' })).toBe(1);
     expect(await db.getRepository(Notification).countBy({ order_id: order.id, type: NotificationType.ORDER_STATUS_CHANGED })).toBe(1);
@@ -459,7 +476,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
   it('keeps unconfigured payments fail-closed and handles failed, late, racing, and rolled-back webhook events', async () => {
     const unavailableSubscription = await createSubscription();
-    const unavailableId = unavailableSubscription.body.id as number;
+    const unavailableId = Number(unavailableSubscription.body.id);
     const unavailableGatewayApp = await createGatewayApp(new UnconfiguredPaymentGateway());
     try {
       const before = await db.getRepository(PaymentTransaction).countBy({ subscription_id: unavailableId });
@@ -473,11 +490,14 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const gatewayApp = await createGatewayApp(new E2ePaymentGateway());
     try {
       const failedSubscription = await createSubscription();
-      const failedId = failedSubscription.body.id as number;
+      const failedId = Number(failedSubscription.body.id);
       const pendingResponse = await request(gatewayApp.getHttpServer()).post('/api/v1/payments').set(auth(customerToken))
         .send({ payment_method_id: electronicMethod.id, subscription_id: failedId }).expect(201);
       expect(pendingResponse.body.transaction.status).toBe('pending');
-      const pendingPayment = await db.getRepository(PaymentTransaction).findOneByOrFail({ id: pendingResponse.body.transaction.id });
+      expect(typeof pendingResponse.body.transaction.id).toBe('string');
+      const pendingPayment = await db.getRepository(PaymentTransaction).findOneByOrFail({
+        id: Number(pendingResponse.body.transaction.id),
+      });
       await request(gatewayApp.getHttpServer()).post('/api/v1/payments').set(auth(customerToken))
         .send({ payment_method_id: electronicMethod.id, subscription_id: failedId }).expect(409);
       const failedEvent = signedE2eEvent({ gatewayReference: pendingPayment.gateway_reference!, status: 'failed', amount: pendingPayment.amount, failureReason: 'declined' });
@@ -493,10 +513,13 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       expect((await db.getRepository(PaymentTransaction).findOneByOrFail({ id: pendingPayment.id })).status).toBe('failed');
 
       const lateSubscription = await createSubscription();
-      const lateId = lateSubscription.body.id as number;
+      const lateId = Number(lateSubscription.body.id);
       const lateResponse = await request(gatewayApp.getHttpServer()).post('/api/v1/payments').set(auth(customerToken))
         .send({ payment_method_id: electronicMethod.id, subscription_id: lateId }).expect(201);
-      const latePayment = await db.getRepository(PaymentTransaction).findOneByOrFail({ id: lateResponse.body.transaction.id });
+      expect(typeof lateResponse.body.transaction.id).toBe('string');
+      const latePayment = await db.getRepository(PaymentTransaction).findOneByOrFail({
+        id: Number(lateResponse.body.transaction.id),
+      });
       await db.getRepository(Subscription).update({ id: lateId }, { payment_deadline: new Date(Date.now() - 1000) });
       const expiry = gatewayApp.get(SubscriptionExpiryService);
       const lateEvent = signedE2eEvent({ gatewayReference: latePayment.gateway_reference!, status: 'succeeded', amount: latePayment.amount });
@@ -513,10 +536,13 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       expect(await db.getRepository(Notification).countBy({ subscription_id: lateId, type: NotificationType.SUBSCRIPTION_ACTIVATED })).toBe(0);
 
       const rollbackSubscription = await createSubscription();
-      const rollbackId = rollbackSubscription.body.id as number;
+      const rollbackId = Number(rollbackSubscription.body.id);
       const rollbackResponse = await request(gatewayApp.getHttpServer()).post('/api/v1/payments').set(auth(customerToken))
         .send({ payment_method_id: electronicMethod.id, subscription_id: rollbackId }).expect(201);
-      const rollbackPayment = await db.getRepository(PaymentTransaction).findOneByOrFail({ id: rollbackResponse.body.transaction.id });
+      expect(typeof rollbackResponse.body.transaction.id).toBe('string');
+      const rollbackPayment = await db.getRepository(PaymentTransaction).findOneByOrFail({
+        id: Number(rollbackResponse.body.transaction.id),
+      });
       const triggerSuffix = suffix.replaceAll('-', '');
       const triggerName = `fail_payment_notification_${triggerSuffix}`;
       const functionName = `fail_payment_notification_fn_${triggerSuffix}`;
@@ -542,7 +568,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
   it('serves only owned order and subscription payment transactions through the real JWT guard', async () => {
     const server = app.getHttpServer();
     const subscriptionResponse = await createSubscription();
-    const subscriptionId = subscriptionResponse.body.id as number;
+    const subscriptionId = Number(subscriptionResponse.body.id);
     const subscriptionPayment = await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: subscriptionId, payment_method_id: electronicMethod.id,
       gateway_reference: `status-subscription-${suffix}`, amount: '14.60', status: 'pending', failure_reason: null,
@@ -568,17 +594,33 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const ownedOrderPayment = await request(server).get(`/api/v1/payments/${orderPayment.id}`)
       .set(auth(customerToken)).expect(200);
     expect(ownedOrderPayment.body).toMatchObject({
-      id: orderPayment.id, order_id: order.id, subscription_id: null,
-      payment_method_id: electronicMethod.id, gateway_reference: `status-order-${suffix}`,
-      amount: 25, status: 'failed', failure_reason: 'test failure',
+      id: String(orderPayment.id),
+      order_id: String(order.id),
+      subscription_id: null,
+      payment_method_id: String(electronicMethod.id),
+      gateway_reference: `status-order-${suffix}`,
+      amount: 25,
+      status: 'failed',
+      failure_reason: 'test failure',
     });
+    expect(typeof ownedOrderPayment.body.id).toBe('string');
+    expect(typeof ownedOrderPayment.body.order_id).toBe('string');
+    expect(ownedOrderPayment.body.subscription_id).toBeNull();
     const ownedSubscriptionPayment = await request(server).get(`/api/v1/payments/${subscriptionPayment.id}`)
       .set(auth(customerToken)).expect(200);
     expect(ownedSubscriptionPayment.body).toMatchObject({
-      id: subscriptionPayment.id, order_id: null, subscription_id: subscriptionId,
-      payment_method_id: electronicMethod.id, gateway_reference: `status-subscription-${suffix}`,
-      amount: 14.6, status: 'pending', failure_reason: null,
+      id: String(subscriptionPayment.id),
+      order_id: null,
+      subscription_id: String(subscriptionId),
+      payment_method_id: String(electronicMethod.id),
+      gateway_reference: `status-subscription-${suffix}`,
+      amount: 14.6,
+      status: 'pending',
+      failure_reason: null,
     });
+    expect(typeof ownedSubscriptionPayment.body.id).toBe('string');
+    expect(ownedSubscriptionPayment.body.order_id).toBeNull();
+    expect(typeof ownedSubscriptionPayment.body.subscription_id).toBe('string');
     for (const body of [ownedOrderPayment.body, ownedSubscriptionPayment.body]) {
       expect(body).not.toHaveProperty('customer_id');
       expect(body).not.toHaveProperty('customer');
@@ -595,7 +637,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
   it('creates owned cancellation requests without directly cancelling, enforcing eligibility, auth, validation, and concurrency', async () => {
     const server = app.getHttpServer();
     const activeWithReason = await createSubscription();
-    const withReasonId = activeWithReason.body.id as number;
+    const withReasonId = Number(activeWithReason.body.id);
     await db.getRepository(Subscription).update({ id: withReasonId }, { status: 'active' });
 
     await request(server).post(`/api/v1/subscriptions/${withReasonId}/cancellation-requests`).send({}).expect(401);
@@ -611,30 +653,37 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const accepted = await request(server).post(`/api/v1/subscriptions/${withReasonId}/cancellation-requests`)
       .set(auth(customerToken)).send({ reason: 'Please pause my subscription.' }).expect(201);
     expect(accepted.body).toMatchObject({
-      subscription_id: withReasonId, reason: 'Please pause my subscription.', status: 'pending',
+      subscription_id: String(withReasonId), reason: 'Please pause my subscription.', status: 'pending',
       reviewed_by: null, reviewed_at: null,
     });
-    expect(accepted.body.id).toEqual(expect.any(Number));
+    expect(typeof accepted.body.id).toBe('string');
+    expect(accepted.body.id).toEqual(expect.any(String));
+    expect(typeof accepted.body.subscription_id).toBe('string');
+    expect(accepted.body.reviewed_by).toBeNull();
     expect(await db.getRepository(Subscription).findOneByOrFail({ id: withReasonId })).toMatchObject({ status: 'active' });
     await request(server).post(`/api/v1/subscriptions/${withReasonId}/cancellation-requests`)
       .set(auth(customerToken)).send({}).expect(409);
 
     const activeWithoutReason = await createSubscription();
-    const withoutReasonId = activeWithoutReason.body.id as number;
+    const withoutReasonId = Number(activeWithoutReason.body.id);
     await db.getRepository(Subscription).update({ id: withoutReasonId }, { status: 'active' });
     const acceptedWithoutReason = await request(server).post(`/api/v1/subscriptions/${withoutReasonId}/cancellation-requests`)
       .set(auth(customerToken)).send({}).expect(201);
-    expect(acceptedWithoutReason.body).toMatchObject({ subscription_id: withoutReasonId, reason: null, status: 'pending' });
+    expect(acceptedWithoutReason.body).toMatchObject({
+      subscription_id: String(withoutReasonId), reason: null, status: 'pending', reviewed_by: null,
+    });
+    expect(typeof acceptedWithoutReason.body.id).toBe('string');
+    expect(typeof acceptedWithoutReason.body.subscription_id).toBe('string');
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: withoutReasonId })).status).toBe('active');
 
     const pendingPayment = await createSubscription();
-    const pendingId = pendingPayment.body.id as number;
+    const pendingId = Number(pendingPayment.body.id);
     await request(server).post(`/api/v1/subscriptions/${pendingId}/cancellation-requests`)
       .set(auth(customerToken)).send({}).expect(409);
     expect(await db.getRepository(SubscriptionCancellationRequest).countBy({ subscription_id: pendingId })).toBe(0);
 
     const concurrent = await createSubscription();
-    const concurrentId = concurrent.body.id as number;
+    const concurrentId = Number(concurrent.body.id);
     await db.getRepository(Subscription).update({ id: concurrentId }, { status: 'active' });
     const concurrentResults = await Promise.all([
       request(server).post(`/api/v1/subscriptions/${concurrentId}/cancellation-requests`).set(auth(customerToken)).send({ reason: 'first' }),
@@ -655,7 +704,18 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
   it('lists and returns only owned subscriptions with filters, pagination, address history, delivery detail, and safe projections', async () => {
     const server = app.getHttpServer();
     const ownActive = await createSubscription();
-    const ownActiveId = ownActive.body.id as number;
+    const ownActiveId = Number(ownActive.body.id);
+    expect(typeof ownActive.body.id).toBe('string');
+    expect(ownActive.body.id).toBe(String(ownActiveId));
+    expect(typeof ownActive.body.customer_id).toBe('string');
+    expect(ownActive.body.customer_id).toBe(String(customer.id));
+    expect(ownActive.body.address).toMatchObject({
+      id: String(address.id),
+      delivery_zone_id: String(address.delivery_zone_id),
+    });
+    expect(typeof ownActive.body.address.id).toBe('string');
+    expect(typeof ownActive.body.address.delivery_zone_id).toBe('string');
+    expect(ownActive.body.address).not.toHaveProperty('delivery_zone');
     await db.getRepository(Subscription).update({ id: ownActiveId }, { status: 'active' });
     const deliveryRepo = db.getRepository(SubscriptionDelivery);
     await deliveryRepo.save([
@@ -671,9 +731,14 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       order_id: null, subscription_id: ownActiveId, amount: '2.50', reason: 'history test',
       recorded_by: admin.id, recorded_at: new Date(),
     });
+    await db.getRepository(SubscriptionCancellationRequest).save({
+      subscription_id: ownActiveId, requested_at: new Date(), reason: 'reviewed history', status: 'rejected',
+      reviewed_by: admin.id, reviewed_at: new Date(),
+    });
     const otherOwned = await request(server).post('/api/v1/subscriptions').set(auth(otherCustomerToken))
       .send({ ...createBody(), address_id: foreignAddress.id }).expect(201);
-    const otherOwnedId = otherOwned.body.id as number;
+    const otherOwnedId = Number(otherOwned.body.id);
+    expect(typeof otherOwned.body.id).toBe('string');
 
     await request(server).get('/api/v1/subscriptions').expect(401);
     await request(server).get('/api/v1/subscriptions').set(auth(adminToken)).expect(403);
@@ -683,12 +748,21 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect(activePage.body.meta).toMatchObject({ page: 1, limit: 1 });
     const allActive = await request(server).get('/api/v1/subscriptions?status=active&limit=100')
       .set(auth(customerToken)).expect(200);
-    expect(allActive.body.data.map(({ id }: { id: number }) => id)).toContain(ownActiveId);
-    expect(allActive.body.data.map(({ id }: { id: number }) => id)).not.toContain(otherOwnedId);
+    expect(allActive.body.data.map(({ id }: { id: string }) => id)).toContain(String(ownActiveId));
+    expect(allActive.body.data.map(({ id }: { id: string }) => id)).not.toContain(String(otherOwnedId));
+    const listedOwn = allActive.body.data.find((row: { id: string }) => row.id === String(ownActiveId));
+    expect(listedOwn.address).toMatchObject({
+      id: String(address.id),
+      delivery_zone_id: String(address.delivery_zone_id),
+    });
+    expect(listedOwn.address).not.toHaveProperty('delivery_zone');
+    expect(typeof listedOwn.id).toBe('string');
+    expect(listedOwn.id).toBe(String(ownActiveId));
+    expect(typeof listedOwn.customer_id).toBe('string');
     const pending = await request(server).get('/api/v1/subscriptions?status=pending_payment&limit=100')
       .set(auth(customerToken)).expect(200);
-    expect(pending.body.data.map(({ id }: { id: number }) => id)).not.toContain(ownActiveId);
-    expect(pending.body.data.map(({ id }: { id: number }) => id)).not.toContain(otherOwnedId);
+    expect(pending.body.data.map(({ id }: { id: string }) => id)).not.toContain(String(ownActiveId));
+    expect(pending.body.data.map(({ id }: { id: string }) => id)).not.toContain(String(otherOwnedId));
     await request(server).get('/api/v1/subscriptions?status=not-a-status').set(auth(customerToken)).expect(422);
     const hugePage = await request(server).get('/api/v1/subscriptions?page=999999999999999999999')
       .set(auth(customerToken)).expect(200);
@@ -701,24 +775,66 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       const detail = await request(server).get(`/api/v1/subscriptions/${ownActiveId}`)
         .set(auth(customerToken)).expect(200);
       expect(detail.body).toMatchObject({
-        id: ownActiveId, customer_id: customer.id, status: 'active',
+        id: String(ownActiveId), customer_id: String(customer.id), status: 'active',
         deliveries_done: 1, deliveries_remaining: 1,
       });
-      expect(detail.body.address).toMatchObject({ id: address.id, city: originalAddress.city, street: originalAddress.street });
+      expect(typeof detail.body.id).toBe('string');
+      expect(typeof detail.body.customer_id).toBe('string');
+      expect(detail.body.address).toMatchObject({
+        id: String(address.id),
+        delivery_zone_id: String(address.delivery_zone_id),
+        city: originalAddress.city,
+        street: originalAddress.street,
+      });
+      expect(typeof detail.body.address.id).toBe('string');
+      expect(typeof detail.body.address.delivery_zone_id).toBe('string');
+      expect(detail.body.address).not.toHaveProperty('delivery_zone');
       expect(detail.body.address.deleted_at).toBeTruthy();
       expect(detail.body.deliveries).toHaveLength(3);
       expect(detail.body.deliveries.map(({ status }: { status: string }) => status)).toEqual(['delivered', 'scheduled', 'cancelled']);
+      for (const delivery of detail.body.deliveries) {
+        expect(typeof delivery.id).toBe('string');
+        expect(typeof delivery.subscription_id).toBe('string');
+        expect(delivery.subscription_id).toBe(String(ownActiveId));
+      }
+      expect(detail.body.cancellation_requests).toHaveLength(1);
+      expect(detail.body.cancellation_requests[0]).toMatchObject({
+        id: expect.any(String),
+        subscription_id: String(ownActiveId),
+        reason: 'reviewed history',
+        status: 'rejected',
+        reviewed_by: String(admin.id),
+      });
+      expect(typeof detail.body.cancellation_requests[0].id).toBe('string');
+      expect(typeof detail.body.cancellation_requests[0].subscription_id).toBe('string');
+      expect(typeof detail.body.cancellation_requests[0].reviewed_by).toBe('string');
       expect(detail.body.payment_transactions).toHaveLength(1);
       expect(detail.body.payment_transactions[0]).toMatchObject({
-        subscription_id: ownActiveId, payment_method_id: electronicMethod.id, amount: 14.6, status: 'succeeded',
+        id: expect.any(String),
+        order_id: null,
+        subscription_id: String(ownActiveId),
+        payment_method_id: String(electronicMethod.id),
+        amount: 14.6,
+        status: 'succeeded',
       });
+      expect(typeof detail.body.payment_transactions[0].id).toBe('string');
+      expect(detail.body.payment_transactions[0].order_id).toBeNull();
       expect(detail.body.payment_transactions[0]).not.toHaveProperty('customer_id');
       expect(detail.body.payment_transactions[0]).not.toHaveProperty('signature');
       expect(detail.body.refunds).toHaveLength(1);
-      expect(detail.body.refunds[0]).toMatchObject({ subscription_id: ownActiveId, amount: 2.5, reason: 'history test' });
+      expect(detail.body.refunds[0]).toMatchObject({
+        id: expect.any(String),
+        order_id: null,
+        subscription_id: String(ownActiveId),
+        amount: 2.5,
+        reason: 'history test',
+        recorded_by: String(admin.id),
+      });
+      expect(typeof detail.body.refunds[0].id).toBe('string');
+      expect(detail.body.refunds[0].order_id).toBeNull();
       expect(detail.body.refunds[0]).not.toHaveProperty('customer_id');
       expect(detail.body.plan).not.toHaveProperty('allows_shipping');
-      for (const body of [detail.body, detail.body.address, detail.body.plan, ...detail.body.deliveries, ...detail.body.payment_transactions, ...detail.body.refunds]) {
+      for (const body of [detail.body, detail.body.address, detail.body.plan, ...detail.body.deliveries, ...detail.body.cancellation_requests, ...detail.body.payment_transactions, ...detail.body.refunds]) {
         expect(body).not.toHaveProperty('password_hash');
         expect(body).not.toHaveProperty('refresh_token_hash');
         expect(body).not.toHaveProperty('otp_hash');
@@ -734,7 +850,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
   it('lists and updates subscription deliveries with permissions, transitions, completion, concurrency, and audit rollback', async () => {
     const server = app.getHttpServer();
     const byDate = await createSubscription();
-    const byDateId = byDate.body.id as number;
+    const byDateId = Number(byDate.body.id);
     await db.getRepository(Subscription).update({ id: byDateId }, { status: 'active' });
     const deliveryRepo = db.getRepository(SubscriptionDelivery);
     const orderedDeliveries = await deliveryRepo.save([
@@ -755,6 +871,13 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .set(auth(adminToken)).query({ subscription_id: byDateId, date_from: '2028-07-01', date_to: '2028-07-14', page: 1, limit: 2 }).expect(200);
     expect(listed.body.data.map(({ delivery_date }: { delivery_date: string }) => delivery_date)).toEqual(['2028-07-01', '2028-07-08']);
     expect(listed.body.meta).toMatchObject({ page: 1, limit: 2, total: 3, total_pages: 2 });
+    const listedFirst = listed.body.data[0] as { id: unknown; subscription_id: unknown };
+    expect(typeof listedFirst.id).toBe('string');
+    expect(typeof listedFirst.subscription_id).toBe('string');
+    expect(listedFirst.id).toBe(String(orderedDeliveries[1].id));
+    expect(listedFirst.subscription_id).toBe(String(byDateId));
+    expect(listed.body.data.every((row: { id: unknown; subscription_id: unknown }) =>
+      typeof row.id === 'string' && typeof row.subscription_id === 'string')).toBe(true);
     await request(server).get('/api/v1/admin/subscription-deliveries').set(auth(adminToken))
       .query({ status: 'invalid' }).expect(422);
     await request(server).get('/api/v1/admin/subscription-deliveries').set(auth(adminToken))
@@ -772,6 +895,10 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const preparing = await request(server).patch(`/api/v1/admin/subscription-deliveries/${orderedDeliveries[1].id}`)
       .set(auth(adminToken)).send({ status: 'preparing' }).expect(200);
     expect(preparing.body.status).toBe('preparing');
+    expect(typeof preparing.body.id).toBe('string');
+    expect(typeof preparing.body.subscription_id).toBe('string');
+    expect(preparing.body.id).toBe(String(orderedDeliveries[1].id));
+    expect(preparing.body.subscription_id).toBe(String(byDateId));
     await request(server).patch(`/api/v1/admin/subscription-deliveries/${orderedDeliveries[1].id}`)
       .set(auth(adminToken)).send({ status: 'delivered' }).expect(200);
     await request(server).patch(`/api/v1/admin/subscription-deliveries/${orderedDeliveries[1].id}`)
@@ -779,7 +906,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: byDateId })).status).toBe('active');
 
     const allDelivered = await createSubscription();
-    const allDeliveredId = allDelivered.body.id as number;
+    const allDeliveredId = Number(allDelivered.body.id);
     await db.getRepository(Subscription).update({ id: allDeliveredId }, { status: 'active' });
     const oneDelivered = await deliveryRepo.save({ subscription_id: allDeliveredId, delivery_date: '2028-08-01', status: 'preparing' });
     await request(server).patch(`/api/v1/admin/subscription-deliveries/${oneDelivered.id}`)
@@ -787,7 +914,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: allDeliveredId })).status).toBe('completed');
 
     const mixed = await createSubscription();
-    const mixedId = mixed.body.id as number;
+    const mixedId = Number(mixed.body.id);
     await db.getRepository(Subscription).update({ id: mixedId }, { status: 'active' });
     const mixedRows = await deliveryRepo.save([
       { subscription_id: mixedId, delivery_date: '2028-09-01', status: 'delivered' },
@@ -799,7 +926,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: mixedId })).status).toBe('completed');
 
     const allCancelled = await createSubscription();
-    const allCancelledId = allCancelled.body.id as number;
+    const allCancelledId = Number(allCancelled.body.id);
     await db.getRepository(Subscription).update({ id: allCancelledId }, { status: 'active' });
     const cancelledRows = await deliveryRepo.save([
       { subscription_id: allCancelledId, delivery_date: '2028-10-01', status: 'scheduled' },
@@ -812,7 +939,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: allCancelledId })).status).toBe('active');
 
     const concurrent = await createSubscription();
-    const concurrentId = concurrent.body.id as number;
+    const concurrentId = Number(concurrent.body.id);
     await db.getRepository(Subscription).update({ id: concurrentId }, { status: 'active' });
     const concurrentRow = await deliveryRepo.save({ subscription_id: concurrentId, delivery_date: '2028-11-01', status: 'scheduled' });
     const race = await Promise.all([
@@ -824,7 +951,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: concurrentId })).status).toBe('active');
 
     const rollback = await createSubscription();
-    const rollbackId = rollback.body.id as number;
+    const rollbackId = Number(rollback.body.id);
     await db.getRepository(Subscription).update({ id: rollbackId }, { status: 'active' });
     const rollbackRow = await deliveryRepo.save({ subscription_id: rollbackId, delivery_date: '2028-12-01', status: 'scheduled' });
     const triggerSuffix = suffix.replaceAll('-', '');
@@ -853,11 +980,11 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     await grant('subscriptions.update_delivery_status');
 
     const approvedSubscription = await createSubscription();
-    const approvedId = approvedSubscription.body.id as number;
+    const approvedId = Number(approvedSubscription.body.id);
     await db.getRepository(Subscription).update({ id: approvedId }, { status: 'active' });
     const requestResponse = await request(server).post(`/api/v1/subscriptions/${approvedId}/cancellation-requests`)
       .set(auth(customerToken)).send({ reason: 'Please cancel.' }).expect(201);
-    const cancellationId = requestResponse.body.id as number;
+    const cancellationId = Number(requestResponse.body.id);
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: approvedId, payment_method_id: electronicMethod.id,
       gateway_reference: `review-cancel-${suffix}`, amount: '14.60', status: 'succeeded', failure_reason: null,
@@ -871,7 +998,16 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
     const pendingList = await request(server).get('/api/v1/admin/subscription-cancellation-requests')
       .set(auth(adminToken)).query({ status: 'pending', page: 1, limit: 10 }).expect(200);
-    expect(pendingList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: cancellationId, status: 'pending' })]));
+    expect(pendingList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({
+      id: String(cancellationId),
+      subscription_id: String(approvedId),
+      status: 'pending',
+      reviewed_by: null,
+    })]));
+    const pendingRow = pendingList.body.data.find((row: { id: string }) => row.id === String(cancellationId));
+    expect(typeof pendingRow.id).toBe('string');
+    expect(typeof pendingRow.subscription_id).toBe('string');
+    expect(pendingRow.reviewed_by).toBeNull();
     await request(server).get('/api/v1/admin/subscription-cancellation-requests').set(auth(adminToken))
       .query({ status: 'invalid' }).expect(422);
 
@@ -887,7 +1023,15 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .set(auth(adminToken)).send({ amount: 14.61, reason: 'Refund' }).expect(409);
     const approved = await request(server).post(`/api/v1/admin/subscription-cancellation-requests/${cancellationId}/approve`)
       .set(auth(adminToken)).send({ amount: 2.5, reason: 'Customer request' }).expect(200);
-    expect(approved.body).toMatchObject({ id: cancellationId, status: 'approved', reviewed_by: admin.id });
+    expect(approved.body).toMatchObject({
+      id: String(cancellationId),
+      subscription_id: String(approvedId),
+      status: 'approved',
+      reviewed_by: String(admin.id),
+    });
+    expect(typeof approved.body.id).toBe('string');
+    expect(typeof approved.body.subscription_id).toBe('string');
+    expect(typeof approved.body.reviewed_by).toBe('string');
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: approvedId })).status).toBe('cancelled');
     expect((await deliveryRepo.findBy({ subscription_id: approvedId })).sort((a, b) => a.delivery_date.localeCompare(b.delivery_date)).map(({ status }) => status))
       .toEqual(['cancelled', 'preparing', 'delivered']);
@@ -897,29 +1041,40 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .set(auth(adminToken)).expect(409);
 
     const rejectedSubscription = await createSubscription();
-    const rejectedId = rejectedSubscription.body.id as number;
+    const rejectedId = Number(rejectedSubscription.body.id);
     await db.getRepository(Subscription).update({ id: rejectedId }, { status: 'active' });
     const pendingRejected = await request(server).post(`/api/v1/subscriptions/${rejectedId}/cancellation-requests`)
       .set(auth(customerToken)).send({}).expect(201);
-    await request(server).post(`/api/v1/admin/subscription-cancellation-requests/${pendingRejected.body.id}/reject`)
+    const pendingRejectedId = Number(pendingRejected.body.id);
+    const rejected = await request(server).post(`/api/v1/admin/subscription-cancellation-requests/${pendingRejectedId}/reject`)
       .set(auth(adminToken)).expect(200);
+    expect(rejected.body).toMatchObject({
+      id: String(pendingRejectedId),
+      subscription_id: String(rejectedId),
+      status: 'rejected',
+      reviewed_by: String(admin.id),
+    });
+    expect(typeof rejected.body.id).toBe('string');
+    expect(typeof rejected.body.subscription_id).toBe('string');
+    expect(typeof rejected.body.reviewed_by).toBe('string');
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: rejectedId })).status).toBe('active');
-    expect((await db.getRepository(SubscriptionCancellationRequest).findOneByOrFail({ id: pendingRejected.body.id })).status).toBe('rejected');
+    expect((await db.getRepository(SubscriptionCancellationRequest).findOneByOrFail({ id: pendingRejectedId })).status).toBe('rejected');
 
     const concurrentSubscription = await createSubscription();
-    const concurrentId = concurrentSubscription.body.id as number;
+    const concurrentId = Number(concurrentSubscription.body.id);
     await db.getRepository(Subscription).update({ id: concurrentId }, { status: 'active' });
     const concurrentRequest = await request(server).post(`/api/v1/subscriptions/${concurrentId}/cancellation-requests`)
       .set(auth(customerToken)).send({ reason: 'race' }).expect(201);
+    const concurrentRequestId = Number(concurrentRequest.body.id);
     const reviewRace = await Promise.all([
-      request(server).post(`/api/v1/admin/subscription-cancellation-requests/${concurrentRequest.body.id}/reject`).set(auth(adminToken)),
-      request(server).post(`/api/v1/admin/subscription-cancellation-requests/${concurrentRequest.body.id}/reject`).set(auth(adminToken)),
+      request(server).post(`/api/v1/admin/subscription-cancellation-requests/${concurrentRequestId}/reject`).set(auth(adminToken)),
+      request(server).post(`/api/v1/admin/subscription-cancellation-requests/${concurrentRequestId}/reject`).set(auth(adminToken)),
     ]);
     expect(reviewRace.map(({ status }) => status).sort((a, b) => a - b)).toEqual([200, 409]);
-    expect(await db.getRepository(SubscriptionCancellationRequest).countBy({ id: concurrentRequest.body.id })).toBe(1);
+    expect(await db.getRepository(SubscriptionCancellationRequest).countBy({ id: concurrentRequestId })).toBe(1);
 
     const refundSubscription = await createSubscription();
-    const refundId = refundSubscription.body.id as number;
+    const refundId = Number(refundSubscription.body.id);
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: refundId, payment_method_id: electronicMethod.id,
       gateway_reference: `manual-refund-${suffix}`, amount: '14.60', status: 'succeeded', failure_reason: null,
@@ -930,7 +1085,18 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .send({ amount: 0, reason: 'bad amount' }).expect(422);
     const partialRefund = await request(server).post(`/api/v1/admin/subscriptions/${refundId}/refunds`).set(auth(adminToken))
       .send({ amount: 10, reason: 'partial' }).expect(201);
-    expect(partialRefund.body).toMatchObject({ subscription_id: refundId, amount: 10, reason: 'partial', recorded_by: admin.id });
+    expect(partialRefund.body).toMatchObject({
+      id: expect.any(String),
+      order_id: null,
+      subscription_id: String(refundId),
+      amount: 10,
+      reason: 'partial',
+      recorded_by: String(admin.id),
+    });
+    expect(typeof partialRefund.body.id).toBe('string');
+    expect(partialRefund.body.order_id).toBeNull();
+    expect(typeof partialRefund.body.subscription_id).toBe('string');
+    expect(typeof partialRefund.body.recorded_by).toBe('string');
     await request(server).post(`/api/v1/admin/subscriptions/${refundId}/refunds`).set(auth(adminToken))
       .send({ amount: 4.61, reason: 'too much after prior refund' }).expect(409);
     await request(server).post(`/api/v1/admin/subscriptions/${refundId}/refunds`).set(auth(adminToken))
@@ -939,7 +1105,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .send({ amount: 0.01, reason: 'over captured total' }).expect(409);
 
     const refundRace = await createSubscription();
-    const refundRaceId = refundRace.body.id as number;
+    const refundRaceId = Number(refundRace.body.id);
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: refundRaceId, payment_method_id: electronicMethod.id,
       gateway_reference: `refund-race-${suffix}`, amount: '14.60', status: 'succeeded', failure_reason: null,
@@ -952,7 +1118,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect(await db.getRepository(Refund).countBy({ subscription_id: refundRaceId })).toBe(1);
 
     const rollbackSubscription = await createSubscription();
-    const rollbackId = rollbackSubscription.body.id as number;
+    const rollbackId = Number(rollbackSubscription.body.id);
     await db.getRepository(Subscription).update({ id: rollbackId }, { status: 'active' });
     const rollbackRequest = await request(server).post(`/api/v1/subscriptions/${rollbackId}/cancellation-requests`)
       .set(auth(customerToken)).send({ reason: 'rollback' }).expect(201);
@@ -966,10 +1132,11 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const functionName = `fail_cancel_audit_fn_${triggerSuffix}`;
     await db.query(`CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.entity_type = 'refund' THEN RAISE EXCEPTION 'test cancellation audit failure'; END IF; RETURN NEW; END; $$`);
     await db.query(`CREATE TRIGGER "${triggerName}" BEFORE INSERT ON "activity_logs" FOR EACH ROW EXECUTE FUNCTION "${functionName}"()`);
+    const rollbackRequestId = Number(rollbackRequest.body.id);
     try {
-      await request(server).post(`/api/v1/admin/subscription-cancellation-requests/${rollbackRequest.body.id}/approve`)
+      await request(server).post(`/api/v1/admin/subscription-cancellation-requests/${rollbackRequestId}/approve`)
         .set(auth(adminToken)).send({ amount: 2, reason: 'rollback' }).expect(500);
-      expect((await db.getRepository(SubscriptionCancellationRequest).findOneByOrFail({ id: rollbackRequest.body.id })).status).toBe('pending');
+      expect((await db.getRepository(SubscriptionCancellationRequest).findOneByOrFail({ id: rollbackRequestId })).status).toBe('pending');
       expect((await db.getRepository(Subscription).findOneByOrFail({ id: rollbackId })).status).toBe('active');
       expect(await db.getRepository(Refund).countBy({ subscription_id: rollbackId })).toBe(0);
       expect((await deliveryRepo.findOneByOrFail({ id: rollbackDelivery.id })).status).toBe('scheduled');
@@ -989,11 +1156,11 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     await grant('subscriptions.view');
 
     const own = await createSubscription();
-    const ownId = own.body.id as number;
+    const ownId = Number(own.body.id);
     await db.getRepository(Subscription).update({ id: ownId }, { status: 'active' });
     const otherOwn = await request(server).post('/api/v1/subscriptions').set(auth(otherCustomerToken))
       .send({ ...createBody(), address_id: foreignAddress.id }).expect(201);
-    const otherId = otherOwn.body.id as number;
+    const otherId = Number(otherOwn.body.id);
     const currentSubscription = await db.getRepository(Subscription).findOneByOrFail({ id: ownId });
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: ownId, payment_method_id: electronicMethod.id,
@@ -1014,14 +1181,16 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
     const list = await request(server).get('/api/v1/admin/subscriptions')
       .set(auth(adminToken)).query({ customer_id: customer.id, plan_id: plan.id, grandma_id: grandma.id, limit: 100 }).expect(200);
-    expect(list.body.data.map(({ id }: { id: number }) => id)).toContain(ownId);
-    expect(list.body.data.map(({ id }: { id: number }) => id)).not.toContain(otherId);
-    expect(list.body.data.find(({ id }: { id: number }) => id === ownId).plan.box.category).toHaveProperty('allows_shipping', true);
-    expect(list.body.data.find(({ id }: { id: number }) => id === ownId)).not.toHaveProperty('deliveries');
+    expect(list.body.data.map(({ id }: { id: string }) => id)).toContain(String(ownId));
+    expect(list.body.data.map(({ id }: { id: string }) => id)).not.toContain(String(otherId));
+    expect(list.body.data.find(({ id }: { id: string }) => id === String(ownId)).plan.box.category).toHaveProperty('allows_shipping', true);
+    expect(list.body.data.find(({ id }: { id: string }) => id === String(ownId))).not.toHaveProperty('deliveries');
+    expect(typeof list.body.data.find(({ id }: { id: string }) => id === String(ownId)).id).toBe('string');
+    expect(typeof list.body.data.find(({ id }: { id: string }) => id === String(ownId)).customer_id).toBe('string');
     const byStatus = await request(server).get('/api/v1/admin/subscriptions').set(auth(adminToken))
       .query({ customer_id: customer.id, status: 'active', limit: 100 }).expect(200);
-    expect(byStatus.body.data.map(({ id }: { id: number }) => id)).toContain(ownId);
-    expect(byStatus.body.data.map(({ id }: { id: number }) => id)).not.toContain(otherId);
+    expect(byStatus.body.data.map(({ id }: { id: string }) => id)).toContain(String(ownId));
+    expect(byStatus.body.data.map(({ id }: { id: string }) => id)).not.toContain(String(otherId));
     const noMatches = await request(server).get('/api/v1/admin/subscriptions').set(auth(adminToken))
       .query({ plan_id: 2147483647, grandma_id: 2147483647 }).expect(200);
     expect(noMatches.body.data).toEqual([]);
@@ -1033,18 +1202,56 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect(hugePage.body.meta.page).toBeGreaterThan(1);
 
     const detail = await request(server).get(`/api/v1/admin/subscriptions/${ownId}`).set(auth(adminToken)).expect(200);
-    expect(detail.body).toMatchObject({ id: ownId, customer_id: customer.id, status: 'active' });
+    expect(detail.body).toMatchObject({ id: String(ownId), customer_id: String(customer.id), status: 'active' });
+    expect(typeof detail.body.id).toBe('string');
+    expect(typeof detail.body.customer_id).toBe('string');
+    expect(detail.body.address).toMatchObject({
+      id: String(address.id),
+      delivery_zone_id: String(address.delivery_zone_id),
+    });
+    expect(typeof detail.body.address.id).toBe('string');
+    expect(typeof detail.body.address.delivery_zone_id).toBe('string');
+    expect(detail.body.address).not.toHaveProperty('delivery_zone');
     expect(detail.body.plan.box.category).toHaveProperty('allows_shipping', true);
     expect(detail.body.deliveries_done).toBe(1);
     expect(detail.body.deliveries_remaining).toBe(1);
     expect(detail.body.deliveries).toHaveLength(2);
-    expect(detail.body.cancellation_requests).toEqual([expect.objectContaining({ reason: 'admin detail request', status: 'pending' })]);
+    for (const delivery of detail.body.deliveries) {
+      expect(typeof delivery.id).toBe('string');
+      expect(typeof delivery.subscription_id).toBe('string');
+      expect(delivery.subscription_id).toBe(String(ownId));
+    }
+    expect(detail.body.cancellation_requests).toEqual([expect.objectContaining({
+      id: expect.any(String),
+      subscription_id: String(ownId),
+      reason: 'admin detail request',
+      status: 'pending',
+      reviewed_by: null,
+    })]);
+    expect(typeof detail.body.cancellation_requests[0].id).toBe('string');
+    expect(typeof detail.body.cancellation_requests[0].subscription_id).toBe('string');
+    expect(detail.body.cancellation_requests[0].reviewed_by).toBeNull();
     expect(detail.body.payment_transactions).toEqual([expect.objectContaining({
-      subscription_id: ownId, payment_method_id: electronicMethod.id, amount: 14.6, status: 'succeeded',
+      id: expect.any(String),
+      order_id: null,
+      subscription_id: String(ownId),
+      payment_method_id: String(electronicMethod.id),
+      amount: 14.6,
+      status: 'succeeded',
     })]);
+    expect(typeof detail.body.payment_transactions[0].id).toBe('string');
+    expect(detail.body.payment_transactions[0].order_id).toBeNull();
     expect(detail.body.refunds).toEqual([expect.objectContaining({
-      subscription_id: ownId, amount: 1.25, reason: 'admin detail refund', recorded_by: admin.id,
+      id: expect.any(String),
+      order_id: null,
+      subscription_id: String(ownId),
+      amount: 1.25,
+      reason: 'admin detail refund',
+      recorded_by: String(admin.id),
     })]);
+    expect(typeof detail.body.refunds[0].id).toBe('string');
+    expect(detail.body.refunds[0].order_id).toBeNull();
+    expect(typeof detail.body.refunds[0].recorded_by).toBe('string');
     for (const body of [detail.body, detail.body.address, detail.body.plan, detail.body.customer,
       ...detail.body.deliveries, ...detail.body.cancellation_requests, ...detail.body.payment_transactions, ...detail.body.refunds]) {
       if (!body) continue;
@@ -1062,7 +1269,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
   it('activates only on successful payment and creates weekly deliveries once inside the transaction', async () => {
     const created = await createSubscription();
-    const id = created.body.id as number;
+    const id = Number(created.body.id);
     const activation = app.get(SubscriptionActivationService);
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: id, payment_method_id: electronicMethod.id,
@@ -1092,7 +1299,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       deliveries_count: 4, availability_status: 'active',
     });
     const created = await createSubscription({ plan_id: seasonalPlan.id, start_date: '2028-01-31' });
-    const id = created.body.id as number;
+    const id = Number(created.body.id);
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: id, payment_method_id: electronicMethod.id,
       gateway_reference: `seasonal-activation-${suffix}`, amount: '14.60', status: 'succeeded', failure_reason: null,
@@ -1110,7 +1317,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
   it('cancels successful payments at the exact deadline and never reactivates cancelled rows', async () => {
     const activation = app.get(SubscriptionActivationService);
     const deadlineCase = await createSubscription();
-    const deadlineId = deadlineCase.body.id as number;
+    const deadlineId = Number(deadlineCase.body.id);
     const exactDeadline = new Date(Date.now() - 10);
     await db.getRepository(Subscription).update({ id: deadlineId }, { payment_deadline: exactDeadline });
     await db.getRepository(PaymentTransaction).save({
@@ -1122,7 +1329,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect(await db.getRepository(SubscriptionDelivery).countBy({ subscription_id: deadlineId })).toBe(0);
 
     const cancelled = await createSubscription();
-    const cancelledId = cancelled.body.id as number;
+    const cancelledId = Number(cancelled.body.id);
     await db.getRepository(Subscription).update({ id: cancelledId }, { status: 'cancelled' });
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: cancelledId, payment_method_id: electronicMethod.id,
@@ -1135,7 +1342,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
   it('rolls back subscription activation if a delivery insert fails', async () => {
     const created = await createSubscription();
-    const id = created.body.id as number;
+    const id = Number(created.body.id);
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: id, payment_method_id: electronicMethod.id,
       gateway_reference: `activation-rollback-${suffix}`, amount: '14.60', status: 'succeeded', failure_reason: null,
@@ -1158,7 +1365,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
   it('serializes activation against concurrent expiry for a successfully paid subscription', async () => {
     const created = await createSubscription();
-    const id = created.body.id as number;
+    const id = Number(created.body.id);
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: id, payment_method_id: electronicMethod.id,
       gateway_reference: `activation-expiry-race-${suffix}`, amount: '14.60', status: 'succeeded', failure_reason: null,
@@ -1179,7 +1386,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const activation = app.get(SubscriptionActivationService);
     const expiry = app.get(SubscriptionExpiryService);
     const activationCase = await createSubscription();
-    const activationId = activationCase.body.id as number;
+    const activationId = Number(activationCase.body.id);
     const activationDeadline = new Date(Date.now() + 2_000);
     await db.getRepository(Subscription).update({ id: activationId }, { payment_deadline: activationDeadline });
     await db.getRepository(PaymentTransaction).save({
@@ -1210,7 +1417,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect(await db.getRepository(SubscriptionDelivery).countBy({ subscription_id: activationId })).toBe(0);
 
     const expiryCase = await createSubscription();
-    const expiryId = expiryCase.body.id as number;
+    const expiryId = Number(expiryCase.body.id);
     const expiryDeadline = new Date(Date.now() + 2_000);
     await db.getRepository(Subscription).update({ id: expiryId }, { payment_deadline: expiryDeadline });
     const expiryLock = db.createQueryRunner();
@@ -1238,7 +1445,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
   it('expires at the deadline, preserves paid rows, and serializes concurrent expiry attempts', async () => {
     const expiry = app.get(SubscriptionExpiryService);
     const boundary = await createSubscription();
-    const boundaryId = boundary.body.id as number;
+    const boundaryId = Number(boundary.body.id);
     const exactDeadline = boundary.body.payment_deadline as string;
     expect(await expiry.expire(boundaryId, new Date(new Date(exactDeadline).getTime() - 1))).toBe(false);
     expect(await expiry.expire(boundaryId, new Date(exactDeadline))).toBe(true);
@@ -1246,7 +1453,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: boundaryId })).status).toBe('cancelled');
 
     const paid = await createSubscription();
-    const paidId = paid.body.id as number;
+    const paidId = Number(paid.body.id);
     await db.getRepository(Subscription).update({ id: paidId }, { payment_deadline: new Date(Date.now() - 1_000) });
     await db.getRepository(PaymentTransaction).save({
       order_id: null, subscription_id: paidId, payment_method_id: electronicMethod.id,
@@ -1256,7 +1463,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: paidId })).status).toBe('pending_payment');
 
     const concurrent = await createSubscription();
-    const concurrentId = concurrent.body.id as number;
+    const concurrentId = Number(concurrent.body.id);
     await db.getRepository(Subscription).update({ id: concurrentId }, { payment_deadline: new Date(Date.now() - 1_000) });
     const results = await Promise.all([expiry.expire(concurrentId), expiry.expire(concurrentId)]);
     expect(results.filter(Boolean)).toHaveLength(1);
@@ -1266,7 +1473,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
   it('runs an immediate expiry job through the real BullMQ worker', async () => {
     const created = await createSubscription();
-    const id = created.body.id as number;
+    const id = Number(created.body.id);
     const deadline = new Date(Date.now() - 1_000);
     await db.getRepository(Subscription).update({ id }, { payment_deadline: deadline });
 
@@ -1289,7 +1496,7 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
   it('waits for payment success holding the subscription lock and preserves the active state', async () => {
     const created = await createSubscription();
-    const id = created.body.id as number;
+    const id = Number(created.body.id);
     await db.getRepository(Subscription).update({ id }, { payment_deadline: new Date(Date.now() - 1_000) });
 
     const paymentWriter = db.createQueryRunner();

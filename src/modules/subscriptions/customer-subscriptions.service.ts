@@ -87,10 +87,20 @@ export class CustomerSubscriptionsService {
       deliveries_done: deliveries.filter((delivery) => delivery.status === 'delivered').length,
       deliveries_remaining: deliveries.filter((delivery) => delivery.status === 'scheduled' || delivery.status === 'preparing').length,
       deliveries: deliveries.map(({ id: deliveryId, subscription_id, delivery_date, status, updated_at }) => ({
-        id: deliveryId, subscription_id, delivery_date, status, updated_at,
+        id: String(deliveryId),
+        subscription_id: String(subscription_id),
+        delivery_date,
+        status,
+        updated_at,
       })),
       cancellation_requests: cancellationRequests.map(({ id: requestId, subscription_id, requested_at, reason, status, reviewed_by, reviewed_at }) => ({
-        id: requestId, subscription_id, requested_at, reason, status, reviewed_by, reviewed_at,
+        id: String(requestId),
+        subscription_id: String(subscription_id),
+        requested_at,
+        reason,
+        status,
+        reviewed_by: reviewed_by == null ? null : String(reviewed_by),
+        reviewed_at,
       })),
     };
   }
@@ -98,12 +108,12 @@ export class CustomerSubscriptionsService {
   async view(subscription: Subscription, admin = false) {
     const address = subscription.address;
     return {
-      id: subscription.id, plan: admin
+      id: String(subscription.id), plan: admin
         ? await this.plans.get(subscription.plan_id, false)
         : await this.plans.getForSubscription(subscription.plan_id),
-      customer_id: subscription.customer_id,
+      customer_id: String(subscription.customer_id),
       address: {
-        id: address.id, delivery_zone_id: address.delivery_zone_id, city: address.city,
+        id: String(address.id), delivery_zone_id: String(address.delivery_zone_id), city: address.city,
         street: address.street, access_details: address.access_details, phone: address.phone,
         is_default: address.is_default, created_at: address.created_at, updated_at: address.updated_at,
         deleted_at: address.deleted_at,
@@ -142,8 +152,13 @@ export class CustomerSubscriptionsService {
         reviewed_at: null,
       }));
       return {
-        id: saved.id, subscription_id: saved.subscription_id, requested_at: saved.requested_at,
-        reason: saved.reason, status: saved.status, reviewed_by: saved.reviewed_by, reviewed_at: saved.reviewed_at,
+        id: String(saved.id),
+        subscription_id: String(saved.subscription_id),
+        requested_at: saved.requested_at,
+        reason: saved.reason,
+        status: saved.status,
+        reviewed_by: saved.reviewed_by == null ? null : String(saved.reviewed_by),
+        reviewed_at: saved.reviewed_at,
       };
     });
   }
@@ -199,10 +214,10 @@ export class CustomerSubscriptionsService {
 
     const { subscription, address, paymentMethod } = result;
     return {
-      id: subscription.id, plan: await this.plans.getForSubscription(subscription.plan_id),
-      customer_id: subscription.customer_id,
+      id: String(subscription.id), plan: await this.plans.getForSubscription(subscription.plan_id),
+      customer_id: String(subscription.customer_id),
       address: {
-        id: address.id, delivery_zone_id: address.delivery_zone_id, city: address.city,
+        id: String(address.id), delivery_zone_id: String(address.delivery_zone_id), city: address.city,
         street: address.street, access_details: address.access_details, phone: address.phone,
         is_default: address.is_default, created_at: address.created_at, updated_at: address.updated_at,
       },

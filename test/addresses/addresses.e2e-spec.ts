@@ -130,6 +130,11 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
     }
     const first = (await request(app.getHttpServer()).get('/api/v1/me/addresses')
       .auth(token, { type: 'bearer' }).expect(200)).body[0];
+    expect(typeof first.id).toBe('string');
+    expect(typeof first.delivery_zone_id).toBe('string');
+    expect(first.delivery_zone_id).toBe(String(zone.id));
+    expect(typeof first.delivery_zone.id).toBe('string');
+    expect(first.delivery_zone.id).toBe(String(zone.id));
 
     await request(app.getHttpServer()).delete(`/api/v1/me/addresses/${first.id}`)
       .auth(token, { type: 'bearer' }).expect(204);
@@ -157,11 +162,24 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       .auth(token, { type: 'bearer' }).send(addressInput('افتراضي ثان', true)).expect(201);
 
     expect(second.body.is_default).toBe(true);
+    expect(typeof first.body.id).toBe('string');
+    expect(typeof first.body.delivery_zone_id).toBe('string');
+    expect(first.body.delivery_zone_id).toBe(String(zone.id));
+    expect(typeof first.body.delivery_zone.id).toBe('string');
+    expect(first.body.delivery_zone.id).toBe(String(zone.id));
+    expect(typeof second.body.id).toBe('string');
+    expect(typeof second.body.delivery_zone_id).toBe('string');
     const rows = await db.getRepository(Address).find({
       where: { user_id: customer.id },
     });
     expect(rows.filter((row) => row.deleted_at === null && row.is_default)).toHaveLength(1);
-    expect(rows.find((row) => row.id === first.body.id)?.is_default).toBe(false);
+    expect(rows.find((row) => String(row.id) === first.body.id)?.is_default).toBe(false);
+    const fetched = await request(app.getHttpServer()).get(`/api/v1/me/addresses/${second.body.id}`)
+      .auth(token, { type: 'bearer' }).expect(200);
+    expect(fetched.body.id).toBe(second.body.id);
+    expect(typeof fetched.body.id).toBe('string');
+    expect(typeof fetched.body.delivery_zone_id).toBe('string');
+    expect(fetched.body.delivery_zone.id).toBe(String(zone.id));
   });
 
   it('serializes concurrent creates so active rows never exceed five', async () => {

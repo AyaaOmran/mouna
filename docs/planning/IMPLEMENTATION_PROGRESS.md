@@ -1,5 +1,41 @@
 # Implementation progress
 
+## 2026-12-05 — Subscriptions: stringify admin cancellation and delivery response Id fields
+
+- Authority: `docs/api/swagger.yaml` `Id` / `SubscriptionCancellationRequest` / `SubscriptionDelivery`; Remaining Admin APIs response-ID audit; `docs/features/subscriptions.md` §8.
+- Scope: null-safe string serialization for admin cancellation-request `id`/`subscription_id`/`reviewed_by` and admin delivery `id`/`subscription_id` in local `response()` mappers. No Swagger, entity, migration, request DTO, CustomerSubscriptionsService, Dashboard, Reports, Super Admin, or shared mapper changes.
+- Contract/schema: none (runtime alignment to existing Swagger `Id` strings).
+- Shared docs: this progress entry; feature progress note.
+- Verification: no dedicated unit specs for these two services; `$env:NODE_ENV='test'; $env:DB_DATABASE='mouna_test'; $env:MONAT_REQUIRE_DB='1'; npm.cmd run test:e2e -- test/subscription-creation.e2e-spec.ts` — 19/19 passed; `npm.cmd run build` — exited 0; `npm.cmd run lint` — exited 0 (existing warnings only); `git diff --check` — clean.
+- Remaining: real payment provider; Subscriptions stays In Progress.
+
+## 2026-12-05 — Subscriptions: stringify customer subscription response Id fields
+
+- Authority: `docs/api/swagger.yaml` `Id` / `Subscription` / `SubscriptionDelivery` / `SubscriptionCancellationRequest`; `docs/features/subscriptions.md` §8.
+- Scope: null-safe string serialization for subscription `id`/`customer_id`, delivery ids, and cancellation-request ids (including nullable `reviewed_by`) in `CustomerSubscriptionsService` `view`/`create`/`detailView`/`requestCancellation`. Shared admin list/detail paths inherit the same mapping. No Swagger, entity, migration, request DTO, or Catalog/Address/PaymentMethod/PaymentTransaction/Refund mapper changes.
+- Contract/schema: none (runtime alignment to existing Swagger `Id` strings).
+- Shared docs: this progress entry; feature progress note.
+- Verification: `$env:NODE_ENV='test'; $env:DB_DATABASE='mouna_test'; $env:MONAT_REQUIRE_DB='1'; npm.cmd run test:e2e -- test/subscription-creation.e2e-spec.ts` — 19/19 passed; `npm.cmd run build` — exited 0; `npm.cmd run lint` — exited 0 (existing warnings only); `git diff --check` — clean. No dedicated `customer-subscriptions.service` unit file; plan unit suite unchanged.
+- Remaining: real payment provider; Subscriptions stays In Progress.
+
+## 2026-12-05 — Payments: stringify response Id fields
+
+- Authority: `docs/api/swagger.yaml` `Id` / `PaymentTransaction` / `Refund`; payments feature §8.
+- Scope: null-safe string serialization for PaymentTransaction and Refund Id fields in `PaymentStatusService` and admin subscription refund responses. No Swagger, entity, migration, request DTO, or Order/PaymentMethod mapper changes.
+- Contract/schema: none (runtime alignment to existing Swagger `Id` strings).
+- Verification: `npx vitest run test/payments-database.integration.spec.ts src/modules/payments` — 36/36 passed; `npm run test:e2e -- test/subscription-creation.e2e-spec.ts` — 19/19 passed; `npm run build` — exited 0; `npm run lint` — exited 0 (existing warnings only); `git diff --check` — clean.
+- Remaining: live gateway vendor and reconciliation still open; Payments stays In Progress.
+
+## 2026-12-05 — Random WhatsApp OTP codes
+
+- Updated registration, password reset, and phone-change flows so `SMS_PROVIDER=mock` uses configured `OTP_DEMO_CODE` (or a random 6-digit code when unconfigured). Non-mock providers generate a random 6-digit code. A `mock` fallback after UltraMsg delivery now updates the challenge hash to `OTP_DEMO_CODE` when configured.
+- Verification: `npm.cmd run build` exited 0; unit tests passed 65/65 across 13 files; auth and account E2E passed 28 tests with 1 skipped. SMS fallback/switching implementation was not modified.
+
+## 2026-12-04 — Refresh rotation grace and per-chain reuse protection
+
+- Added a 60-second refresh rotation grace window for network/concurrency retries. Grace reuse follows `replaced_by_id` to the latest active token; explicit logout rejects immediately, and reuse outside grace revokes only the affected token chain.
+- Final verification passed: `npm.cmd run build` exited 0; `npm.cmd test -- src/modules/identity/auth --maxWorkers=1` passed 47 tests across 11 files; auth E2E passed 21 tests with 1 skipped.
+
 ## 2026-12-04 — Order timeline index
 
 - Migration `1796002000015-IndexOrderStatusHistoryTimeline` builds a concurrent B-tree on `order_status_histories (order_id, changed_at, id)`. Both order detail paths filter by `order_id` and sort by `changed_at, id`.

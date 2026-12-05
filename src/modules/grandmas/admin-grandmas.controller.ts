@@ -103,11 +103,31 @@ export class AdminGrandmasController {
 
   private grandmaResponse(grandma: Grandma) {
     const { id, name, image_url, story, bio, admin_phone, order_hours_from, order_hours_to, status, is_grandma_of_month, created_at, updated_at } = grandma;
-    return { id, name, image_url, story, bio, admin_phone, order_hours_from, order_hours_to, status, is_grandma_of_month, created_at, updated_at };
+    return {
+      id: String(id),
+      name,
+      image_url,
+      story,
+      bio,
+      admin_phone,
+      order_hours_from,
+      order_hours_to,
+      status,
+      is_grandma_of_month,
+      created_at,
+      updated_at,
+    };
   }
 
   private recipeResponse(recipe: Recipe) {
     const { id, grandma_id, title, content, created_at, updated_at } = recipe;
-    return { id, grandma_id, title, content, created_at, updated_at };
+    return {
+      id: String(id),
+      grandma_id: String(grandma_id),
+      title,
+      content,
+      created_at,
+      updated_at,
+    };
   }
 }

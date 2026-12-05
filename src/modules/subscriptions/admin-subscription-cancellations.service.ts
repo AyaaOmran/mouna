@@ -68,14 +68,28 @@ export class AdminSubscriptionCancellationsService {
       const refund = await this.refunds.record(manager, subscription.id, actorId, amount.toFixed(2), trimmed);
       await this.activity.record(manager, actorId, 'refund.create', 'refund', refund.id);
       return {
-        id: refund.id, order_id: refund.order_id, subscription_id: refund.subscription_id,
-        amount: Number(refund.amount), reason: refund.reason, recorded_by: refund.recorded_by, recorded_at: refund.recorded_at,
+        id: String(refund.id),
+        order_id: refund.order_id == null ? null : String(refund.order_id),
+        subscription_id:
+          refund.subscription_id == null ? null : String(refund.subscription_id),
+        amount: Number(refund.amount),
+        reason: refund.reason,
+        recorded_by: String(refund.recorded_by),
+        recorded_at: refund.recorded_at,
       };
     });
   }
 
   private response(request: SubscriptionCancellationRequest) {
     const { id, subscription_id, requested_at, reason, status, reviewed_by, reviewed_at } = request;
-    return { id, subscription_id, requested_at, reason, status, reviewed_by, reviewed_at };
+    return {
+      id: String(id),
+      subscription_id: String(subscription_id),
+      requested_at,
+      reason,
+      status,
+      reviewed_by: reviewed_by == null ? null : String(reviewed_by),
+      reviewed_at,
+    };
   }
 }

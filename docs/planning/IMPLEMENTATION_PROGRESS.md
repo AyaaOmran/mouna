@@ -9,6 +9,11 @@
 - Verification: `npm run lint` passed; `npm run build` passed. `npm audit --audit-level=high --omit=dev` reported 1 high-severity `undici` finding and was not changed with `npm audit fix`. E2E was not run locally without Redis.
 - Remaining: branch protection requires an external repository administrator to configure Build and Test, E2E, and Security as required checks; this repository change does not verify branch protection.
 
+## 2026-12-05 — Concise chatbot replies
+
+- The system prompt asks for one or two short sentences, with brief steps when a procedure requires them. It omits greetings, headings, recaps, and offers of further help.
+- Verification: `npm.cmd run test -- test/chatbot.spec.ts` passed 12 tests, with 1 skipped. The suite uses a fake provider. Live verification of response length remains pending.
+
 ## 2026-12-05 — Public chatbot
 
 - Authority: the public chatbot request and [chatbot feature](../features/chatbot.md).

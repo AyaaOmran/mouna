@@ -183,9 +183,10 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
     second.once('notifications.changed', () => {
       otherReceived = true;
     });
-    const committed = new Promise<void>((resolve) =>
-      first.once('notifications.changed', resolve),
-    );
+    let committedEvent = false;
+    first.once('notifications.changed', () => {
+      committedEvent = true;
+    });
 
     const inserted = await db.getRepository(Notification).save(
       db.getRepository(Notification).create({
@@ -198,12 +199,6 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
         subscription_delivery_id: null,
       }),
     );
-    await Promise.race([
-      committed,
-      new Promise<void>((resolve) => setTimeout(resolve, 5000)),
-    ]);
-    await expectNoNotification(second);
-    expect(otherReceived).toBe(false);
 
     await vi.waitFor(
       async () => {
@@ -221,6 +216,13 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       },
       { timeout: 5000, interval: 100 },
     );
+
+    await vi.waitFor(() => expect(committedEvent).toBe(true), {
+      timeout: 5000,
+      interval: 100,
+    });
+    await expectNoNotification(second);
+    expect(otherReceived).toBe(false);
 
     const readChange = new Promise<void>((resolve) =>
       first.once('notifications.changed', resolve),

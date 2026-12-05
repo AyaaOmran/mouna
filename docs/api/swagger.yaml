@@ -3911,12 +3911,19 @@ components:
       type: object
       required:
         - phone
+        - delivery_mode
       properties:
         phone:
           $ref: '#/components/schemas/PhoneNumber'
         expires_at:
           type: string
           format: date-time
+        delivery_mode:
+          type: string
+          enum:
+            - whatsapp
+            - mock
+          description: Delivery channel used to send the OTP.
     ResetTokenResponse:
       type: object
       required:

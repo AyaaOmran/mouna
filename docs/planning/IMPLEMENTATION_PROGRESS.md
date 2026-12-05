@@ -1,5 +1,14 @@
 # Implementation progress
 
+## 2026-12-05 — CI: GitHub Actions jobs and notification socket test stability
+
+- Authority: [ADR-026: GitHub Actions CI](../architecture/adr/ADR-026-github-actions-ci.md); [CI/CD](../engineering/CI_CD.md); `.github/workflows/ci.yml`.
+- Scope: documented and implemented the Build and Test, E2E, and Security jobs. Build and Test uses Node 24 and PostgreSQL 18 for lint, `api:lint`, build, migration application/status/drift gates, and `npm test`. E2E uses Node 24, PostgreSQL 18, and Redis 7, applies migrations, seeds test data, and runs `npm run test:e2e`. Security runs `npm audit --audit-level=high --omit=dev`; Dependabot is configured weekly for npm and GitHub Actions. The `undici` override is `^7`. The notification socket E2E waits for a committed insert event safely and keeps REST unread-total polling as the authoritative check. No CD, Docker, coverage threshold, or SHA-pinning behavior was added.
+- Contract/schema: none; no migration or API contract changed.
+- Shared docs: ADR-026, CI/CD, and Open Questions Q4 closure; this progress entry.
+- Verification: `npm run lint` passed; `npm run build` passed. `npm audit --audit-level=high --omit=dev` reported 1 high-severity `undici` finding and was not changed with `npm audit fix`. E2E was not run locally without Redis.
+- Remaining: branch protection requires an external repository administrator to configure Build and Test, E2E, and Security as required checks; this repository change does not verify branch protection.
+
 ## 2026-12-05 — Concise chatbot replies
 
 - The system prompt asks for one or two short sentences, with brief steps when a procedure requires them. It omits greetings, headings, recaps, and offers of further help.

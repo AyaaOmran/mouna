@@ -2,7 +2,7 @@
 
 TypeORM migrations are the only way the schema changes. `synchronize` is false in every environment, including tests. The application never runs migrations on boot.
 
-## Current state (updated 30 November 2026)
+## Current state (updated 5 December 2026)
 
 Migration **infrastructure** is implemented and verified (29 November 2026). **Feature schema** forward migrations exist under `src/database/migrations/` and are applied on disposable test databases such as `mouna_test` during development and integration tests; production has not received an application deploy that runs them. The architecture is fixed by [ADR-023](../architecture/adr/ADR-023-typeorm-cli-datasource.md), [ADR-024](../architecture/adr/ADR-024-migration-validation-and-deployment.md), and [ADR-025](../architecture/adr/ADR-025-seeding-and-environment-isolation.md).
 
@@ -13,12 +13,12 @@ Migration **infrastructure** is implemented and verified (29 November 2026). **F
 | `app.enableShutdownHooks()` in `main.ts` | Implemented |
 | `src/database/data-source.ts` | Implemented — default-exported DataSource |
 | Migration scripts in `package.json` | Implemented (11 scripts) |
-| `src/database/migrations/` | **19** timestamped forward migrations (identity through reviews; includes orders, subscriptions, payments, and catalog clusters). No `.gitkeep`-only empty directory. |
+| `src/database/migrations/` | **28** timestamped forward migrations (identity through reviews; includes orders, subscriptions, payments, and catalog clusters). No `.gitkeep`-only empty directory. |
 | `tsx` dev dependency | Installed (`4.23.15`, exact) |
 | Migration Vitest tests | Implemented (14 tests; 9 config-only, 5 with real PostgreSQL) |
-| CI migration or drift stage | Documented, not wired (CI provider unselected) |
+| CI migration or drift stage | Implemented in the GitHub Actions Build and Test job |
 
-**No migration has been applied to a production database.** Integration and migration-infrastructure tests use a disposable `mouna_test` PostgreSQL database. After a full `db:test:migration:run`, `migration:show` lists **19** applied migrations on that database (see `IMPLEMENTATION_PROGRESS.md` for verification dates).
+**No migration has been applied to a production database.** Integration and migration-infrastructure tests use a disposable `mouna_test` PostgreSQL database. After a full `db:test:migration:run`, `migration:show` lists **28** applied migrations on that database (see `IMPLEMENTATION_PROGRESS.md` for verification dates).
 
 ## Rules
 
@@ -157,14 +157,13 @@ npm run db:migration:generate -- src/database/migrations/AddThing
 
 ## Validation gates
 
-A pull request that touches `src/database/` or an entity must pass all of these before merge:
+The GitHub Actions Build and Test job enforces these migration gates:
 
-1. Every migration file is new relative to the base branch. Existing files are byte-identical.
-2. Filenames are `<unix-ms>-<Verb><Noun>.ts`. The exported class is `<Verb><Noun><unix-ms>`, using the same timestamp. Timestamps increase; there are no duplicate timestamps or names. TypeORM does not reject an older timestamp on its own, so CI enforces this.
-3. `migration:show` lists the expected applied and pending set on the CI database.
-4. All migrations apply to an empty PostgreSQL database, then `migration:generate ... --check` exits 0.
-5. The relevant Vitest integration tests pass against the migrated database.
-6. A destructive or locking migration has a reviewer, a lock-time note, and a backup note.
+1. Pull requests cannot modify, delete, or rename migration files that exist on the target branch.
+2. Filenames are `<unix-ms>-<Verb><Noun>.ts`. The exported class is `<Verb><Noun><unix-ms>`, using the same timestamp. There are no duplicate timestamps or class names.
+3. `npm run db:test:migration:run` applies all migrations to the disposable PostgreSQL 18 test database.
+4. `npm run db:test:migration:show` is checked and no pending migrations are allowed after the run.
+5. `npm run db:test:migration:check` exits 0 when entity metadata matches the migrated schema.
 
 The drift check proves that entity metadata matches the migrated schema. It does **not** prove data correctness, and it does not see triggers, functions, extensions, partial indexes, or hand-written SQL. Those need an explicit test or a schema assertion.
 

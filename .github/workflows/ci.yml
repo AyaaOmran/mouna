@@ -50,6 +50,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate migration naming and immutability
+        run: bash scripts/check-migration-immutability.sh
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -71,6 +76,19 @@ jobs:
 
       - name: Run test database migrations
         run: npm run db:test:migration:run
+
+      - name: Show test database migration status
+        run: |
+          npm run db:test:migration:show | tee migration-show.log
+          if grep -Fq '[ ]' migration-show.log; then
+            echo "::error::One or more migrations are pending after db:test:migration:run"
+            exit 1
+          fi
+
+      # ADR-024 drift gate: fail on entity/schema drift after migrations are applied.
+      # If this expectedly fails for the current schema, report it; do not alter migrations to hide drift.
+      - name: Check test database migration drift
+        run: npm run db:test:migration:check
 
       - name: Run tests
         run: npm test

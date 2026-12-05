@@ -7,6 +7,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import request from 'supertest';
 import type { Queue } from 'bullmq';
 import { DataSource, In } from 'typeorm';
+import { getE2eDescribe } from './helpers/e2e-environment.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const previousPaymentEnvironment = vi.hoisted(() => {
@@ -64,7 +65,10 @@ import { StoreDate } from '../src/common/store-date.service.js';
 const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DATABASE?.endsWith('_test'))
   && Boolean(process.env.DB_HOST) && Boolean(process.env.DB_USERNAME);
 if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('Subscription creation E2E requires a configured _test database');
-const describeDatabase = configured ? describe : describe.skip;
+const describeDatabase = await getE2eDescribe(configured, {
+  requiresRedis: true,
+  suiteName: 'Subscription creation E2E',
+});
 const mockPaymentSecret = 'test-mock-payment-secret-0123456789abcdef';
 
 class E2ePaymentGateway implements PaymentGateway {

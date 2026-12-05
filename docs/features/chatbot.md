@@ -6,6 +6,8 @@ The customer chatbot explains MONAT in Arabic using the sourced [knowledge corpu
 
 ## Implementation
 
+The system prompt asks for a direct answer in one or two short sentences. For procedures, it asks for the shortest path and brief steps when needed, including any prerequisite needed to complete the action. It omits greetings, headings, recaps, and offers of further help.
+
 `ChatbotModule` registers the public `/chat` namespace on the existing Socket.IO transport. The protocol and React example are in the [socket contract](../chatbot-socket-contract.md) and [Arabic frontend handoff](../chatbot-frontend-handoff.md). No REST route, table, migration, background job, or permission key is required.
 
 When configured, startup reads the corpus in filename order, strips source comments, and wraps each file in a document element. All providers receive the full corpus. Anthropic receives it in a separate ephemeral cache block. Startup logs the provider, model, knowledge characters and estimated tokens using two UTF-8 bytes per token. It warns when the instructions, knowledge and reply budget reach the 32,000-token reference context. Conversation history also uses context.

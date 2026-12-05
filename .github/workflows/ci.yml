@@ -1,5 +1,12 @@
 name: CI
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -11,9 +18,31 @@ on:
       - develop
 
 jobs:
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit production dependencies
+        run: npm audit --audit-level=high --omit=dev
+
   build-and-test:
     name: Build and Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     services:
       postgres:
@@ -42,6 +71,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate migration naming and immutability
+        run: bash scripts/check-migration-immutability.sh
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -55,11 +89,94 @@ jobs:
       - name: Run Linter
         run: npm run lint
 
+      - name: Run API Linter
+        run: npm run api:lint
+
       - name: Build application
         run: npm run build
 
       - name: Run test database migrations
         run: npm run db:test:migration:run
 
+      - name: Show test database migration status
+        run: |
+          npm run db:test:migration:show | tee migration-show.log
+          if grep -Fq '[ ]' migration-show.log; then
+            echo "::error::One or more migrations are pending after db:test:migration:run"
+            exit 1
+          fi
+
+      # ADR-024 drift gate: fail on entity/schema drift after migrations are applied.
+      # If this expectedly fails for the current schema, report it; do not alter migrations to hide drift.
+      - name: Check test database migration drift
+        run: npm run db:test:migration:check
+
       - name: Run tests
         run: npm test
+
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mouna_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV: test
+      MONAT_REQUIRE_DB: "1"
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE: mouna_test
+      REDIS_URL: redis://localhost:6379
+      PUBLIC_WEB_ORIGIN: http://localhost:5173
+      JWT_ACCESS_SECRET: e2e-test-access-secret-at-least-32-chars
+      SMS_PROVIDER: mock
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test database migrations
+        run: npm run db:test:migration:run
+
+      - name: Seed test reference data
+        run: npm run db:test:seed:reference
+
+      - name: Seed test categories
+        run: npm run db:test:seed:categories
+
+      - name: Run E2E tests
+        run: npm run test:e2e

@@ -1,5 +1,14 @@
 # Implementation progress
 
+## 2026-12-05 — Subscriptions: stringify customer subscription response Id fields
+
+- Authority: `docs/api/swagger.yaml` `Id` / `Subscription` / `SubscriptionDelivery` / `SubscriptionCancellationRequest`; `docs/features/subscriptions.md` §8.
+- Scope: null-safe string serialization for subscription `id`/`customer_id`, delivery ids, and cancellation-request ids (including nullable `reviewed_by`) in `CustomerSubscriptionsService` `view`/`create`/`detailView`/`requestCancellation`. Shared admin list/detail paths inherit the same mapping. No Swagger, entity, migration, request DTO, or Catalog/Address/PaymentMethod/PaymentTransaction/Refund mapper changes.
+- Contract/schema: none (runtime alignment to existing Swagger `Id` strings).
+- Shared docs: this progress entry; feature progress note.
+- Verification: `$env:NODE_ENV='test'; $env:DB_DATABASE='mouna_test'; $env:MONAT_REQUIRE_DB='1'; npm.cmd run test:e2e -- test/subscription-creation.e2e-spec.ts` — 19/19 passed; `npm.cmd run build` — exited 0; `npm.cmd run lint` — exited 0 (existing warnings only); `git diff --check` — clean. No dedicated `customer-subscriptions.service` unit file; plan unit suite unchanged.
+- Remaining: real payment provider; Subscriptions stays In Progress.
+
 ## 2026-12-05 — Payments: stringify response Id fields
 
 - Authority: `docs/api/swagger.yaml` `Id` / `PaymentTransaction` / `Refund`; payments feature §8.

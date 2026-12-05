@@ -871,6 +871,13 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .set(auth(adminToken)).query({ subscription_id: byDateId, date_from: '2028-07-01', date_to: '2028-07-14', page: 1, limit: 2 }).expect(200);
     expect(listed.body.data.map(({ delivery_date }: { delivery_date: string }) => delivery_date)).toEqual(['2028-07-01', '2028-07-08']);
     expect(listed.body.meta).toMatchObject({ page: 1, limit: 2, total: 3, total_pages: 2 });
+    const listedFirst = listed.body.data[0] as { id: unknown; subscription_id: unknown };
+    expect(typeof listedFirst.id).toBe('string');
+    expect(typeof listedFirst.subscription_id).toBe('string');
+    expect(listedFirst.id).toBe(String(orderedDeliveries[1].id));
+    expect(listedFirst.subscription_id).toBe(String(byDateId));
+    expect(listed.body.data.every((row: { id: unknown; subscription_id: unknown }) =>
+      typeof row.id === 'string' && typeof row.subscription_id === 'string')).toBe(true);
     await request(server).get('/api/v1/admin/subscription-deliveries').set(auth(adminToken))
       .query({ status: 'invalid' }).expect(422);
     await request(server).get('/api/v1/admin/subscription-deliveries').set(auth(adminToken))
@@ -888,6 +895,10 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const preparing = await request(server).patch(`/api/v1/admin/subscription-deliveries/${orderedDeliveries[1].id}`)
       .set(auth(adminToken)).send({ status: 'preparing' }).expect(200);
     expect(preparing.body.status).toBe('preparing');
+    expect(typeof preparing.body.id).toBe('string');
+    expect(typeof preparing.body.subscription_id).toBe('string');
+    expect(preparing.body.id).toBe(String(orderedDeliveries[1].id));
+    expect(preparing.body.subscription_id).toBe(String(byDateId));
     await request(server).patch(`/api/v1/admin/subscription-deliveries/${orderedDeliveries[1].id}`)
       .set(auth(adminToken)).send({ status: 'delivered' }).expect(200);
     await request(server).patch(`/api/v1/admin/subscription-deliveries/${orderedDeliveries[1].id}`)
@@ -987,7 +998,16 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
 
     const pendingList = await request(server).get('/api/v1/admin/subscription-cancellation-requests')
       .set(auth(adminToken)).query({ status: 'pending', page: 1, limit: 10 }).expect(200);
-    expect(pendingList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: cancellationId, status: 'pending' })]));
+    expect(pendingList.body.data).toEqual(expect.arrayContaining([expect.objectContaining({
+      id: String(cancellationId),
+      subscription_id: String(approvedId),
+      status: 'pending',
+      reviewed_by: null,
+    })]));
+    const pendingRow = pendingList.body.data.find((row: { id: string }) => row.id === String(cancellationId));
+    expect(typeof pendingRow.id).toBe('string');
+    expect(typeof pendingRow.subscription_id).toBe('string');
+    expect(pendingRow.reviewed_by).toBeNull();
     await request(server).get('/api/v1/admin/subscription-cancellation-requests').set(auth(adminToken))
       .query({ status: 'invalid' }).expect(422);
 
@@ -1003,7 +1023,15 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       .set(auth(adminToken)).send({ amount: 14.61, reason: 'Refund' }).expect(409);
     const approved = await request(server).post(`/api/v1/admin/subscription-cancellation-requests/${cancellationId}/approve`)
       .set(auth(adminToken)).send({ amount: 2.5, reason: 'Customer request' }).expect(200);
-    expect(approved.body).toMatchObject({ id: cancellationId, status: 'approved', reviewed_by: admin.id });
+    expect(approved.body).toMatchObject({
+      id: String(cancellationId),
+      subscription_id: String(approvedId),
+      status: 'approved',
+      reviewed_by: String(admin.id),
+    });
+    expect(typeof approved.body.id).toBe('string');
+    expect(typeof approved.body.subscription_id).toBe('string');
+    expect(typeof approved.body.reviewed_by).toBe('string');
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: approvedId })).status).toBe('cancelled');
     expect((await deliveryRepo.findBy({ subscription_id: approvedId })).sort((a, b) => a.delivery_date.localeCompare(b.delivery_date)).map(({ status }) => status))
       .toEqual(['cancelled', 'preparing', 'delivered']);
@@ -1018,8 +1046,17 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
     const pendingRejected = await request(server).post(`/api/v1/subscriptions/${rejectedId}/cancellation-requests`)
       .set(auth(customerToken)).send({}).expect(201);
     const pendingRejectedId = Number(pendingRejected.body.id);
-    await request(server).post(`/api/v1/admin/subscription-cancellation-requests/${pendingRejectedId}/reject`)
+    const rejected = await request(server).post(`/api/v1/admin/subscription-cancellation-requests/${pendingRejectedId}/reject`)
       .set(auth(adminToken)).expect(200);
+    expect(rejected.body).toMatchObject({
+      id: String(pendingRejectedId),
+      subscription_id: String(rejectedId),
+      status: 'rejected',
+      reviewed_by: String(admin.id),
+    });
+    expect(typeof rejected.body.id).toBe('string');
+    expect(typeof rejected.body.subscription_id).toBe('string');
+    expect(typeof rejected.body.reviewed_by).toBe('string');
     expect((await db.getRepository(Subscription).findOneByOrFail({ id: rejectedId })).status).toBe('active');
     expect((await db.getRepository(SubscriptionCancellationRequest).findOneByOrFail({ id: pendingRejectedId })).status).toBe('rejected');
 

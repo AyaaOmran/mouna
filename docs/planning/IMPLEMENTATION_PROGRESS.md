@@ -1,5 +1,14 @@
 # Implementation progress
 
+## 2026-12-05 — Subscriptions: stringify admin cancellation and delivery response Id fields
+
+- Authority: `docs/api/swagger.yaml` `Id` / `SubscriptionCancellationRequest` / `SubscriptionDelivery`; Remaining Admin APIs response-ID audit; `docs/features/subscriptions.md` §8.
+- Scope: null-safe string serialization for admin cancellation-request `id`/`subscription_id`/`reviewed_by` and admin delivery `id`/`subscription_id` in local `response()` mappers. No Swagger, entity, migration, request DTO, CustomerSubscriptionsService, Dashboard, Reports, Super Admin, or shared mapper changes.
+- Contract/schema: none (runtime alignment to existing Swagger `Id` strings).
+- Shared docs: this progress entry; feature progress note.
+- Verification: no dedicated unit specs for these two services; `$env:NODE_ENV='test'; $env:DB_DATABASE='mouna_test'; $env:MONAT_REQUIRE_DB='1'; npm.cmd run test:e2e -- test/subscription-creation.e2e-spec.ts` — 19/19 passed; `npm.cmd run build` — exited 0; `npm.cmd run lint` — exited 0 (existing warnings only); `git diff --check` — clean.
+- Remaining: real payment provider; Subscriptions stays In Progress.
+
 ## 2026-12-05 — Subscriptions: stringify customer subscription response Id fields
 
 - Authority: `docs/api/swagger.yaml` `Id` / `Subscription` / `SubscriptionDelivery` / `SubscriptionCancellationRequest`; `docs/features/subscriptions.md` §8.

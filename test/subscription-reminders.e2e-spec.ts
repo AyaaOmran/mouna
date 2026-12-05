@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import type { Job, Queue } from 'bullmq';
 import { DataSource, In } from 'typeorm';
+import { getE2eDescribe } from './helpers/e2e-environment.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
@@ -34,7 +35,10 @@ const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DAT
 if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
   throw new Error('Subscription reminder E2E requires a configured _test database');
 }
-const describeDatabase = configured ? describe : describe.skip;
+const describeDatabase = await getE2eDescribe(configured, {
+  requiresRedis: true,
+  suiteName: 'Subscription reminder E2E',
+});
 
 function addDays(date: string, days: number): string {
   const result = new Date(`${date}T00:00:00.000Z`);

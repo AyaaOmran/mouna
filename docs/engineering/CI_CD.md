@@ -11,6 +11,10 @@ The workflow runs for pushes and pull requests targeting `main` or `develop`.
 - Every job has a 15-minute timeout.
 - Jobs use Node.js 24 with npm caching and install dependencies with `npm ci`.
 
+## Environments
+
+Node.js 24 is declared by `package.json`'s `engines` range `>=24 <25` and selected by `.nvmrc` value `24`.
+
 ## Jobs
 
 ### Build and Test
@@ -57,6 +61,8 @@ The application never runs migrations on boot. Migration and environment rules a
 ## Dependency updates
 
 Dependabot runs weekly for npm dependencies and GitHub Actions.
+
+`actions/checkout` and `actions/setup-node` are pinned in `.github/workflows/ci.yml` to full commit SHAs, with version tags retained as trailing comments. Dependabot updates these GitHub Actions pin versions weekly.
 
 - npm updates use `/`, an open-pull-requests limit of 5, and the `develop` target branch.
 - GitHub Actions updates use `/` and the `develop` target branch.

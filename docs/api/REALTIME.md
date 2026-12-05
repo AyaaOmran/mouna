@@ -1,6 +1,6 @@
 # Realtime API
 
-REST is the source of truth for all reads and writes. The Socket.IO protocol is documented here. REST operations and response schemas are defined in [swagger.yaml](swagger.yaml).
+REST is the source of truth for account and order data. The notification and order-status protocols are documented here. See the [chatbot socket contract](../chatbot-socket-contract.md) for `/chat`. REST operations and response schemas are defined in [swagger.yaml](swagger.yaml).
 
 ## Frontend setup
 

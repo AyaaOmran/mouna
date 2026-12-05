@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { BullModule } from '@nestjs/bullmq';
+import { ChatbotModule } from './chatbot/chatbot.module.js';
 import { RedisThrottlerStorage } from './common/throttler-redis.storage.js';
 import {
   createDataSourceOptions,
@@ -99,6 +100,7 @@ export { environmentSchema } from './config/environment.schema.js';
     SubscriptionRemindersModule,
     ReviewsModule,
     ReportsModule,
+    ChatbotModule,
   ],
 })
 export class AppModule {}

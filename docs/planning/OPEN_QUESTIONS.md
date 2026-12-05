@@ -16,6 +16,8 @@ These items are unresolved. Do not invent values for them during implementation.
 
 The standalone Claude audit report was not supplied. Findings that the OpenAPI file already lists were checked against the concept and the ERD. Items closed by the ADRs are not repeated here.
 
+Customer-facing product gaps identified while extracting chatbot knowledge are recorded in [Chatbot knowledge open questions](../chatbot-knowledge/OPEN_QUESTIONS.md).
+
 
 ## Resolved questions
 

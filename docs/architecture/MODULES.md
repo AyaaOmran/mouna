@@ -12,6 +12,7 @@ Each module owns its tables and its admin and customer controllers. A separate "
 | `PaymentsModule` | PaymentMethod, PaymentTransaction, Refund | Orders, Subscriptions, gateway interface |
 | `SubscriptionsModule` | Plan, Subscription, Delivery, CancellationRequest | Catalog, Delivery, Payments, Notifications |
 | `NotificationsModule` | Notification, `/notifications` Socket.IO namespace | Identity authentication, PostgreSQL change listener |
+| `ChatbotModule` | `/chat` Socket.IO namespace and in-memory conversation history | Shared realtime transport, configured LLM provider |
 | `ReviewsModule` | Review | Orders |
 | `ReportsModule` | no tables | read-only queries on orders and subscriptions |
 | `JobsModule` | BullMQ registration | processors stay in the owning module |

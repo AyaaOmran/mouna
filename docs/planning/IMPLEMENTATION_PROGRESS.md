@@ -1,5 +1,13 @@
 # Implementation progress
 
+## 2026-12-05 — Public chatbot
+
+- Authority: the public chatbot request and [chatbot feature](../features/chatbot.md).
+- Scope: anonymous `/chat`, HMAC IP buckets, Redis IP/global limits and socket leases with in-memory fallback, and IP-owned conversation history.
+- Verification: focused chatbot tests passed 12/12 with a fake provider and local Redis. Targeted lint and TypeScript checks passed. The full suite reported 515 passed, 1 failed, 142 skipped and 12 failed suites, with existing merge conflicts and database setup failures. Build was blocked by merge conflicts in payment and subscription files.
+- Remaining: resolve the existing conflicts and rerun full verification before the live provider smoke test. No real provider requests were sent.
+
+
 ## 2026-12-05 — Subscriptions: stringify admin cancellation and delivery response Id fields
 
 - Authority: `docs/api/swagger.yaml` `Id` / `SubscriptionCancellationRequest` / `SubscriptionDelivery`; Remaining Admin APIs response-ID audit; `docs/features/subscriptions.md` §8.

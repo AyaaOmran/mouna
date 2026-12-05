@@ -323,3 +323,11 @@ The review window is 7 × 24 hours from the first transition to delivered, using
 Reviews publish immediately without moderation. No edit/delete or public comment-list endpoint is provided. Subscription deliveries are not reviewable. Product rating_avg is computed from reviews submitted for that product only. Grandma ratings are removed from all responses and UI.
 
 **Consequences:** POST /orders/{orderId}/reviews accepts a subset batch. Customer order detail returns item review/can_review and order review_deadline. Remove Order.review and Grandma.avg_rating. A new forward migration must replace unique order_id with unique order_item_id plus product_id, preserving applied migration history. Existing order-level review data needs an explicit backfill decision before implementation. No new permission key is required. Contract/documentation only in this change; the new behavior is not implemented or Verified.
+
+## ADR-030 Customer chatbot transport and knowledge
+
+**Status:** Accepted, 5 December 2026.
+
+**Decision:** Add public `/chat` to the shared Socket.IO server. `ChatbotModule` owns conversation state in the API process and uses Redis for IP and global quotas, with process-local fallback. Deployment configuration selects a streaming LLM provider that receives the complete customer knowledge corpus. The Anthropic adapter uses an ephemeral cache breakpoint.
+
+**Consequences:** Chat has no live business data access or REST contract. Conversation state lasts for a bounded period in one API process. The React team uses the [chatbot socket contract](../chatbot-socket-contract.md).

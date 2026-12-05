@@ -101,6 +101,7 @@ jobs:
       DB_PASSWORD: postgres
       DB_DATABASE: mouna_test
       REDIS_URL: redis://localhost:6379
+      PUBLIC_WEB_ORIGIN: http://localhost:5173
       JWT_ACCESS_SECRET: e2e-test-access-secret-at-least-32-chars
       SMS_PROVIDER: mock
 
@@ -119,6 +120,12 @@ jobs:
 
       - name: Run test database migrations
         run: npm run db:test:migration:run
+
+      - name: Seed test reference data
+        run: npm run db:test:seed:reference
+
+      - name: Seed test categories
+        run: npm run db:test:seed:categories
 
       - name: Run E2E tests
         run: npm run test:e2e

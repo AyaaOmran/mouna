@@ -1,25 +1,9 @@
 import { Controller, Get } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CategoryService } from './category.service.js';
 import { asCatalogId } from './product-response.mapper.js';
 import { Public } from '../../common/decorators/public.decorator.js';
-
-class CategoryResponse {
-  @ApiProperty({ type: String })
-  id!: string;
-
-  @ApiProperty()
-  name!: string;
-
-  @ApiProperty({ enum: ['active', 'hidden'] })
-  status!: 'active' | 'hidden';
-
-  @ApiProperty({ format: 'date-time' })
-  created_at!: Date;
-
-  @ApiProperty({ format: 'date-time' })
-  updated_at!: Date;
-}
+import { CategoryResponse } from './dto/categories.response.js';
 
 @ApiTags('Catalog')
 @Public()

@@ -1,7 +1,8 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
-import { AdminSeasonsController, SeasonInputDto } from './admin-seasons.controller.js';
+import { AdminSeasonsController } from './admin-seasons.controller.js';
+import { SeasonInputDto } from './dto/admin-seasons.dto.js';
 import type { SeasonService } from './season.service.js';
 
 describe('AdminSeasonsController', () => {

@@ -10,6 +10,8 @@ Reviews publish immediately without moderation. No edit/delete or public comment
 
 ## HTTP contract and customer flow
 
+Review request and response DTOs live in `src/modules/reviews/dto/`.
+
 From My Orders, the customer opens a delivered order and selects Review products. GET /orders/{orderId} returns each item's nullable review and can_review, plus the order's review_deadline. Display the button while at least one item can_review. The rating screen allows selecting one or more eligible products, assigning separate stars and optional comments, then submitting POST /orders/{orderId}/reviews with a reviews array of order_item_id, rating, and optional comment. Refetch order detail after success. Server eligibility remains authoritative.
 
 Swagger 3.3.2 documents 403 FORBIDDEN for authenticated non-customers and 500 INTERNAL_SERVER_ERROR for an owned delivered order missing delivery history. In the latter state, order detail preserves any existing reviews, sets review_deadline to null, and sets can_review to false.

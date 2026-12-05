@@ -2,10 +2,11 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { Controller, HttpException, HttpStatus, Inject, PayloadTooLargeException, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiExtension, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiExtension, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { fileTypeFromBuffer } from 'file-type';
 import { randomUUID } from 'node:crypto';
 import { MediaStorage } from '../../common/storage/media-storage.js';
+import { MediaUploadResponse } from './dto/product-image-upload.response.js';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -17,8 +18,6 @@ class ImageFileInterceptor extends FileInterceptor('file', { limits: { fileSize:
     catch (error) { if (error instanceof PayloadTooLargeException) throw tooLarge(); throw error; }
   }
 }
-
-class MediaUploadResponse { @ApiProperty({ format: 'uri' }) url!: string; }
 
 @ApiTags('Admin - Catalog') @ApiBearerAuth() @Controller('admin/uploads')
 export class AdminProductImagesUploadController {

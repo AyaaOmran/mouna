@@ -4,8 +4,8 @@ Pins below are the latest stable releases published on the npm registry or vendo
 
 | Component | Version | Source |
 |---|---|---|
-| Node.js | 26.x Active LTS, not below 26.13.1 | [Node.js 26.13.1](https://nodejs.org/en/blog/release/v26.13.1), 11 November 2026. Active LTS line from the [release schedule](https://github.com/nodejs/Release) |
-| PostgreSQL | 19.0 | [Versioning policy](https://www.postgresql.org/support/versioning/), current minor 19.0, released 19 November 2026. 18.7 is the fallback only when the host has no PostgreSQL 19 packages |
+| Node.js | 24 | GitHub Actions CI in `.github/workflows/ci.yml` |
+| PostgreSQL | 18 | GitHub Actions CI in `.github/workflows/ci.yml` |
 | NestJS core, common, platform-express, testing | 12.6.3 | `npm view` on 27 November 2026. Peers: `rxjs` ^7.1.0, `reflect-metadata` ^0.2.0 |
 | @nestjs/swagger | 12.1.3 | Peer accepts TypeScript ^5.5 or ^6 and Nest ^12 |
 | @nestjs/config | 12.1.1 | npm `latest` |
@@ -32,7 +32,7 @@ Pins below are the latest stable releases published on the npm registry or vendo
 
 ## Module system and tests
 
-The application is native ESM and uses Vitest. Keep `"type": "module"` in `package.json`; TypeScript must use `"module": "NodeNext"` and `"moduleResolution": "NodeNext"`. Relative imports include the emitted `.js` extension even when the source file is `.ts` (for example, `import { UsersService } from './users.service.js'`). Do not use CommonJS globals (`require`, `module.exports`, `__dirname`, or `__filename`). Use `import.meta.dirname` on the selected Node 26 runtime, or `fileURLToPath(import.meta.url)` when portable file-path handling is needed.
+The application is native ESM and uses Vitest. Keep `"type": "module"` in `package.json`; TypeScript must use `"module": "NodeNext"` and `"moduleResolution": "NodeNext"`. Relative imports include the emitted `.js` extension even when the source file is `.ts` (for example, `import { UsersService } from './users.service.js'`). Do not use CommonJS globals (`require`, `module.exports`, `__dirname`, or `__filename`). Use `import.meta.dirname` on Node.js 24 in CI, or `fileURLToPath(import.meta.url)` when portable file-path handling is needed.
 
 Vitest is the only test runner. Pin `vitest` and `@vitest/coverage-v8` to the same compatible release line. The version above was the current stable release on 28 November 2026; re-check the compatible patch when installing. Do not install Jest, `ts-jest`, or `@types/jest`. Keep `@nestjs/testing`; it is test-runner agnostic. Keep test APIs explicit (import `describe`, `it`, `expect`, and `vi` from `vitest`) and leave Vitest globals disabled. For E2E tests, use a default Supertest import (`import request from 'supertest'`).
 
@@ -46,4 +46,4 @@ The scaffold uses oxlint and Prettier. Keep them. Do not add ESLint beside oxlin
 
 ## Not adopted
 
-Kafka, gRPC, Sequelize, Mongoose, Docker, Kubernetes, and a CI vendor. Socket.IO is adopted for account notifications and order-status monitoring under ADR-016. `@nestjs/schedule` is not adopted. Every sweep is a BullMQ repeatable job.
+Kafka, gRPC, Sequelize, Mongoose, Docker, and Kubernetes. Socket.IO is adopted for account notifications and order-status monitoring under ADR-016. `@nestjs/schedule` is not adopted. Every sweep is a BullMQ repeatable job.

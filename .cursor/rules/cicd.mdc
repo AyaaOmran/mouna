@@ -1,14 +1,13 @@
 ---
-description: MONAT provider-neutral CI and CD constraints
+description: MONAT GitHub Actions CI and CD constraints
 globs: docs/engineering/CI_CD.md
 alwaysApply: false
 ---
 
 # CI/CD
 
-- Keep CI separate from CD. Follow `docs/engineering/CI_CD.md`.
-- Do not add a GitHub Actions, GitLab, or hosting workflow until an ADR names the provider.
-- Do not adopt `originals` or the scaffold `.github/workflows/ci.yml` as the pipeline.
+- Keep CI separate from CD. Follow `docs/engineering/CI_CD.md` and ADR-026.
+- GitHub Actions is the CI provider. The `.github/workflows/ci.yml` jobs are Build and Test, E2E, and Security.
 - Migrations run once, in a separate job before traffic, under a single-writer lock. Take and verify a backup first.
 - An applied migration is immutable. CI blocks edits, deletions, renumbering, reordering, duplicate timestamps, and drift.
 - The application never runs migrations on boot. A failed migration stops the deploy; roll back the application first.

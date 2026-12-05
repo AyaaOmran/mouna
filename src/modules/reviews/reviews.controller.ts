@@ -5,7 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { adminActor } from '../identity/activity-log.service.js';
 import { UserRole } from '../identity/entities/user.entity.js';
 import { toReviewResponse } from './review-response.js';
-import { OrderReviewsInputDto, ReviewResponseDto } from './reviews.dto.js';
+import { OrderReviewsInputDto, ReviewResponseDto } from './dto/reviews.dto.js';
 import { ReviewsService } from './reviews.service.js';
 
 @ApiTags('Reviews')

@@ -2,7 +2,8 @@ import { ValidationPipe } from '@nestjs/common';
 import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import type { CategoryService } from './category.service.js';
-import { AdminCategoriesController, CategoryInputDto } from './admin-categories.controller.js';
+import { AdminCategoriesController } from './admin-categories.controller.js';
+import { CategoryInputDto } from './dto/admin-categories.dto.js';
 
 describe('AdminCategoriesController', () => {
   const row = { id: 1, name: 'مونة', status: 'hidden' as const, allows_shipping: true, created_at: new Date(), updated_at: new Date() };

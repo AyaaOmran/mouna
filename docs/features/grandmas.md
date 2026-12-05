@@ -40,6 +40,8 @@ Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes fo
 
 ## 9. Validation
 
+Grandma, recipe, voice, and audio upload HTTP DTOs live in `src/modules/grandmas/dto/`.
+
 Name required. Order hours are optional times. Audio is stored as a URL produced by the storage port.
 
 ## 10. Security requirements

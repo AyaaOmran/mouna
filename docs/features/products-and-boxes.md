@@ -42,6 +42,8 @@ Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes fo
 
 ## 9. Validation
 
+Product, box, and image HTTP DTOs live in `src/modules/catalog/dto/`.
+
 Ready products require stock. Made-to-order stock is null. Price is a non-negative decimal with two places.
 
 ## 10. Security requirements

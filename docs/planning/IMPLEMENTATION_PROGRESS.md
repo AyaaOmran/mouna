@@ -1,5 +1,26 @@
 # Implementation progress
 
+## 2026-12-06 — Organize HTTP DTOs by module
+
+- Moved Catalog, Grandmas, Subscriptions, and Reviews HTTP DTOs to their owning `dto/` directories and updated imports. Controllers retain their routes, permission metadata, validation behavior, and response mapping. Shared Grandma route parameters now use one existing DTO definition.
+- Contract and database schema are unchanged. Implementation review compared the original controller and DTO declarations with the relocated declarations.
+- Luna verification: `npm.cmd run build` and `npm.cmd run lint` passed. `npm.cmd test -- src/modules/catalog/admin-categories.controller.spec.ts src/modules/catalog/admin-seasons.controller.spec.ts src/modules/grandmas/grandma-detail.controller.spec.ts test/reviews.dto.spec.ts` passed 13 tests in 4 files. `git diff --check` passed. Database-backed E2E tests were not run because the test database configuration was unavailable.
+- Broader Luna verification: `npm.cmd test -- src/modules/catalog src/modules/grandmas src/modules/reviews src/modules/subscriptions test/reviews.dto.spec.ts` exited 0 with 19 test files and 73 tests passed.
+- Full verification setup used local PostgreSQL and Redis and the disposable `mouna_dto_verify_20261206_test` database. `npm.cmd run db:test:migration:run` applied 28 migrations. `npm.cmd run db:test:migration:show` listed 28 applied migrations. `npm.cmd run db:test:migration:check` passed with `No changes in database schema were found`.
+- `npm.cmd test -- --no-file-parallelism --maxWorkers=1 --testTimeout=20000` passed all 760 tests in 94 files on the clean test database. An earlier parallel run exceeded the default five-second timeout in two tests. A repeat on the reused test database found a category fixture modified by a previous run. The clean sequential run resolved both issues without changes to the code or assertions.
+- `npm.cmd run test:migrations -- --testTimeout=20000` passed all 14 tests. Build and lint passed. `npm.cmd run api:lint` passed with 53 existing warnings. The local runtime was Node 22.14.0. CI uses Node 24.
+- `npm.cmd run test:e2e -- --no-file-parallelism --maxWorkers=1 --testTimeout=20000` passed all 131 tests in 19 files on the separate `mouna_dto_http_20261206_test` database with local Redis. Setup applied the migrations and both reference and category seeds, matching the CI E2E job. An earlier run sharing the unit/integration database saw two leftover test delivery periods. The separate database resolved the failure.
+- After E2E, migration status still showed 28 applied migrations and the drift check found no schema changes on the HTTP test database.
+
+## 2026-12-05 — CI: GitHub Actions jobs and notification socket test stability
+
+- Authority: [ADR-026: GitHub Actions CI](../architecture/adr/ADR-026-github-actions-ci.md); [CI/CD](../engineering/CI_CD.md); `.github/workflows/ci.yml`.
+- Scope: documented and implemented the Build and Test, E2E, and Security jobs. Build and Test uses Node 24 and PostgreSQL 18 for lint, `api:lint`, build, migration application/status/drift gates, and `npm test`. E2E uses Node 24, PostgreSQL 18, and Redis 7, applies migrations, seeds test data, and runs `npm run test:e2e`. Security runs `npm audit --audit-level=high --omit=dev`; Dependabot is configured weekly for npm and GitHub Actions. The `undici` override is `^7`. The notification socket E2E waits for a committed insert event safely and keeps REST unread-total polling as the authoritative check. No CD, Docker, coverage threshold, or SHA-pinning behavior was added.
+- Contract/schema: none; no migration or API contract changed.
+- Shared docs: ADR-026, CI/CD, and Open Questions Q4 closure; this progress entry.
+- Verification: `npm run lint` passed; `npm run build` passed. `npm audit --audit-level=high --omit=dev` reported 1 high-severity `undici` finding and was not changed with `npm audit fix`. E2E was not run locally without Redis.
+- Remaining: branch protection requires an external repository administrator to configure Build and Test, E2E, and Security as required checks; this repository change does not verify branch protection.
+
 ## 2026-12-05 — Concise chatbot replies
 
 - The system prompt asks for one or two short sentences, with brief steps when a procedure requires them. It omits greetings, headings, recaps, and offers of further help.

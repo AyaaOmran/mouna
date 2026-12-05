@@ -6,7 +6,6 @@ These items are unresolved. Do not invent values for them during implementation.
 |---|---|---|---|---|
 | Q1 | Which payment gateway? | Webhook signatures, session expiration and provider reconciliation differ by vendor. | Keep `PaymentGateway` and a fake adapter until a vendor is selected. The hosted checkout URL and browser return ID have a common API contract. | Live payments stay unavailable. |
 | Q2 | Which SMS provider? | OTP delivery cannot leave the lab without one. | Keep `SmsSender`. Fail closed when unset. | Registration SMS does not send. |
-| Q4 | CI provider and host? | CD, backups, and the real pipeline need a host. | Keep the provider-neutral CI document. Do not adopt the scaffold GitHub Actions file until you say so. | No deploy automation. |
 | Q5 | Password minimum length and phone format? | Validation is incomplete. | Require a non-empty password that matches confirmation, and store the phone as verified. Add length and E.164 only after you choose them. | Weak passwords are not additionally rejected. |
 | Q6 | Argon2id memory and time cost? | Hash strength depends on the parameters. | Use the current OWASP Password Storage Cheat Sheet figures at implementation and record them in the progress log. | A wrong guess is avoided. |
 | Q7 | How is the cooked-food shipping prohibition preserved when category names and `allows_shipping` are editable? | Shipping must be rejected for cooked food. | The user approved `Category.allows_shipping`; initial cooked food is false and pantry and boxes are true. Do not identify categories by their editable Arabic name. | Product-side shipping enforcement still needs this answer before products are verified. |
@@ -23,6 +22,7 @@ Customer-facing product gaps identified while extracting chatbot knowledge are r
 
 | Id | Decision | Recorded in |
 |---|---|---|
+| Q4 | GitHub Actions is the CI provider. CD remains separate and is not adopted by this CI change. | [ADR-026: GitHub Actions CI](../architecture/adr/ADR-026-github-actions-ci.md); [CI/CD](../engineering/CI_CD.md) |
 | Q23 | The initial subscription payment deadline is 30 minutes and the platform commission is 10%. Both are configured in `mouna_dev`. Other environments need explicit provisioning. Dashboard commission changes remain future work. | `docs/engineering/CONFIGURATION_AND_ENVIRONMENT.md`; implementation progress |
 | Q22 | Product-aware availability uses the maximum requested-product lead time. Its persisted-product HTTP test passed on `mouna_test`. | `test/delivery-availability.e2e-spec.ts`, implementation progress |
 | Q29 | The owner approved deletion of old order-level reviews while the project is in development. | `1796002000010-ConvertReviewsToOrderItems` |

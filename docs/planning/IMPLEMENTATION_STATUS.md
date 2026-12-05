@@ -3,6 +3,8 @@
 Checkout reference data is Implemented: public `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`, and `GET /delivery/availability`. The real-product lead-time availability E2E passed; see [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
 Grandmas and Categories and seasons are Verified. Products and boxes is Implemented. The progress and pending files record local verification and production media follow-up.
 
+Catalog, Grandmas, Subscriptions, and Reviews organize HTTP DTOs in their respective module `dto/` directories. Verification for this refactor is recorded in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md).
+
 | Feature | Status | Blocker |
 |---|---|---|
 | Authentication and OTP | Verified | Random 6-digit WhatsApp OTP, mock demo-code, fallback demo-code hashing, 60-second refresh grace and per-chain reuse revocation pass focused unit and auth E2E coverage. Live UltraMsg delivery remains configuration-dependent. |

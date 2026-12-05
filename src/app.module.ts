@@ -5,10 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { BullModule } from '@nestjs/bullmq';
 import { ChatbotModule } from './chatbot/chatbot.module.js';
 import { RedisThrottlerStorage } from './common/throttler-redis.storage.js';
-import {
-  createDataSourceOptions,
-  databaseJoiSchema,
-} from './database/database.config.js';
+import { createDataSourceOptions } from './database/database.config.js';
 import { DeliveryModule } from './modules/delivery/delivery.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';

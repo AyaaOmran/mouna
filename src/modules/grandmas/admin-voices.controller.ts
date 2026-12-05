@@ -1,23 +1,15 @@
 import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 import { Body, Controller, Get, Inject, Param, Post, Put, Req, StreamableFile } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiExtension, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiProperty, ApiPropertyOptional, ApiTags, ApiUnauthorizedResponse, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min } from 'class-validator';
+import { ApiBearerAuth, ApiCreatedResponse, ApiExtension, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiTags, ApiUnauthorizedResponse, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
 import QRCode from 'qrcode';
 import type { VoiceMessage } from './entities/voice-message.entity.js';
 import { GrandmaActivityWriter } from './admin-grandmas.controller.js';
 import { GrandmasService } from './grandmas.service.js';
 import { VoicePageUrl } from './voice-page-url.js';
-import { VoiceResponse } from './grandmas.responses.js';
-
-class GrandmaIdParam { @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) grandmaId!: number; }
-class VoiceIdParam { @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) voiceMessageId!: number; }
-class VoiceInputDto {
-  @ApiProperty({ format: 'uri' }) @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @IsUrl({ require_tld: false, require_protocol: true }) audio_url!: string;
-  @ApiProperty({ enum: ['active', 'inactive'] }) @IsIn(['active', 'inactive']) status!: VoiceMessage['status'];
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 200 }) @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @IsOptional() @IsString() @MaxLength(200) title?: string | null;
-}
+import { VoiceResponse } from './dto/grandmas.responses.js';
+import { VoiceIdParam, VoiceInputDto } from './dto/admin-voices.dto.js';
+import { GrandmaIdParam } from './dto/grandma-id.dto.js';
 
 @ApiTags('Admin - Grandmas')
 @ApiBearerAuth()

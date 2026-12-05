@@ -2,10 +2,11 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { Controller, HttpException, HttpStatus, Inject, Injectable, PayloadTooLargeException, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiExtension, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiCreatedResponse, ApiExtension, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { randomUUID } from 'node:crypto';
 import { audioTooLarge, MAX_AUDIO_BYTES, validateAudio } from './audio-validation.js';
 import { MediaStorage } from '../../common/storage/media-storage.js';
+import { MediaUploadResponse } from './dto/audio-upload.response.js';
 
 @Injectable()
 class AudioFileInterceptor extends FileInterceptor('file', { limits: { fileSize: MAX_AUDIO_BYTES + 1 } }) {
@@ -13,10 +14,6 @@ class AudioFileInterceptor extends FileInterceptor('file', { limits: { fileSize:
     try { return await super.intercept(context, next); }
     catch (error) { if (error instanceof PayloadTooLargeException) throw audioTooLarge(); throw error; }
   }
-}
-
-class MediaUploadResponse {
-  @ApiProperty({ format: 'uri' }) url!: string;
 }
 
 @ApiTags('Admin - Grandmas')

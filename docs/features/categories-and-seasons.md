@@ -44,6 +44,8 @@ Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes fo
 
 ## 9. Validation
 
+Category and season DTOs live in `src/modules/catalog/dto/`.
+
 Unique category name. Season end is on or after start.
 
 ## 10. Security requirements

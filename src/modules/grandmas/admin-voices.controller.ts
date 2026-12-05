@@ -49,6 +49,16 @@ export class AdminVoicesController {
 
   private response(voice: VoiceMessage) {
     const { id, uuid, grandma_id, audio_url, title, status, created_at, updated_at } = voice;
-    return { id, uuid, grandma_id, audio_url, title, status, created_at, updated_at, public_url: this.urls.forUuid(uuid) };
+    return {
+      id: String(id),
+      uuid,
+      grandma_id: String(grandma_id),
+      audio_url,
+      title,
+      status,
+      created_at,
+      updated_at,
+      public_url: this.urls.forUuid(uuid),
+    };
   }
 }

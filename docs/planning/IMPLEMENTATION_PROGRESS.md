@@ -1,6 +1,5 @@
 # Implementation progress
 
-<<<<<<< HEAD
 ## 2026-12-06 — Cascading locations: Phase 7 hardening, docs, frontend handoff
 
 - Authority: [ADR-031](../architecture/adr/ADR-031-cascading-locations.md); Phase 7 brief (no behavior change).
@@ -63,7 +62,6 @@
 - Shared docs: ADR-031 file; `ARCHITECTURE_DECISIONS.md`; `OPEN_QUESTIONS.md`; this progress entry; short note in `IMPLEMENTATION_STATUS.md`.
 - Verification: not run (docs-only phase; no code or tests).
 - Remaining: phases 2–7 (schema/migration, seed, API contract, implementation, tests, verification). Confirm seed city/zone lists and whether `GET /delivery-zones` requires `city_id` before schema work.
-=======
 ## 2026-12-06 — Organize HTTP DTOs by module
 
 - Moved Catalog, Grandmas, Subscriptions, and Reviews HTTP DTOs to their owning `dto/` directories and updated imports. Controllers retain their routes, permission metadata, validation behavior, and response mapping. Shared Grandma route parameters now use one existing DTO definition.
@@ -75,7 +73,6 @@
 - `npm.cmd run test:migrations -- --testTimeout=20000` passed all 14 tests. Build and lint passed. `npm.cmd run api:lint` passed with 53 existing warnings. The local runtime was Node 22.14.0. CI uses Node 24.
 - `npm.cmd run test:e2e -- --no-file-parallelism --maxWorkers=1 --testTimeout=20000` passed all 131 tests in 19 files on the separate `mouna_dto_http_20261206_test` database with local Redis. Setup applied the migrations and both reference and category seeds, matching the CI E2E job. An earlier run sharing the unit/integration database saw two leftover test delivery periods. The separate database resolved the failure.
 - After E2E, migration status still showed 28 applied migrations and the drift check found no schema changes on the HTTP test database.
->>>>>>> origin/develop
 
 ## 2026-12-05 — CI: GitHub Actions jobs and notification socket test stability
 

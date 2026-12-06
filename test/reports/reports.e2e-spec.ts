@@ -18,7 +18,6 @@ import { SystemSetting } from '../../src/modules/identity/entities/system-settin
 import { UserPermission } from '../../src/modules/identity/entities/user-permission.entity.js';
 import { User, UserRole, UserStatus } from '../../src/modules/identity/entities/user.entity.js';
 import { Grandma } from '../../src/modules/grandmas/entities/grandma.entity.js';
-import { City } from '../../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from '../helpers/address.fixture.js';
 import { createTestDeliveryZone } from '../helpers/delivery-zone.fixture.js';

@@ -21,7 +21,6 @@ import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Box } from '../src/modules/catalog/entities/box.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from './helpers/address.fixture.js';
 import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';

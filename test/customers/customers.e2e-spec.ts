@@ -9,7 +9,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
-import { City } from '../../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from '../helpers/address.fixture.js';
 import { createTestDeliveryZone } from '../helpers/delivery-zone.fixture.js';

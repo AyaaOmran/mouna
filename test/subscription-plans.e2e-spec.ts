@@ -37,7 +37,6 @@ import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { Permission } from '../src/modules/identity/entities/permission.entity.js';
 import { UserPermission } from '../src/modules/identity/entities/user-permission.entity.js';
 import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
-import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from './helpers/address.fixture.js';
 import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';

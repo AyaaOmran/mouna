@@ -41,7 +41,6 @@ import { UserPermission } from '../src/modules/identity/entities/user-permission
 import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { SystemSetting } from '../src/modules/identity/entities/system-setting.entity.js';
 import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
-import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from './helpers/address.fixture.js';
 import { createTestCity, createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';

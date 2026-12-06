@@ -1,19 +1,10 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, Max, Min } from 'class-validator';
 import { Public } from '../../common/decorators/public.decorator.js';
-import { PublicProductsQuery } from './public-products-query.dto.js';
+import { PublicProductsQuery } from './dto/public-products-query.dto.js';
 import { PublicProductsService } from './public-products.service.js';
-import { PublicProductPageResponse, PublicProductResponse } from './public-product.responses.js';
-
-class ProductIdParam {
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(2147483647)
-  productId!: number;
-}
+import { PublicProductPageResponse, PublicProductResponse } from './dto/public-product.responses.js';
+import { ProductIdParam } from './dto/public-product-id.dto.js';
 
 @ApiTags('Catalog')
 @Public()

@@ -2,50 +2,16 @@ import { adminActor } from '../identity/activity-log.service.js';
 import { adminFieldPermissions } from '../identity/admin-field-permission.js';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Query, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiExtension, ApiForbiddenResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags, ApiUnauthorizedResponse, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiExtension, ApiForbiddenResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { EntityManager } from 'typeorm';
 import type { Grandma } from './entities/grandma.entity.js';
 import type { Recipe } from './entities/recipe.entity.js';
 import type { VoiceMessage } from './entities/voice-message.entity.js';
 import { GrandmasService } from './grandmas.service.js';
-import { GrandmaAdminPageResponse, GrandmaAdminResponse, RecipeResponse } from './grandmas.responses.js';
-
-class GrandmaInputDto {
-  @ApiProperty({ minLength: 1, maxLength: 100 })
-  @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key])
-  @IsString() @MinLength(1) @MaxLength(100) name!: string;
-
-  @ApiProperty({ enum: ['pending', 'active', 'unavailable'] })
-  @IsIn(['pending', 'active', 'unavailable']) status!: Grandma['status'];
-
-  @ApiPropertyOptional({ format: 'uri' }) @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @ValidateIf((_, value) => value !== undefined) @IsUrl({ require_tld: false, require_protocol: true }) image_url?: string;
-  @ApiPropertyOptional() @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @ValidateIf((_, value) => value !== undefined) @IsString() story?: string;
-  @ApiPropertyOptional() @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @ValidateIf((_, value) => value !== undefined) @IsString() bio?: string;
-  @ApiPropertyOptional() @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @ValidateIf((_, value) => value !== undefined) @IsString() @MinLength(6) @MaxLength(20) admin_phone?: string;
-  @ApiPropertyOptional() @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @ValidateIf((_, value) => value !== undefined) @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) order_hours_from?: string;
-  @ApiPropertyOptional() @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @ValidateIf((_, value) => value !== undefined) @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) order_hours_to?: string;
-}
-
-class RecipeInputDto {
-  @ApiProperty({ minLength: 1, maxLength: 200 })
-  @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key])
-  @IsString() @MinLength(1) @MaxLength(200) title!: string;
-  @ApiPropertyOptional() @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key]) @ValidateIf((_, value) => value !== undefined) @IsString() content?: string;
-}
-
-class GrandmaIdParam { @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) grandmaId!: number; }
-class RecipeIdParam { @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) recipeId!: number; }
-
-class AdminGrandmaQuery {
-  @ApiPropertyOptional({ default: 1 }) @Type(() => Number) @IsInt() @Min(1) page = 1;
-  @ApiPropertyOptional({ default: 20, maximum: 100 }) @Type(() => Number) @IsInt() @Min(1) @Max(100) limit = 20;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
-  @ApiPropertyOptional({ enum: ['pending', 'active', 'unavailable'] })
-  @IsOptional() @IsIn(['pending', 'active', 'unavailable']) status?: Grandma['status'];
-}
+import { GrandmaAdminPageResponse, GrandmaAdminResponse, RecipeResponse } from './dto/grandmas.responses.js';
+import { GrandmaInputDto, RecipeInputDto, RecipeIdParam, AdminGrandmaQuery } from './dto/admin-grandmas.dto.js';
+import { GrandmaIdParam } from './dto/grandma-id.dto.js';
 
 export abstract class GrandmaActivityWriter {
   abstract record(manager: EntityManager, request: Request, entity: Grandma | Recipe | VoiceMessage, action: string): Promise<void>;

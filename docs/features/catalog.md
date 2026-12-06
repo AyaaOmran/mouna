@@ -40,6 +40,8 @@ Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes fo
 
 ## 9. Validation
 
+Public product and season request and response DTOs live in `src/modules/catalog/dto/`.
+
 Sort is one of the OpenAPI values: `most_ordered`, `newest`, `price_asc`, `price_desc`, `rating`, each ending with an `id` tie-breaker. `page` and `limit` follow API conventions. Unknown filters are rejected with 422.
 
 ## 10. Security requirements

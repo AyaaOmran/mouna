@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { Job, Queue } from 'bullmq';
 import { DataSource, In } from 'typeorm';
 import { getE2eDescribe } from './helpers/e2e-environment.js';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
   process.env.NODE_ENV ??= 'test';
@@ -342,7 +342,7 @@ describeDatabase('Subscription delivery reminders with PostgreSQL and BullMQ', (
     vi.spyOn(reminders, 'currentTime').mockReturnValue(await damascusInstant(db, localTime[0]!.today, '09:00:01'));
     await db.query(`CREATE SEQUENCE "${sequenceName}"`);
     await db.query(`CREATE FUNCTION "${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
-      IF NEW.subscription_delivery_id = ${failedDeliveryId} AND nextval('\"${sequenceName}\"'::regclass) = 1 THEN
+      IF NEW.subscription_delivery_id = ${failedDeliveryId} AND nextval('"${sequenceName}"'::regclass) = 1 THEN
         RAISE EXCEPTION 'transient exhausted reminder failure';
       END IF;
       RETURN NEW;

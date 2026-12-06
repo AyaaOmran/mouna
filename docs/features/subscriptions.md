@@ -38,6 +38,8 @@ Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes fo
 
 ## 9. Validation
 
+Plan, customer subscription, and admin subscription HTTP request DTOs live in `src/modules/subscriptions/dto/`.
+
 Start date is not in the past. Address zone is active. Plan is available. Deliveries count is a positive integer.
 
 ## 10. Security requirements

@@ -1,7 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Post, Put, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiExtension, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import { IsDateString, IsInt, IsString, Matches, MaxLength, Min, MinLength } from 'class-validator';
+import { ApiBearerAuth, ApiCreatedResponse, ApiExtension, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { EntityManager } from 'typeorm';
 import type { Season } from './entities/season.entity.js';
@@ -9,42 +7,7 @@ import { asCatalogId } from './product-response.mapper.js';
 import { SeasonService } from './season.service.js';
 import { StoreDate } from './seasons.controller.js';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator.js';
-
-export class SeasonInputDto {
-  @ApiProperty({ minLength: 1, maxLength: 100 })
-  @Transform(({ obj, key }) => (obj as Record<string, unknown>)[key])
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  name!: string;
-
-  @ApiProperty({ format: 'date' })
-  @IsDateString({ strict: true })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  start_date!: string;
-
-  @ApiProperty({ format: 'date' })
-  @IsDateString({ strict: true })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  end_date!: string;
-}
-
-class SeasonIdParam {
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  seasonId!: number;
-}
-
-class SeasonAdminResponse {
-  @ApiProperty({ type: String }) id!: string;
-  @ApiProperty() name!: string;
-  @ApiProperty({ format: 'date' }) start_date!: string;
-  @ApiProperty({ format: 'date' }) end_date!: string;
-  @ApiProperty({ enum: ['upcoming', 'active', 'ended'] }) status!: string;
-  @ApiProperty({ format: 'date-time' }) created_at!: Date;
-  @ApiProperty({ format: 'date-time' }) updated_at!: Date;
-}
+import { SeasonInputDto, SeasonIdParam, SeasonAdminResponse } from './dto/admin-seasons.dto.js';
 
 export abstract class SeasonActivityWriter {
   abstract record(manager: EntityManager, request: Request, season: Season): Promise<void>;

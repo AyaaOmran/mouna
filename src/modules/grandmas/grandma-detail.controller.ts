@@ -1,15 +1,12 @@
 import { Controller, Get, Inject, NotFoundException, Param } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, Max, Min } from 'class-validator';
 import type { Grandma } from './entities/grandma.entity.js';
 import type { VoiceMessage } from './entities/voice-message.entity.js';
 import { GrandmasService } from './grandmas.service.js';
 import { VoicePageUrl } from './voice-page-url.js';
-import { GrandmaDetailResponse, PublicVoiceResponse } from './grandmas.responses.js';
+import { GrandmaDetailResponse, PublicVoiceResponse } from './dto/grandmas.responses.js';
 import { Public } from '../../common/decorators/public.decorator.js';
-
-class GrandmaIdParam { @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) grandmaId!: number; }
+import { GrandmaIdParam } from './dto/grandma-id.dto.js';
 
 @ApiTags('Catalog')
 @Public()

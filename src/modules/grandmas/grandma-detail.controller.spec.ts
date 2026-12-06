@@ -22,7 +22,7 @@ describe('GrandmaDetailController', () => {
   });
 
   it('omits the superseded grandma rating from the public schema', async () => {
-    const { GrandmaResponse } = await import('./grandmas.responses.js');
+    const { GrandmaResponse } = await import('./dto/grandmas.responses.js');
     const properties = Reflect.getMetadata('swagger/apiModelPropertiesArray', GrandmaResponse.prototype) as string[] | undefined;
     expect(properties ?? []).not.toContain(':avg_rating');
   });

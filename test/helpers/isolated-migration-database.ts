@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { describe } from 'vitest';
 import { Pool } from 'pg';
 import { DataSource, type EntitySchema } from 'typeorm';
-import { createDataSourceOptions } from '../../src/database/database.config.js';
+import { createDataSourceOptions } from '../../project/src/database/database.config.js';
 
 type SpawnResult = ReturnType<typeof spawnSync>;
 

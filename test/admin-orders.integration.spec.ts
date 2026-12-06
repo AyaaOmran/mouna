@@ -1,42 +1,42 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import { Box } from '../src/modules/catalog/entities/box.entity.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { Season } from '../src/modules/catalog/entities/season.entity.js';
-import { DeliveryPeriod } from '../src/modules/delivery/entities/delivery-period.entity.js';
-import { City } from '../src/modules/delivery/entities/city.entity.js';
-import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import { Box } from '../project/src/modules/catalog/entities/box.entity.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Product } from '../project/src/modules/catalog/entities/product.entity.js';
+import { Season } from '../project/src/modules/catalog/entities/season.entity.js';
+import { DeliveryPeriod } from '../project/src/modules/delivery/entities/delivery-period.entity.js';
+import { City } from '../project/src/modules/delivery/entities/city.entity.js';
+import { DeliveryZone } from '../project/src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from './helpers/address.fixture.js';
 import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
-import { ShippingCity } from '../src/modules/delivery/entities/shipping-city.entity.js';
-import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
-import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
-import { Address } from '../src/modules/identity/entities/address.entity.js';
+import { ShippingCity } from '../project/src/modules/delivery/entities/shipping-city.entity.js';
+import { ShippingCountry } from '../project/src/modules/delivery/entities/shipping-country.entity.js';
+import { Grandma } from '../project/src/modules/grandmas/entities/grandma.entity.js';
+import { VoiceMessage } from '../project/src/modules/grandmas/entities/voice-message.entity.js';
+import { Address } from '../project/src/modules/identity/entities/address.entity.js';
 import {
   User,
   UserRole,
   UserStatus,
-} from '../src/modules/identity/entities/user.entity.js';
-import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
-import { PaymentTransaction } from '../src/modules/payments/entities/payment-transaction.entity.js';
-import { Refund } from '../src/modules/payments/entities/refund.entity.js';
-import { ActivityLogService } from '../src/modules/identity/activity-log.service.js';
-import { NotificationWriter } from '../src/modules/identity/notification-writer.service.js';
-import { OrderRefundService } from '../src/modules/payments/order-refund.service.js';
-import { AdminOrdersService } from '../src/modules/orders/admin-orders.service.js';
-import { OrderEventDetail } from '../src/modules/orders/entities/order-event-detail.entity.js';
-import { OrderGiftDetail } from '../src/modules/orders/entities/order-gift-detail.entity.js';
-import { OrderItem } from '../src/modules/orders/entities/order-item.entity.js';
-import { OrderShippingDetail } from '../src/modules/orders/entities/order-shipping-detail.entity.js';
-import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-history.entity.js';
-import { Order } from '../src/modules/orders/entities/order.entity.js';
-import { OrdersService } from '../src/modules/orders/orders.service.js';
-import { SubscriptionPlan } from '../src/modules/subscriptions/entities/subscription-plan.entity.js';
-import { Subscription } from '../src/modules/subscriptions/entities/subscription.entity.js';
+} from '../project/src/modules/identity/entities/user.entity.js';
+import { PaymentMethod } from '../project/src/modules/payments/entities/payment-method.entity.js';
+import { PaymentTransaction } from '../project/src/modules/payments/entities/payment-transaction.entity.js';
+import { Refund } from '../project/src/modules/payments/entities/refund.entity.js';
+import { ActivityLogService } from '../project/src/modules/identity/activity-log.service.js';
+import { NotificationWriter } from '../project/src/modules/identity/notification-writer.service.js';
+import { OrderRefundService } from '../project/src/modules/payments/order-refund.service.js';
+import { AdminOrdersService } from '../project/src/modules/orders/admin-orders.service.js';
+import { OrderEventDetail } from '../project/src/modules/orders/entities/order-event-detail.entity.js';
+import { OrderGiftDetail } from '../project/src/modules/orders/entities/order-gift-detail.entity.js';
+import { OrderItem } from '../project/src/modules/orders/entities/order-item.entity.js';
+import { OrderShippingDetail } from '../project/src/modules/orders/entities/order-shipping-detail.entity.js';
+import { OrderStatusHistory } from '../project/src/modules/orders/entities/order-status-history.entity.js';
+import { Order } from '../project/src/modules/orders/entities/order.entity.js';
+import { OrdersService } from '../project/src/modules/orders/orders.service.js';
+import { SubscriptionPlan } from '../project/src/modules/subscriptions/entities/subscription-plan.entity.js';
+import { Subscription } from '../project/src/modules/subscriptions/entities/subscription.entity.js';
 import { uniqueTestPhone } from './helpers/unique-phone.js';
 
 const configured =

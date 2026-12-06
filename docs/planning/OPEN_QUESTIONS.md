@@ -12,6 +12,7 @@ These items are unresolved. Do not invent values for them during implementation.
 | Q11 | Should delivered-and-refunded lines leave the dues report? | The concept counts delivered goods and does not mention refunds. | Leave refunds in the report until you decide. | Dues can include refunded value. |
 | Q13 | Health endpoint? | The endpoint list has no health route. | Probe `GET /settings/public` until you approve a health route. | CD smoke check uses a public settings route. |
 | Q16 | "Preparation due or approaching" window? | `spec §14` names the follow-up list but gives no number. | Use the same 7-day window as upcoming deliveries until you set a separate one. | Dashboard query has a documented default. |
+| Q33 | Revisit the deferred OTP BullMQ queue? | OTP SMS is currently synchronous, and the API returns `delivery_mode` (`whatsapp|mock`), which is frontend-facing; an async queue cannot know the mode at response time without changing the contract. | Revisit only after the final SMS provider is chosen or real delivery failures are observed, then re-evaluate the queue design and API contract together. | OTP delivery remains synchronous until this question is resolved. |
 
 The standalone Claude audit report was not supplied. Findings that the OpenAPI file already lists were checked against the concept and the ERD. Items closed by the ADRs are not repeated here.
 

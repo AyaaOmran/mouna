@@ -5,15 +5,15 @@ import { App } from 'supertest/types.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
 
-import { AppModule } from '../src/app.module.js';
-import { createValidationPipe } from '../src/common/create-validation-pipe.js';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
-import { applyReferenceSeed } from '../src/database/seeds/reference-data.js';
-import { City } from '../src/modules/delivery/entities/city.entity.js';
-import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
-import { ShippingCity } from '../src/modules/delivery/entities/shipping-city.entity.js';
-import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
-import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
+import { AppModule } from '../project/src/app.module.js';
+import { createValidationPipe } from '../project/src/common/create-validation-pipe.js';
+import { HttpExceptionFilter } from '../project/src/common/filters/http-exception.filter.js';
+import { applyReferenceSeed } from '../project/src/database/seeds/reference-data.js';
+import { City } from '../project/src/modules/delivery/entities/city.entity.js';
+import { DeliveryZone } from '../project/src/modules/delivery/entities/delivery-zone.entity.js';
+import { ShippingCity } from '../project/src/modules/delivery/entities/shipping-city.entity.js';
+import { ShippingCountry } from '../project/src/modules/delivery/entities/shipping-country.entity.js';
+import { PaymentMethod } from '../project/src/modules/payments/entities/payment-method.entity.js';
 
 const EXPECTED_CITY_NAMES = [
   'دمشق',

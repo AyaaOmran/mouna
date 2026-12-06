@@ -1,0 +1,297 @@
+# Reference copy. The live pipeline is .github/workflows/ci.yml
+name: CI
+
+# Least-privilege token: read the repo contents; no write to code or packages.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  # Manual runs (e.g. to produce a deploy artifact without a push).
+  workflow_dispatch:
+
+jobs:
+  # Dependency security gate: production npm audit only (no DB/Redis).
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: project
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit production dependencies
+        run: npm audit --audit-level=high --omit=dev
+
+  # Lint, build, migrate, drift-check, and unit/integration tests (Postgres).
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: project
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mouna_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV: test
+      MONAT_REQUIRE_DB: "1"
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE: mouna_test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate migration naming and immutability
+        working-directory: ${{ github.workspace }}
+        run: bash scripts/check-migration-immutability.sh
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Linter
+        run: npm run lint
+
+      - name: Run API Linter
+        run: npm run api:lint
+
+      - name: Build application
+        run: npm run build
+
+      - name: Run test database migrations
+        run: npm run db:test:migration:run
+
+      - name: Show test database migration status
+        run: |
+          npm run db:test:migration:show | tee migration-show.log
+          if grep -Fq '[ ]' migration-show.log; then
+            echo "::error::One or more migrations are pending after db:test:migration:run"
+            exit 1
+          fi
+
+      # ADR-024 drift gate: fail on entity/schema drift after migrations are applied.
+      # If this expectedly fails for the current schema, report it; do not alter migrations to hide drift.
+      - name: Check test database migration drift
+        run: npm run db:test:migration:check
+
+      - name: Run tests
+        run: npm test
+
+  # End-to-end API tests against Postgres + Redis with seeded reference data.
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: project
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mouna_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV: test
+      MONAT_REQUIRE_DB: "1"
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      DB_DATABASE: mouna_test
+      REDIS_URL: redis://localhost:6379
+      PUBLIC_WEB_ORIGIN: http://localhost:5173
+      JWT_ACCESS_SECRET: e2e-test-access-secret-at-least-32-chars
+      SMS_PROVIDER: mock
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test database migrations
+        run: npm run db:test:migration:run
+
+      - name: Seed test reference data
+        run: npm run db:test:seed:reference
+
+      - name: Seed test categories
+        run: npm run db:test:seed:categories
+
+      - name: Run E2E tests
+        run: npm run test:e2e
+
+  # There is no real application server in this project environment, so this job
+  # produces a deploy-ready release artifact only. The actual server deployment
+  # step is intentionally not implemented.
+  deploy:
+    name: Deploy
+    needs:
+      - security
+      - build-and-test
+      - e2e
+    # Run on push to `develop` or manual dispatch — never on pull_request.
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: project
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: project/.nvmrc
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        run: npm run build
+
+      # nest build (tsconfig.build.json rootDir=./src) emits project/dist/main.js.
+      # Chatbot loads docs/chatbot-knowledge by walking up from the module and cwd.
+      # Artifact ships lockfiles only; hosts must run npm ci --omit=dev inside the package.
+      - name: Assemble release package
+        run: |
+          rm -rf release
+          mkdir -p release/docs
+          cp -R dist package.json package-lock.json release/
+          cp -R ../docs/chatbot-knowledge release/docs/chatbot-knowledge
+          echo "Release layout:"
+          find release -maxdepth 3 -type f | sort | head -n 40
+          test -f release/dist/main.js
+
+      # Install prod deps in an isolated copy (outside project/) so resolution cannot
+      # fall through to project/node_modules. Checks entry syntax only — not a full boot.
+      - name: Verify release production install
+        run: |
+          VERIFY_DIR="${RUNNER_TEMP}/monat-release-verify"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          cp -R release/. "$VERIFY_DIR/"
+          cd "$VERIFY_DIR"
+          npm ci --omit=dev
+          test -f dist/main.js
+          test -d docs/chatbot-knowledge
+          node --check dist/main.js
+          node --input-type=module -e "
+            import { createRequire } from 'node:module';
+            import path from 'node:path';
+            const require = createRequire(import.meta.url);
+            const resolved = require.resolve('@nestjs/core');
+            const root = process.cwd();
+            if (!resolved.startsWith(root + path.sep)) {
+              console.error('Dependency resolved outside release copy:', resolved);
+              process.exit(1);
+            }
+            console.log('Production dependency resolved inside release copy:', resolved);
+          "
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: monat-release
+          path: project/release
+          if-no-files-found: error
+
+      # --- Placeholder: real server deploy (not implemented; no target host) ---
+      # - name: Deploy release to server
+      #   run: |
+      #     # Example A — SSH + rsync to a VM:
+      #     # rsync -az --delete project/release/ user@host:/opt/monat/
+      #     # ssh user@host 'cd /opt/monat && npm ci --omit=dev && systemctl restart monat'
+      #     #
+      #     # Example B — platform CLI (Render / Fly / Railway / etc.):
+      #     # <platform> deploy --image-or-dir project/release
+      #     echo "No live server configured; artifact upload is the deploy output."

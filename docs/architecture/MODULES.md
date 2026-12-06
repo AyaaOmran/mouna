@@ -4,7 +4,7 @@ Each module owns its tables and its admin and customer controllers. A separate "
 
 | Module | Owns | Talks to |
 |---|---|---|
-| `IdentityModule` | User, Permission, UserPermission, RefreshToken, OtpChallenge, Address, ActivityLog | Notifications, OTP queue |
+| `IdentityModule` | User, Permission, UserPermission, RefreshToken, OtpChallenge, Address, ActivityLog | Notifications |
 | `CatalogModule` | Category, Season, Product, ProductImage, Box, BoxItem | Grandmas |
 | `GrandmasModule` | Grandma, Recipe, VoiceMessage | Catalog for public product lists by grandma |
 | `DeliveryModule` | DeliveryZone, DeliveryPeriod, DeliverySetting, ShippingCountry (seeded) | Catalog (`Product` read-only via `ProductLeadTimeResolver`) |
@@ -34,7 +34,7 @@ Public and admin controllers live beside the feature. Routes and Swagger decorat
 
 | Processor | Module |
 |---|---|
-| OTP sender | Identity |
+| OTP sender — not queued; currently synchronous | Identity |
 | Subscription expiry | Subscriptions |
 | Delivery reminder | Notifications |
 

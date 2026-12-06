@@ -6,18 +6,18 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource, IsNull } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../src/app.module.js';
-import { createDataSourceOptions } from '../../src/database/database.config.js';
-import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
-import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
-import { Address } from '../../src/modules/identity/entities/address.entity.js';
-import { User, UserRole, UserStatus } from '../../src/modules/identity/entities/user.entity.js';
-import { City } from '../../src/modules/delivery/entities/city.entity.js';
-import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
+import { AppModule } from '../../project/src/app.module.js';
+import { createDataSourceOptions } from '../../project/src/database/database.config.js';
+import { createValidationPipe } from '../../project/src/common/create-validation-pipe.js';
+import { HttpExceptionFilter } from '../../project/src/common/filters/http-exception.filter.js';
+import { Address } from '../../project/src/modules/identity/entities/address.entity.js';
+import { User, UserRole, UserStatus } from '../../project/src/modules/identity/entities/user.entity.js';
+import { City } from '../../project/src/modules/delivery/entities/city.entity.js';
+import { DeliveryZone } from '../../project/src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from '../helpers/address.fixture.js';
 import { createTestCity, createTestDeliveryZone } from '../helpers/delivery-zone.fixture.js';
 
-vi.mock('../../src/common/throttler-redis.storage.js', () => ({
+vi.mock('../../project/src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
     increment() { throw new Error('Address E2E does not use auth throttling'); }
   },

@@ -2,6 +2,12 @@
 /dist
 /node_modules
 /build
+/project/dist
+/project/node_modules
+/project/build
+/project/.env
+/project/.env.test
+/project/coverage
 
 # TypeScript build cache
 *.tsbuildinfo
@@ -48,6 +54,7 @@ lerna-debug.log*
 .temp
 .tmp
 /test/temp
+/project/test/temp
 
 # Runtime data
 var/media/

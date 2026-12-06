@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import { ConvertReviewsToOrderItems1796002000010 } from '../src/database/migrations/1796002000010-ConvertReviewsToOrderItems.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import { ConvertReviewsToOrderItems1796002000010 } from '../project/src/database/migrations/1796002000010-ConvertReviewsToOrderItems.js';
 
 const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DATABASE?.endsWith('_test'))
   && Boolean(process.env.DB_HOST) && Boolean(process.env.DB_USERNAME) && process.env.DB_PASSWORD !== undefined;

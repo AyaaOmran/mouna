@@ -9,25 +9,25 @@ import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
-import { ActivityLog } from '../src/modules/identity/entities/activity-log.entity.js';
-import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { Permission } from '../src/modules/identity/entities/permission.entity.js';
-import { UserPermission } from '../src/modules/identity/entities/user-permission.entity.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { Season } from '../src/modules/catalog/entities/season.entity.js';
-import { createValidationPipe } from '../src/common/create-validation-pipe.js';
-import { ConfiguredMediaStorage, MediaStorage } from '../src/common/storage/media-storage.js';
-import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
-import { Order } from '../src/modules/orders/entities/order.entity.js';
-import { OrderItem } from '../src/modules/orders/entities/order-item.entity.js';
-import { Review } from '../src/modules/reviews/entities/review.entity.js';
-import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-history.entity.js';
+import { AppModule } from '../project/src/app.module.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import { User, UserRole } from '../project/src/modules/identity/entities/user.entity.js';
+import { ActivityLog } from '../project/src/modules/identity/entities/activity-log.entity.js';
+import { Grandma } from '../project/src/modules/grandmas/entities/grandma.entity.js';
+import { Permission } from '../project/src/modules/identity/entities/permission.entity.js';
+import { UserPermission } from '../project/src/modules/identity/entities/user-permission.entity.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Product } from '../project/src/modules/catalog/entities/product.entity.js';
+import { Season } from '../project/src/modules/catalog/entities/season.entity.js';
+import { createValidationPipe } from '../project/src/common/create-validation-pipe.js';
+import { ConfiguredMediaStorage, MediaStorage } from '../project/src/common/storage/media-storage.js';
+import { VoiceMessage } from '../project/src/modules/grandmas/entities/voice-message.entity.js';
+import { Order } from '../project/src/modules/orders/entities/order.entity.js';
+import { OrderItem } from '../project/src/modules/orders/entities/order-item.entity.js';
+import { Review } from '../project/src/modules/reviews/entities/review.entity.js';
+import { OrderStatusHistory } from '../project/src/modules/orders/entities/order-status-history.entity.js';
 
-vi.mock('../src/common/throttler-redis.storage.js', () => ({
+vi.mock('../project/src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
     increment() { throw new Error('Auth throttling is outside this suite'); }
   },

@@ -24,45 +24,45 @@ const previousPaymentEnvironment = vi.hoisted(() => {
   return previous;
 });
 
-vi.mock('../src/common/throttler-redis.storage.js', () => ({
+vi.mock('../project/src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
     increment() { throw new Error('Auth throttling is outside this suite'); }
   },
 }));
 
-import { createValidationPipe } from '../src/common/create-validation-pipe.js';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
-import { Box } from '../src/modules/catalog/entities/box.entity.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { ActivityLog } from '../src/modules/identity/entities/activity-log.entity.js';
-import { Permission } from '../src/modules/identity/entities/permission.entity.js';
-import { UserPermission } from '../src/modules/identity/entities/user-permission.entity.js';
-import { Address } from '../src/modules/identity/entities/address.entity.js';
-import { SystemSetting } from '../src/modules/identity/entities/system-setting.entity.js';
-import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
-import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createValidationPipe } from '../project/src/common/create-validation-pipe.js';
+import { HttpExceptionFilter } from '../project/src/common/filters/http-exception.filter.js';
+import { Box } from '../project/src/modules/catalog/entities/box.entity.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Product } from '../project/src/modules/catalog/entities/product.entity.js';
+import { ActivityLog } from '../project/src/modules/identity/entities/activity-log.entity.js';
+import { Permission } from '../project/src/modules/identity/entities/permission.entity.js';
+import { UserPermission } from '../project/src/modules/identity/entities/user-permission.entity.js';
+import { Address } from '../project/src/modules/identity/entities/address.entity.js';
+import { SystemSetting } from '../project/src/modules/identity/entities/system-setting.entity.js';
+import { User, UserRole } from '../project/src/modules/identity/entities/user.entity.js';
+import { DeliveryZone } from '../project/src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from './helpers/address.fixture.js';
 import { createTestCity, createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
-import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
-import { PaymentTransaction } from '../src/modules/payments/entities/payment-transaction.entity.js';
-import { Refund } from '../src/modules/payments/entities/refund.entity.js';
-import { PaymentMethodType } from '../src/modules/payments/enums/payment-method-type.enum.js';
-import { PaymentGateway, UnconfiguredPaymentGateway, type PaymentGatewayEvent } from '../src/modules/payments/payment-gateway.js';
-import { MockPaymentGateway } from '../src/modules/payments/mock-payment-gateway.js';
-import { Notification, NotificationType } from '../src/modules/identity/entities/notification.entity.js';
-import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-history.entity.js';
-import { Order } from '../src/modules/orders/entities/order.entity.js';
-import { Subscription } from '../src/modules/subscriptions/entities/subscription.entity.js';
-import { SubscriptionDelivery } from '../src/modules/subscriptions/entities/subscription-delivery.entity.js';
-import { SubscriptionCancellationRequest } from '../src/modules/subscriptions/entities/subscription-cancellation-request.entity.js';
-import { SubscriptionPlan } from '../src/modules/subscriptions/entities/subscription-plan.entity.js';
-import { SubscriptionActivationService } from '../src/modules/subscriptions/subscription-activation.service.js';
-import { SubscriptionExpiryQueue } from '../src/modules/subscriptions/subscription-expiry-queue.service.js';
-import { SubscriptionExpiryService } from '../src/modules/subscriptions/subscription-expiry.service.js';
-import { AppModule } from '../src/app.module.js';
-import { StoreDate } from '../src/common/store-date.service.js';
+import { Grandma } from '../project/src/modules/grandmas/entities/grandma.entity.js';
+import { PaymentMethod } from '../project/src/modules/payments/entities/payment-method.entity.js';
+import { PaymentTransaction } from '../project/src/modules/payments/entities/payment-transaction.entity.js';
+import { Refund } from '../project/src/modules/payments/entities/refund.entity.js';
+import { PaymentMethodType } from '../project/src/modules/payments/enums/payment-method-type.enum.js';
+import { PaymentGateway, UnconfiguredPaymentGateway, type PaymentGatewayEvent } from '../project/src/modules/payments/payment-gateway.js';
+import { MockPaymentGateway } from '../project/src/modules/payments/mock-payment-gateway.js';
+import { Notification, NotificationType } from '../project/src/modules/identity/entities/notification.entity.js';
+import { OrderStatusHistory } from '../project/src/modules/orders/entities/order-status-history.entity.js';
+import { Order } from '../project/src/modules/orders/entities/order.entity.js';
+import { Subscription } from '../project/src/modules/subscriptions/entities/subscription.entity.js';
+import { SubscriptionDelivery } from '../project/src/modules/subscriptions/entities/subscription-delivery.entity.js';
+import { SubscriptionCancellationRequest } from '../project/src/modules/subscriptions/entities/subscription-cancellation-request.entity.js';
+import { SubscriptionPlan } from '../project/src/modules/subscriptions/entities/subscription-plan.entity.js';
+import { SubscriptionActivationService } from '../project/src/modules/subscriptions/subscription-activation.service.js';
+import { SubscriptionExpiryQueue } from '../project/src/modules/subscriptions/subscription-expiry-queue.service.js';
+import { SubscriptionExpiryService } from '../project/src/modules/subscriptions/subscription-expiry.service.js';
+import { AppModule } from '../project/src/app.module.js';
+import { StoreDate } from '../project/src/common/store-date.service.js';
 
 const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DATABASE?.endsWith('_test'))
   && Boolean(process.env.DB_HOST) && Boolean(process.env.DB_USERNAME);

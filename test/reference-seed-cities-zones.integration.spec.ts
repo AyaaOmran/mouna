@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
 
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import dataSource from '../src/database/data-source.js';
-import { applyReferenceSeed } from '../src/database/seeds/reference-data.js';
-import { City } from '../src/modules/delivery/entities/city.entity.js';
-import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import dataSource from '../project/src/database/data-source.js';
+import { applyReferenceSeed } from '../project/src/database/seeds/reference-data.js';
+import { City } from '../project/src/modules/delivery/entities/city.entity.js';
+import { DeliveryZone } from '../project/src/modules/delivery/entities/delivery-zone.entity.js';
 
 const EXPECTED_CITY_NAMES = [
   'دمشق',

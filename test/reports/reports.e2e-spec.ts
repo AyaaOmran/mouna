@@ -5,28 +5,28 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource, In } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../src/app.module.js';
-import { createDataSourceOptions } from '../../src/database/database.config.js';
-import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
-import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
-import { Box } from '../../src/modules/catalog/entities/box.entity.js';
-import { Category } from '../../src/modules/catalog/entities/category.entity.js';
-import { Product } from '../../src/modules/catalog/entities/product.entity.js';
-import { Address } from '../../src/modules/identity/entities/address.entity.js';
-import { Permission } from '../../src/modules/identity/entities/permission.entity.js';
-import { SystemSetting } from '../../src/modules/identity/entities/system-setting.entity.js';
-import { UserPermission } from '../../src/modules/identity/entities/user-permission.entity.js';
-import { User, UserRole, UserStatus } from '../../src/modules/identity/entities/user.entity.js';
-import { Grandma } from '../../src/modules/grandmas/entities/grandma.entity.js';
-import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
+import { AppModule } from '../../project/src/app.module.js';
+import { createDataSourceOptions } from '../../project/src/database/database.config.js';
+import { createValidationPipe } from '../../project/src/common/create-validation-pipe.js';
+import { HttpExceptionFilter } from '../../project/src/common/filters/http-exception.filter.js';
+import { Box } from '../../project/src/modules/catalog/entities/box.entity.js';
+import { Category } from '../../project/src/modules/catalog/entities/category.entity.js';
+import { Product } from '../../project/src/modules/catalog/entities/product.entity.js';
+import { Address } from '../../project/src/modules/identity/entities/address.entity.js';
+import { Permission } from '../../project/src/modules/identity/entities/permission.entity.js';
+import { SystemSetting } from '../../project/src/modules/identity/entities/system-setting.entity.js';
+import { UserPermission } from '../../project/src/modules/identity/entities/user-permission.entity.js';
+import { User, UserRole, UserStatus } from '../../project/src/modules/identity/entities/user.entity.js';
+import { Grandma } from '../../project/src/modules/grandmas/entities/grandma.entity.js';
+import { DeliveryZone } from '../../project/src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from '../helpers/address.fixture.js';
 import { createTestDeliveryZone } from '../helpers/delivery-zone.fixture.js';
-import { OrderItem } from '../../src/modules/orders/entities/order-item.entity.js';
-import { OrderStatusHistory } from '../../src/modules/orders/entities/order-status-history.entity.js';
-import { Order } from '../../src/modules/orders/entities/order.entity.js';
-import { SubscriptionDelivery } from '../../src/modules/subscriptions/entities/subscription-delivery.entity.js';
-import { SubscriptionPlan } from '../../src/modules/subscriptions/entities/subscription-plan.entity.js';
-import { Subscription } from '../../src/modules/subscriptions/entities/subscription.entity.js';
+import { OrderItem } from '../../project/src/modules/orders/entities/order-item.entity.js';
+import { OrderStatusHistory } from '../../project/src/modules/orders/entities/order-status-history.entity.js';
+import { Order } from '../../project/src/modules/orders/entities/order.entity.js';
+import { SubscriptionDelivery } from '../../project/src/modules/subscriptions/entities/subscription-delivery.entity.js';
+import { SubscriptionPlan } from '../../project/src/modules/subscriptions/entities/subscription-plan.entity.js';
+import { Subscription } from '../../project/src/modules/subscriptions/entities/subscription.entity.js';
 import { uniqueTestPhone } from '../helpers/unique-phone.js';
 
 vi.hoisted(() => {
@@ -37,7 +37,7 @@ vi.hoisted(() => {
   process.env.PUBLIC_WEB_ORIGIN ??= 'https://monat.example.test';
 });
 
-vi.mock('../../src/common/throttler-redis.storage.js', () => ({
+vi.mock('../../project/src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
     increment() { throw new Error('Reports E2E does not use auth throttling'); }
   },

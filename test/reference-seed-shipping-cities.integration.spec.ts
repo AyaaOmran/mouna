@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
 
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import dataSource from '../src/database/data-source.js';
-import { applyReferenceSeed } from '../src/database/seeds/reference-data.js';
-import { ShippingCity } from '../src/modules/delivery/entities/shipping-city.entity.js';
-import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import dataSource from '../project/src/database/data-source.js';
+import { applyReferenceSeed } from '../project/src/database/seeds/reference-data.js';
+import { ShippingCity } from '../project/src/modules/delivery/entities/shipping-city.entity.js';
+import { ShippingCountry } from '../project/src/modules/delivery/entities/shipping-country.entity.js';
 
 const LEBANON_CITIES = [
   'بيروت',

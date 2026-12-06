@@ -1,9 +1,9 @@
 import { ConflictException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { DataSource, EntityManager } from 'typeorm';
-import { OrderReviewEligibility } from '../src/modules/reviews/order-review-eligibility.js';
-import { ReviewsService } from '../src/modules/reviews/reviews.service.js';
-import { Review } from '../src/modules/reviews/entities/review.entity.js';
+import { OrderReviewEligibility } from '../project/src/modules/reviews/order-review-eligibility.js';
+import { ReviewsService } from '../project/src/modules/reviews/reviews.service.js';
+import { Review } from '../project/src/modules/reviews/entities/review.entity.js';
 
 function setup(readResult: Awaited<ReturnType<OrderReviewEligibility['read']>> = {
   status: 'delivered',
@@ -64,7 +64,7 @@ describe('ReviewsService.submit', () => {
   });
 
   it('enforces the exact seven day cutoff and the millisecond before it', async () => {
-    const { isReviewWindowOpen, reviewDeadline } = await import('../src/modules/reviews/order-review-eligibility.js');
+    const { isReviewWindowOpen, reviewDeadline } = await import('../project/src/modules/reviews/order-review-eligibility.js');
     const deadline = reviewDeadline(new Date('2026-01-01T00:00:00.000Z'))!;
     expect(isReviewWindowOpen(deadline, new Date(deadline.getTime() - 1))).toBe(true);
     expect(isReviewWindowOpen(deadline, deadline)).toBe(false);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DataSource, QueryRunner } from 'typeorm';
 
-import { CreateShippingCitiesTable1796002000019 } from '../src/database/migrations/1796002000019-CreateShippingCitiesTable.js';
-import { AddOrderShippingDetailShippingCityId1796002000020 } from '../src/database/migrations/1796002000020-AddOrderShippingDetailShippingCityId.js';
+import { CreateShippingCitiesTable1796002000019 } from '../project/src/database/migrations/1796002000019-CreateShippingCitiesTable.js';
+import { AddOrderShippingDetailShippingCityId1796002000020 } from '../project/src/database/migrations/1796002000020-AddOrderShippingDetailShippingCityId.js';
 import {
   describeIsolatedReversibility,
   withIsolatedMigrationDatabase,

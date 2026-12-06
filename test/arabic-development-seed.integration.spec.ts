@@ -1,37 +1,45 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import { seedArabicDevelopmentData } from '../src/database/seeds/arabic-development-data.js';
-import { seedCategories } from '../src/modules/catalog/seed-categories.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import { seedArabicDevelopmentData } from '../project/src/database/seeds/arabic-development-data.js';
+import { seedCategories } from '../project/src/modules/catalog/seed-categories.js';
 
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../project');
+const seedScript = path.join(
+  projectRoot,
+  'src/database/seeds/run-arabic-development-seed.ts',
+);
 const configured = process.env.NODE_ENV === 'test' &&
   Boolean(process.env.DB_DATABASE?.endsWith('_test')) && Boolean(process.env.DB_HOST) &&
   Boolean(process.env.DB_USERNAME) && process.env.DB_PASSWORD !== undefined;
 if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A configured test database is required');
 const describeDatabase = configured ? describe : describe.skip;
-const runScript = (nodeEnv: string, database: string) => spawnSync(process.execPath,
-  ['--import', 'tsx', 'src/database/seeds/run-arabic-development-seed.ts'],
-  { encoding: 'utf8', env: { ...process.env, NODE_ENV: nodeEnv, DB_DATABASE: database } });
+const runScript = (nodeEnv: string, database: string, extraEnv: Record<string, string> = {}) =>
+  spawnSync(process.execPath, ['--import', 'tsx', seedScript], {
+    cwd: projectRoot,
+    encoding: 'utf8',
+    env: { ...process.env, NODE_ENV: nodeEnv, DB_DATABASE: database, ...extraEnv },
+  });
 
 describe('Arabic development seed CLI guard', () => {
   it('refuses test and production environments before connecting', () => {
     const test = runScript('test', 'mouna_test');
     expect(test.status).toBe(1);
     expect(test.stderr).toContain('requires NODE_ENV=development and DB_DATABASE=mouna_dev');
-    const production = spawnSync(process.execPath,
-      ['--import', 'tsx', 'src/database/seeds/run-arabic-development-seed.ts'],
-      { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production', DB_SSL: 'true', DB_DATABASE: 'mouna_prod' } });
+    const production = runScript('production', 'mouna_prod', { DB_SSL: 'true' });
     expect(production.status).toBe(1);
     expect(production.stderr).toContain('requires NODE_ENV=development and DB_DATABASE=mouna_dev');
-  });
+  }, 20_000);
 
   it('refuses development mode unless the database is mouna_dev', () => {
     const result = runScript('development', 'mouna_test');
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('requires NODE_ENV=development and DB_DATABASE=mouna_dev');
-  });
+  }, 20_000);
 });
 
 describeDatabase('Arabic development data seed (PostgreSQL)', () => {

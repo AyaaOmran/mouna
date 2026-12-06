@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource, QueryFailedError } from 'typeorm';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import dataSource from '../src/database/data-source.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { seedCategories } from '../src/modules/catalog/seed-categories.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import dataSource from '../project/src/database/data-source.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { seedCategories } from '../project/src/modules/catalog/seed-categories.js';
 
 const SEED_NAMES = ['طبخات', 'مونة', 'صناديق'] as const;
 

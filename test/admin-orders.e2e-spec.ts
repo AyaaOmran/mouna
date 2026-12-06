@@ -18,7 +18,7 @@ vi.hoisted(() => {
   process.env.PUBLIC_WEB_ORIGIN ??= 'https://monat.example.test';
 });
 
-vi.mock('../src/common/throttler-redis.storage.js', () => ({
+vi.mock('../project/src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
     increment() {
       throw new Error('Auth throttling is outside this suite');
@@ -26,37 +26,37 @@ vi.mock('../src/common/throttler-redis.storage.js', () => ({
   },
 }));
 
-import { createValidationPipe } from '../src/common/create-validation-pipe.js';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
+import { createValidationPipe } from '../project/src/common/create-validation-pipe.js';
+import { HttpExceptionFilter } from '../project/src/common/filters/http-exception.filter.js';
 import {
   ConfiguredMediaStorage,
   MediaStorage,
-} from '../src/common/storage/media-storage.js';
-import { AppModule } from '../src/app.module.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { DeliveryPeriod } from '../src/modules/delivery/entities/delivery-period.entity.js';
-import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+} from '../project/src/common/storage/media-storage.js';
+import { AppModule } from '../project/src/app.module.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Product } from '../project/src/modules/catalog/entities/product.entity.js';
+import { DeliveryPeriod } from '../project/src/modules/delivery/entities/delivery-period.entity.js';
+import { DeliveryZone } from '../project/src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from './helpers/address.fixture.js';
 import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
-import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
-import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { Permission } from '../src/modules/identity/entities/permission.entity.js';
-import { UserPermission } from '../src/modules/identity/entities/user-permission.entity.js';
+import { ShippingCountry } from '../project/src/modules/delivery/entities/shipping-country.entity.js';
+import { Grandma } from '../project/src/modules/grandmas/entities/grandma.entity.js';
+import { Permission } from '../project/src/modules/identity/entities/permission.entity.js';
+import { UserPermission } from '../project/src/modules/identity/entities/user-permission.entity.js';
 import {
   User,
   UserRole,
   UserStatus,
-} from '../src/modules/identity/entities/user.entity.js';
-import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
-import { PaymentTransaction } from '../src/modules/payments/entities/payment-transaction.entity.js';
-import { Refund } from '../src/modules/payments/entities/refund.entity.js';
-import { OrderEventDetail } from '../src/modules/orders/entities/order-event-detail.entity.js';
-import { OrderGiftDetail } from '../src/modules/orders/entities/order-gift-detail.entity.js';
-import { OrderItem } from '../src/modules/orders/entities/order-item.entity.js';
-import { OrderShippingDetail } from '../src/modules/orders/entities/order-shipping-detail.entity.js';
-import { OrderStatusHistory } from '../src/modules/orders/entities/order-status-history.entity.js';
-import { Order } from '../src/modules/orders/entities/order.entity.js';
+} from '../project/src/modules/identity/entities/user.entity.js';
+import { PaymentMethod } from '../project/src/modules/payments/entities/payment-method.entity.js';
+import { PaymentTransaction } from '../project/src/modules/payments/entities/payment-transaction.entity.js';
+import { Refund } from '../project/src/modules/payments/entities/refund.entity.js';
+import { OrderEventDetail } from '../project/src/modules/orders/entities/order-event-detail.entity.js';
+import { OrderGiftDetail } from '../project/src/modules/orders/entities/order-gift-detail.entity.js';
+import { OrderItem } from '../project/src/modules/orders/entities/order-item.entity.js';
+import { OrderShippingDetail } from '../project/src/modules/orders/entities/order-shipping-detail.entity.js';
+import { OrderStatusHistory } from '../project/src/modules/orders/entities/order-status-history.entity.js';
+import { Order } from '../project/src/modules/orders/entities/order.entity.js';
 import { uniqueTestPhone } from './helpers/unique-phone.js';
 
 const configured =

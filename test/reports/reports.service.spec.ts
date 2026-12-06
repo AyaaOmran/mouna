@@ -1,7 +1,7 @@
 import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { DashboardService } from '../../src/modules/reports/dashboard.service.js';
-import { ReportsService } from '../../src/modules/reports/reports.service.js';
+import { DashboardService } from '../../project/src/modules/reports/dashboard.service.js';
+import { ReportsService } from '../../project/src/modules/reports/reports.service.js';
 
 function queryBuilder(rawRows: unknown[] = []) {
   const builder: Record<string, unknown> = {};

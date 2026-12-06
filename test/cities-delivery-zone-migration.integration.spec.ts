@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DataSource, QueryRunner } from 'typeorm';
 
-import { AddCitiesAndDeliveryZoneCityId1796002000017 } from '../src/database/migrations/1796002000017-AddCitiesAndDeliveryZoneCityId.js';
-import { AddAddressCityId1796002000018 } from '../src/database/migrations/1796002000018-AddAddressCityId.js';
+import { AddCitiesAndDeliveryZoneCityId1796002000017 } from '../project/src/database/migrations/1796002000017-AddCitiesAndDeliveryZoneCityId.js';
+import { AddAddressCityId1796002000018 } from '../project/src/database/migrations/1796002000018-AddAddressCityId.js';
 import {
   describeIsolatedReversibility,
   withIsolatedMigrationDatabase,

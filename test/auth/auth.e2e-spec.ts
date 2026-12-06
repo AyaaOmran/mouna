@@ -3,10 +3,10 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../../src/app.module.js';
-import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
-import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
-import { SMS_SENDER } from '../../src/modules/identity/auth/sms-sender.provider.js';
+import { AppModule } from '../../project/src/app.module.js';
+import { HttpExceptionFilter } from '../../project/src/common/filters/http-exception.filter.js';
+import { createValidationPipe } from '../../project/src/common/create-validation-pipe.js';
+import { SMS_SENDER } from '../../project/src/modules/identity/auth/sms-sender.provider.js';
 // Requires: NODE_ENV=test, DB_DATABASE ending _test (migrated), Redis running, SMS_PROVIDER=console.
 // Mirror main.ts bootstrap below (prefix, pipe, filter) if it differs.
 const PW = 'Passw0rd!';

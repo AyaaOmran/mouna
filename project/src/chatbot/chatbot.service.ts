@@ -22,7 +22,7 @@ import {
 } from './chatbot-limits.service.js';
 
 const KNOWLEDGE_DIRECTORY = new URL(
-  '../../docs/chatbot-knowledge/',
+  '../../../docs/chatbot-knowledge/',
   import.meta.url,
 );
 const EXCLUDED_FILES = new Set(['OPEN_QUESTIONS.md', 'golden-questions.md']);

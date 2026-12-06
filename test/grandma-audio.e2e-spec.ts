@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AdminAudioController } from '../src/modules/grandmas/admin-audio.controller.js';
+import { AdminAudioController } from '../project/src/modules/grandmas/admin-audio.controller.js';
 import { ConfigService } from '@nestjs/config';
-import { ConfiguredMediaStorage, MediaStorage } from '../src/common/storage/media-storage.js';
+import { ConfiguredMediaStorage, MediaStorage } from '../project/src/common/storage/media-storage.js';
 
 describe('Grandma audio upload with local storage', () => {
   let app: INestApplication;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 
-migration_dir="src/database/migrations"
+migration_dir="project/src/database/migrations"
 failures=0
 
 for file in "$migration_dir"/*.ts; do

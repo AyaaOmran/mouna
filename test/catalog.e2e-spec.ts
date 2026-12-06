@@ -4,17 +4,17 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import request from 'supertest';
 import { DataSource, In } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import { CatalogModule } from '../src/modules/catalog/catalog.module.js';
-import { CategoryService } from '../src/modules/catalog/category.service.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Season } from '../src/modules/catalog/entities/season.entity.js';
-import { SeasonService } from '../src/modules/catalog/season.service.js';
-import { seedCategories } from '../src/modules/catalog/seed-categories.js';
-import { AdminCategoriesController, CategoryActivityWriter } from '../src/modules/catalog/admin-categories.controller.js';
-import { AdminSeasonsController, SeasonActivityWriter } from '../src/modules/catalog/admin-seasons.controller.js';
-import { SeasonsController, StoreDate } from '../src/modules/catalog/seasons.controller.js';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import { CatalogModule } from '../project/src/modules/catalog/catalog.module.js';
+import { CategoryService } from '../project/src/modules/catalog/category.service.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Season } from '../project/src/modules/catalog/entities/season.entity.js';
+import { SeasonService } from '../project/src/modules/catalog/season.service.js';
+import { seedCategories } from '../project/src/modules/catalog/seed-categories.js';
+import { AdminCategoriesController, CategoryActivityWriter } from '../project/src/modules/catalog/admin-categories.controller.js';
+import { AdminSeasonsController, SeasonActivityWriter } from '../project/src/modules/catalog/admin-seasons.controller.js';
+import { SeasonsController, StoreDate } from '../project/src/modules/catalog/seasons.controller.js';
+import { HttpExceptionFilter } from '../project/src/common/filters/http-exception.filter.js';
 
 const databaseConfigured = process.env.NODE_ENV === 'test'
   && Boolean(process.env.DB_DATABASE?.endsWith('_test'))

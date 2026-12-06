@@ -2,23 +2,23 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource, QueryFailedError } from 'typeorm';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import dataSource from '../src/database/data-source.js';
-import { CreateSubscriptionPlansTable1796002000003 } from '../src/database/migrations/1796002000003-CreateSubscriptionPlansTable.js';
-import { CreateSubscriptionsTables1796002000005 } from '../src/database/migrations/1796002000005-CreateSubscriptionsTables.js';
-import { CreatePaymentTransactionsAndRefunds1796002000006 } from '../src/database/migrations/1796002000006-CreatePaymentTransactionsAndRefunds.js';
-import { LinkNotificationsToSubscriptionDeliveries1796002000009 } from '../src/database/migrations/1796002000009-LinkNotificationsToSubscriptionDeliveries.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import dataSource from '../project/src/database/data-source.js';
+import { CreateSubscriptionPlansTable1796002000003 } from '../project/src/database/migrations/1796002000003-CreateSubscriptionPlansTable.js';
+import { CreateSubscriptionsTables1796002000005 } from '../project/src/database/migrations/1796002000005-CreateSubscriptionsTables.js';
+import { CreatePaymentTransactionsAndRefunds1796002000006 } from '../project/src/database/migrations/1796002000006-CreatePaymentTransactionsAndRefunds.js';
+import { LinkNotificationsToSubscriptionDeliveries1796002000009 } from '../project/src/database/migrations/1796002000009-LinkNotificationsToSubscriptionDeliveries.js';
 import {
   describeIsolatedReversibility,
   withIsolatedMigrationDatabase,
 } from './helpers/isolated-migration-database.js';
-import { Box } from '../src/modules/catalog/entities/box.entity.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { Season } from '../src/modules/catalog/entities/season.entity.js';
-import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
-import { SubscriptionPlan } from '../src/modules/subscriptions/entities/subscription-plan.entity.js';
+import { Box } from '../project/src/modules/catalog/entities/box.entity.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Product } from '../project/src/modules/catalog/entities/product.entity.js';
+import { Season } from '../project/src/modules/catalog/entities/season.entity.js';
+import { Grandma } from '../project/src/modules/grandmas/entities/grandma.entity.js';
+import { VoiceMessage } from '../project/src/modules/grandmas/entities/voice-message.entity.js';
+import { SubscriptionPlan } from '../project/src/modules/subscriptions/entities/subscription-plan.entity.js';
 
 const configured =
   process.env.NODE_ENV === 'test' &&

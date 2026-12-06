@@ -1,7 +1,7 @@
 import type { DataSource, EntityManager } from 'typeorm';
 
-import { City } from '../../src/modules/delivery/entities/city.entity.js';
-import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
+import { City } from '../../project/src/modules/delivery/entities/city.entity.js';
+import { DeliveryZone } from '../../project/src/modules/delivery/entities/delivery-zone.entity.js';
 
 type Db = DataSource | EntityManager;
 

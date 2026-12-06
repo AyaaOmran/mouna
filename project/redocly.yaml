@@ -3,4 +3,4 @@ extends:
 
 apis:
   monat@v1:
-    root: ./docs/api/swagger.yaml
+    root: ../docs/api/swagger.yaml

@@ -14,7 +14,7 @@ import { Pool } from 'pg';
 import {
   createDataSourceOptions,
   validateDatabaseEnvironment,
-} from '../../src/database/database.config.js';
+} from '../../project/src/database/database.config.js';
 
 import type { SpawnSyncReturns } from 'node:child_process';
 
@@ -299,7 +299,7 @@ describe('database configuration', () => {
 
   it('exports a single DataSource from the CLI entry point', async () => {
     await withEnvironment(syntheticEnvironment, async () => {
-      const module = await import('../../src/database/data-source.js');
+      const module = await import('../../project/src/database/data-source.js');
       expect(module.default).toBeDefined();
       expect(typeof module.default.initialize).toBe('function');
       expect(Object.keys(module)).toEqual(['default']);

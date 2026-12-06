@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OrderReviewsInputDto } from '../src/modules/reviews/dto/reviews.dto.js';
-import { createValidationPipe } from '../src/common/create-validation-pipe.js';
+import { OrderReviewsInputDto } from '../project/src/modules/reviews/dto/reviews.dto.js';
+import { createValidationPipe } from '../project/src/common/create-validation-pipe.js';
 
 const pipe = createValidationPipe();
 const metadata = { type: 'body' as const, metatype: OrderReviewsInputDto };

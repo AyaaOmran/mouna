@@ -88,6 +88,8 @@ Index product_id for aggregates. Replace the unique order_id constraint; do not 
 
 Store `shipping_company_name` as free text next to `tracking_number`. Remove `shipping_company_id` and the `ShippingCompany` foreign key.
 
+`shipping_city_id` is a nullable FK to `shipping_cities` (ADR-031). New checkout orders require an active city that belongs to `shipping_country_id` and store both the FK and a `recipient_city` name snapshot. Legacy rows keep free-text `recipient_city` with `shipping_city_id = null` (no backfill). The country fee snapshot on the order is unchanged.
+
 ### SubscriptionPlan
 
 - `subscription_plans.box_id` is `NOT NULL` and references `boxes.product_id` (the catalog box product's shared primary key). A plan cannot exist without a linked box (U12, A-02; ADR-027).
@@ -102,7 +104,7 @@ Do not create these ERD entities (ADR-021):
 - `DeliverySlot` — no weekday slot tables (`spec §9.1`, `§22`).
 - `ShippingCompany` — the company name is free text on the order (`spec §9.2`, `§22`).
 
-`DeliveryZone`, `DeliveryPeriod`, `ShippingCountry`, and `DeliverySetting` remain, as seeded reference data with no admin CRUD.
+`City`, `DeliveryZone`, `DeliveryPeriod`, `ShippingCountry`, `ShippingCity`, and `DeliverySetting` remain, as seeded reference data with no admin CRUD. `DeliveryZone.city_id` is mandatory and references `cities.id`. `ShippingCity.shipping_country_id` is mandatory and references `shipping_countries.id` (ADR-031).
 
 ## Constraint changes
 
@@ -158,6 +160,9 @@ Keep the ERD performance indexes. Add:
 | OtpChallenge | `(phone, purpose, consumed_at)` | Active challenge lookup |
 | PaymentTransaction | `gateway_reference` unique | Webhook idempotency |
 | Order | `(inventory_held, status)` | Release scans |
+| DeliveryZone | `city_id` | Cascade filter by city (ADR-031) |
+| Address | `city_id` | Mandatory city for saved addresses; zone must belong to the city (ADR-031) |
+| ShippingCity | `shipping_country_id` | Cascade filter by shipping country; unique with `name` (ADR-031) |
 
 ## Types and integrity
 
@@ -179,9 +184,11 @@ These rows are prepared before launch and have no admin CRUD (`spec §22`, `§26
 | `SystemSetting` | One row: `platform_name`, `currency = SYP`. `payment_deadline_minutes` and `commission_rate` are nullable until configured per environment. The owner selected initial values of 30 minutes and 10%. The historical seed migration inserts Swagger-example numerics only so its DDL can satisfy `NOT NULL`; migration `ClearSystemSettingLaunchNumericDefaults` clears them to `NULL`. | Data migration + corrective migration; configure approved values per environment |
 | `DeliverySetting` | One row: `min_preparation_hours` (default 4) | Data migration |
 | `PaymentMethod` | Active methods | Reference seed |
-| `DeliveryZone` | Service zones with a fixed `fee` | Reference seed |
+| `City` | Official local-delivery cities (`name`, `is_active`) | Reference seed |
+| `DeliveryZone` | Service zones with a fixed `fee` and mandatory `city_id` | Reference seed |
 | `DeliveryPeriod` | Fixed period list (`name`, `start_time`, `end_time`) | Reference seed |
 | `ShippingCountry` | Supported countries with a fixed `fee` | Reference seed |
+| `ShippingCity` | Closed cities per shipping country (`name`, `is_active`, `shipping_country_id`); Lebanon 10 + Jordan 10 | Reference seed |
 | `Category` | `طبخات` (`allows_shipping = false`), `مونة` and `صناديق` (`allows_shipping = true`), all `active` | Category seed (standalone; not part of reference seed) |
 
 Data migrations run with the schema and are idempotent. The reference seed runs after migrations and before traffic, upserts by natural key, and never truncates. The category seed is a separate explicit step: it inserts missing names with `ON CONFLICT (name) DO NOTHING` and never overwrites admin edits or truncates. Development sample data uses a separate development seed that never runs in production. See [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md#seeding).

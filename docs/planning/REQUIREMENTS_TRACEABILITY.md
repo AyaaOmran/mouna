@@ -20,7 +20,7 @@ This matrix links the product to the design. It does not show that any row is im
 | Payments | payments | ADR-005, ADR-020 | PaymentTransaction, Refund | `/payments` | Payments | Security, jobs | security, jobs | Webhook idempotency, retry after failure |
 | Reviews | reviews | ADR-029 | Review | `POST /orders/{orderId}/reviews` | Reviews | API | api rule | Optional subset, once per item, seven-day window; no grandma rating |
 | Subscriptions | subscriptions | ADR-006, ADR-007 | Subscription, SubscriptionDelivery | `/subscriptions` | Subscriptions | Jobs, database | jobs rule | Dates and refund |
-| Delivery reference data | delivery-settings | spec §9, §22, §26, ADR-021 | DeliveryZone, DeliveryPeriod, ShippingCountry, DeliverySetting | public reference GETs | Delivery | API | api rule | Nearest-date rule |
+| Delivery reference data | delivery-settings | spec §9, §22, §26, ADR-021, ADR-031 | City, DeliveryZone, DeliveryPeriod, ShippingCountry, ShippingCity, DeliverySetting | public reference GETs (`/cities`, `/delivery-zones`, `/shipping-countries`, `/shipping-countries/{id}/cities`, availability) | Delivery | API | api rule | Nearest-date rule; City→Zone and Country→ShippingCity cascades |
 | Dashboard | dashboard | spec §14, ADR-022 | read models | `/admin/dashboard` | Reports | API | api rule | Five cards, three keys |
 | Dues | reports | spec §24 | order items, deliveries | `/admin/reports/*` | Reports | Database | database rule | Fixture math |
 | Customer admin read | customers-admin | spec §21 | User | `/admin/customers` | Identity | Security | security rule | Secret redaction, function keys |

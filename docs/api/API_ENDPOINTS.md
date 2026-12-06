@@ -1,6 +1,8 @@
 # API endpoints
 
-The working contract is [swagger.yaml](swagger.yaml), OpenAPI 3.0.3, contract version 3.5.0. It is the source for every path, method, request schema, response schema, and permission key that the agent implements.
+The working contract is [swagger.yaml](swagger.yaml), OpenAPI 3.0.3, contract version 3.6.0. It is the source for every path, method, request schema, response schema, and permission key that the agent implements.
+
+Version 3.6.0 documents cascading locations (ADR-031): `GET /cities`, optional `city_id` on `GET /delivery-zones`, `GET /shipping-countries/{id}/cities`, required address `city_id`, and shipping checkout `shipping_city_id` (free-text `city` / `recipient_city` no longer accepted on input).
 
 Version 3.5.0 defines `payment_url` on `POST /payments` and HTTP 200 for completed mock payments and resumed hosted checkout sessions.
 
@@ -26,7 +28,7 @@ The major version is the URL prefix `/api/v1`. Breaking changes require a new ma
 
 Auth, account, admin customers, super admin, dashboard and reports, public catalog, admin grandmas, admin catalog, admin subscriptions, reviews, subscriptions, checkout reference data, customer orders, payments, and admin orders.
 
-There is no cart resource. There is no CMS resource. There is no grandma-login resource. There are no delivery-admin resources: zones, periods, countries, and settings are seeded before launch (ADR-021).
+There is no cart resource. There is no CMS resource. There is no grandma-login resource. There are no delivery-admin resources: cities, zones, periods, countries, shipping cities, and settings are seeded before launch (ADR-021, ADR-031).
 
 The notification and order-status namespaces are documented in [REALTIME.md](REALTIME.md).
 

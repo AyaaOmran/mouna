@@ -1,5 +1,68 @@
 # Implementation progress
 
+## 2026-12-06 — Cascading locations: Phase 7 hardening, docs, frontend handoff
+
+- Authority: [ADR-031](../architecture/adr/ADR-031-cascading-locations.md); Phase 7 brief (no behavior change).
+- Scope: migration chain safety on `mouna_test` (up → down 0020/0019/0018/0017 → up); Swagger contract bump to **3.6.0**; docs consistency for cascading locations; frontend handoff `docs/frontend/cascading-locations-handoff.md`; full unit + e2e verification. No application behavior changes.
+- Contract/schema: `docs/api/swagger.yaml` **3.6.0** (planned breaking bump for address `city_id` and shipping `shipping_city_id`); `api:lint` valid (54 existing-style warnings); `db:test:migration:check` — no drift.
+- Shared docs: `API_ENDPOINTS.md`, `README.md`, `AGENTS.md`, chatbot addresses, ADR-021 note, `REQUIREMENTS_TRACEABILITY.md`, `USER_ROLES_AND_PERMISSIONS.md`, delivery-settings contract version, this entry + status 7/7.
+- Verification: migration chain on `mouna_test` — up to latest → revert 0020→0019→0018→0017 → up again — all succeeded; `db:test:migration:check` — no drift. `api:lint` — valid, 54 existing-style warnings. Full `npm test` after reset+migrate+`db:test:seed:reference`+`db:test:seed:categories`: **780 passed**, **2 failed** (`arabic-development-seed` CLI timeout under load), **1 skipped**; alone after clean reset **4/4**. Full `npm run test:e2e` after fresh reset+migrate+seeds: **143 passed**, **3 failed** under parallel load (`app.e2e` catalog admin; `subscription-reminders` BullMQ ×2), **1 skipped** (auth throttle opt-in); alone after clean reset: `app.e2e` **5/5**, `subscription-reminders` **3/3**. `npm run lint` exit 0 (existing warnings). `npx prettier --check` exit 1 (332 pre-existing style issues; Phase 7 did not run `--write`). `npm run build` exit 0. No dedicated `typecheck` script; build covers compile.
+- Remaining: none for cascading locations (7/7). Stop after this phase.
+
+## 2026-12-06 — Cascading locations: Phase 6 shipping checkout city_id
+
+- Authority: [ADR-031](../architecture/adr/ADR-031-cascading-locations.md); [shipping.md](../features/shipping.md); Phase 6 brief.
+- Scope: migration `1796002000020-AddOrderShippingDetailShippingCityId` (nullable FK + index, **no backfill**); `OrderShippingDetail.shipping_city_id`; checkout `ShippingDetailInput` requires `shipping_city_id` and rejects free-text `recipient_city` (`forbidNonWhitelisted` → `422 VALIDATION_ERROR`); server derives stored `recipient_city` from the active city name; validates active city (`SHIPPING_CITY_NOT_FOUND`) and city∈country (`CITY_COUNTRY_MISMATCH`); keeps `COUNTRY_NOT_SUPPORTED` and fee snapshot unchanged. Additive `shipping_city_id` (null for legacy) on order shipping responses. Gift shipping shares the same `shipping` object (local gift recipient fields still rejected). No local delivery, events, subscriptions, or fee changes.
+- Contract/schema: additive Swagger request/response (no version bump); migration 0020; `api:lint` valid (54 existing-style warnings); `db:test:migration:check` — no drift.
+- Shared docs: `shipping.md`, `ERROR_HANDLING.md`, `DATABASE_DESIGN.md`, `MONAT_ERD.md`, `DATABASE_MIGRATIONS.md`, chatbot knowledge (destination city), this entry; Shipping / Delivery reference → In Progress.
+- Verification: focused checkout/DTO/migration — 33/33. Reset helper + migrate + reference seed. Full `npm test` after clean `mouna_test` reset: **781 passed**, **1 failed** under parallel load (`arabic-development-seed` CLI timeout — **4/4 alone** after clean reset), **1 skipped**. Phase 5 shipping-cities reverse test updated to down 0020 before 0019 (FK dependency). Full `npm run test:e2e` after clean reset: **142 passed**, **4 failed** under parallel pollution/BullMQ (`cooked_food` missing, extra reference rows, reminder job races — **catalog 12/12**, **public-products 4/4**, **checkout-reference 12/12**, **admin-orders 9/9** alone), **1 skipped** (auth throttle opt-in).
+- Remaining: Phase 7 finish/verification.
+
+## 2026-12-06 — Cascading locations: Phase 5 shipping cities
+
+- Authority: [ADR-031](../architecture/adr/ADR-031-cascading-locations.md); [delivery-settings.md](../features/delivery-settings.md); Phase 5 brief.
+- Scope: migration `1796002000019-CreateShippingCitiesTable` (no seed data in migration); `ShippingCity` entity + relation on `ShippingCountry`; idempotent reference seed for Lebanon 10 + Jordan 10 cities (lookup country by name; fees untouched); public `GET /shipping-countries/:id/cities` (active, `id ASC`, unpaginated; response `id`/`name`/`shipping_country_id`; inactive/unknown country → `404 SHIPPING_COUNTRY_NOT_FOUND`; invalid id → `422 VALIDATION_ERROR`). `GET /shipping-countries` unchanged. No checkout, orders, `order_shipping_details`, gifts, events, or subscriptions. Test DataSources that register `ShippingCountry` also register `ShippingCity` (TypeORM inverse relation).
+- Contract/schema: additive Swagger path + `ShippingCity` schema (no version bump); migration 0019; `api:lint` valid (53 existing warnings); `db:test:migration:check` — no drift.
+- Shared docs: `delivery-settings.md`, `ERROR_HANDLING.md`, `DATABASE_DESIGN.md`, `MONAT_ERD.md`, `DATABASE_MIGRATIONS.md`, ADR-022 allow-list, this entry.
+- Verification: focused delivery/seed/migration — 59/59. Checkout reference e2e — 12/12. Reset helper `test/helpers/reset-mouna-test-db.mjs` refuses non-`*_test` (`Refusing to reset: require NODE_ENV=test and a *_test database name`). Full `npm test` after clean `mouna_test` reset: **776 passed**, **1 failed** under parallel load (`arabic-development-seed` CLI timeout — **4/4 alone** after clean reset), **1 skipped**. Full `npm run test:e2e` after clean reset: **146 passed**, **1 skipped** (auth throttle opt-in). Alone: checkout-reference + delivery-availability **22/22**.
+- Remaining: phases 6–7 (remaining API, finish, verification).
+
+## 2026-12-06 — Cascading locations: Phase 4 addresses city_id
+
+- Authority: [ADR-031](../architecture/adr/ADR-031-cascading-locations.md); [addresses.md](../features/addresses.md); Phase 4 brief.
+- Scope: migration `1796002000018-AddAddressCityId` (nullable → backfill including soft-deleted → fail if unmatched → NOT NULL + index); Address entity/DTO/service require `city_id`; derive `city` text from city name; validate active city + active zone belonging to city (`CITY_NOT_FOUND`, `ZONE_NOT_FOUND`, `ZONE_CITY_MISMATCH`); additive `city_id` on responses. Swagger updated for Phase 3 cities/zones and Phase 4 address fields (no version bump). No orders, checkout, gifts, events, subscriptions, or shipping cities.
+- Contract/schema: `docs/api/swagger.yaml` additive (`/cities`, optional zone `city_id`, Address `city_id`); migration 0018; `api:lint` passed (existing warnings only).
+- Shared docs: `addresses.md`, `ERROR_HANDLING.md`, `DATABASE_DESIGN.md`, `MONAT_ERD.md`, `DATABASE_MIGRATIONS.md`, this entry; Addresses status → In Progress pending verification.
+- Verification: focused addresses unit/migration/identity — 24/24. Addresses e2e — 13/13. `api:lint` passed (existing warnings). `db:test:migration:check` — no drift. Full `npm test` on clean `mouna_test`: **769 passed**, **2 failed** under parallel load (`arabic-development-seed` CLI timeout — **4/4 alone**; `categories-seed` polluted by concurrent product FKs — **5/5 after clean reset**, fails alone once products reference seed rows), **1 skipped**. Full `npm run test:e2e`: **142 passed**, **1 skipped** (auth throttle opt-in `AUTH_E2E_THROTTLE=1`). Alone: delivery-availability **10/10**, checkout-reference **8/8**.
+- Remaining: phases 5–7 (shipping cities, remaining API, finish, verification).
+
+## 2026-12-06 — Cascading locations: Phase 3 cities and zones API
+
+- Authority: [ADR-031](../architecture/adr/ADR-031-cascading-locations.md); [delivery-settings.md](../features/delivery-settings.md); Phase 3 brief.
+- Scope: public `GET /cities` (active, `id ASC`); optional `city_id` on `GET /delivery-zones` (invalid → `422 VALIDATION_ERROR`; unknown/inactive city → `200 []`); additive `city_id` on zone responses. Cities added to ADR-022 unpaginated allow-list. No addresses, orders, checkout, shipping cities, or Swagger version bump.
+- Contract/schema: Nest controllers/DTOs only in this phase. Swagger for Phase 3 paths deferred to Phase 4 (now applied additively).
+- Shared docs: `delivery-settings.md`; ADR-022 allow-list; this progress entry.
+- Verification: `npm test -- src/modules/delivery test/reference-seed-cities-zones.integration.spec.ts` — 56/56 passed. `npm run test:e2e -- test/checkout-reference-data.e2e-spec.ts` — 8/8 passed. Full `npm test` after clean `mouna_test` reset: 766 passed, 1 failed (arabic CLI guard timeout under load; 4/4 alone), 1 skipped. Full `npm run test:e2e`: 123 passed, 1 failed under parallel load on cities assertion (8/8 alone), 11 skipped (delivery-availability suite setup under load). Fixed `orders-checkout.integration.spec.ts` manual `DeliveryReferenceService` construction to inject `City` repo.
+- Remaining: phases 4–7 (addresses, shipping cities, remaining API, finish, verification).
+
+## 2026-12-06 — Cascading locations: Phase 2 local cities and zones (schema + seed)
+
+- Authority: [ADR-031](../architecture/adr/ADR-031-cascading-locations.md); Phase 2 brief.
+- Scope: forward migration `1796002000017-AddCitiesAndDeliveryZoneCityId`; `City` entity; `DeliveryZone.cityId`; reference seed for 7 Syrian cities and 21 zones (5 original names/fees preserved); test fixtures updated; seed idempotency/mapping tests. No addresses, orders, shipping cities, or public API/Swagger changes.
+- Contract/schema: migration only (no Swagger).
+- Shared docs: ADR-031 clarifications (optional `city_id` filter, unpaginated allow-list, Phase 5 shipping-cities seed); Q37–Q39; `DATABASE_DESIGN.md`; `MONAT_ERD.md`; `DATABASE_MIGRATIONS.md`.
+- Verification: `npm run db:test:migration:run` applied `1796002000017`; `npm run db:test:migration:check` — no schema drift; `npm run db:test:seed:reference` succeeded; `npm test -- test/reference-seed-cities-zones.integration.spec.ts` — 3/3 passed. Full `npm test` with `mouna_test`: 92 files passed / 3 failed (pre-existing: missing `@anthropic-ai/sdk` in `node_modules`, Arabic development-seed timeout, categories-seed polluted rows). AppModule/e2e suites fail to import for the same missing Anthropic package; not introduced by this phase.
+- Remaining: phases 3–7. Restore `@anthropic-ai/sdk` install before AppModule/e2e verification.
+
+## 2026-12-06 — Cascading locations: Phase 1 documentation (ADR-031)
+
+- Authority: user Phase 1 brief; [ADR-021](../architecture/ARCHITECTURE_DECISIONS.md) (extended); [ADR-031](../architecture/adr/ADR-031-cascading-locations.md).
+- Scope: documentation only — accepted ADR-031 (cascading City → Zone and Shipping Country → Shipping City), annotated ADR-021 as Extended, resolved Q33–Q36. No application code, migration, seed, Swagger, or test changes.
+- Contract/schema: none in this phase (planned across phases 2–7).
+- Shared docs: ADR-031 file; `ARCHITECTURE_DECISIONS.md`; `OPEN_QUESTIONS.md`; this progress entry; short note in `IMPLEMENTATION_STATUS.md`.
+- Verification: not run (docs-only phase; no code or tests).
+- Remaining: phases 2–7 (schema/migration, seed, API contract, implementation, tests, verification). Confirm seed city/zone lists and whether `GET /delivery-zones` requires `city_id` before schema work.
+
 ## 2026-12-05 — CI: GitHub Actions jobs and notification socket test stability
 
 - Authority: [ADR-026: GitHub Actions CI](../architecture/adr/ADR-026-github-actions-ci.md); [CI/CD](../engineering/CI_CD.md); `.github/workflows/ci.yml`.

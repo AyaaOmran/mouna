@@ -1,10 +1,12 @@
 # CI/CD
 
+> Submission/overview docs for this pipeline: [`ci-cd/README.md`](../../ci-cd/README.md).
+
 GitHub Actions is the CI provider. The pipeline contract is `.github/workflows/ci.yml`, recorded in [ADR-026: GitHub Actions CI](../architecture/adr/ADR-026-github-actions-ci.md).
 
 ## Triggers and hardening
 
-The workflow runs for pushes and pull requests targeting `main` or `develop`.
+The workflow runs for pushes to `main` or `develop`; pull requests targeting `main` or `develop`; and `workflow_dispatch`. The Deploy job runs only on push to `develop` or `workflow_dispatch` (see [`ci-cd/README.md`](../../ci-cd/README.md)).
 
 - Repository permissions grant `contents: read`.
 - Concurrency is grouped by workflow and ref; superseded runs are cancelled.

@@ -134,6 +134,7 @@ export class OrderCheckoutService {
 
     let feeAmount = 0;
     let addressId: number | null = null;
+    let resolvedRecipientCity: string | null = null;
 
     if (input.order_type === 'regular') {
       if (isGift) {
@@ -225,6 +226,28 @@ export class OrderCheckoutService {
           },
         ]);
       }
+      const shippingCity = await this.deliveryReference.findShippingCity(
+        input.shipping.shipping_city_id,
+      );
+      if (!shippingCity || !shippingCity.isActive) {
+        orderValidationFailed([
+          {
+            field: 'shipping.shipping_city_id',
+            code: 'SHIPPING_CITY_NOT_FOUND',
+            message: 'مدينة الشحن غير موجودة أو غير نشطة.',
+          },
+        ]);
+      }
+      if (shippingCity!.shippingCountryId !== country!.id) {
+        orderValidationFailed([
+          {
+            field: 'shipping.shipping_city_id',
+            code: 'CITY_COUNTRY_MISMATCH',
+            message: 'مدينة الشحن لا تنتمي إلى بلد الشحن المحدد.',
+          },
+        ]);
+      }
+      resolvedRecipientCity = shippingCity!.name;
       feeAmount = roundMoneyHalfUp(Number(country!.fee));
     } else {
       if (!input.event) {
@@ -391,7 +414,19 @@ export class OrderCheckoutService {
       feeAmount,
       isGift,
       customerNotes: input.customer_notes ?? null,
-      shippingDetail: input.shipping ?? null,
+      shippingDetail:
+        input.shipping && resolvedRecipientCity != null
+          ? {
+              shipping_country_id: input.shipping.shipping_country_id,
+              shipping_city_id: input.shipping.shipping_city_id,
+              recipient_city: resolvedRecipientCity,
+              recipient_name: input.shipping.recipient_name,
+              recipient_phone: input.shipping.recipient_phone,
+              recipient_address: input.shipping.recipient_address,
+              preferred_send_date: input.shipping.preferred_send_date,
+              shipping_notes: input.shipping.shipping_notes,
+            }
+          : null,
       eventDetail: input.event
         ? {
             event_type: input.event.event_type,

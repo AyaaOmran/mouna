@@ -77,7 +77,7 @@ describe('CustomersService', () => {
       id: 3,
       user_id: 7,
       delivery_zone_id: 8,
-      delivery_zone: { id: 8, name: 'دمشق', fee: '500.00', isActive: true },
+      delivery_zone: { id: 8, name: 'دمشق', fee: '500.00', isActive: true, cityId: 1 },
       city: 'دمشق',
     } as Address]);
 
@@ -90,7 +90,7 @@ describe('CustomersService', () => {
     expect(result.addresses[0]).toMatchObject({
       id: '3',
       delivery_zone_id: '8',
-      delivery_zone: { id: '8', name: 'دمشق', fee: 500, is_active: true },
+      delivery_zone: { id: '8', name: 'دمشق', fee: 500, is_active: true, city_id: '1' },
     });
     expect(typeof result.addresses[0].id).toBe('string');
     expect(typeof result.addresses[0].delivery_zone_id).toBe('string');
@@ -105,7 +105,7 @@ describe('CustomersService', () => {
       id: 4,
       user_id: 7,
       delivery_zone_id: 8,
-      delivery_zone: { id: 8, name: 'دمشق', fee: '500.00', isActive: true },
+      delivery_zone: { id: 8, name: 'دمشق', fee: '500.00', isActive: true, cityId: 1 },
     } as Address]);
 
     const result = await service.detail(7, { id: 1, role: 'super_admin' });

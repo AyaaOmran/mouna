@@ -69,10 +69,9 @@ export class ShippingDetailInputDto {
   @Min(1)
   shipping_country_id!: number;
 
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  recipient_city!: string;
+  @IsInt()
+  @Min(1)
+  shipping_city_id!: number;
 
   @IsString()
   @MinLength(1)

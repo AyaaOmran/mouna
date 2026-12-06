@@ -1,4 +1,13 @@
-import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  type Relation,
+} from 'typeorm';
+
+import { ShippingCity } from './shipping-city.entity.js';
 
 @Entity('shipping_countries')
 @Check('CHK_shipping_countries_fee_nonneg', '"fee" >= 0')
@@ -15,4 +24,7 @@ export class ShippingCountry {
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive!: boolean;
+
+  @OneToMany(() => ShippingCity, (city) => city.shippingCountry)
+  shippingCities?: Relation<ShippingCity>[];
 }

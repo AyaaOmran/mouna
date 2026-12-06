@@ -41,7 +41,10 @@ import { UserPermission } from '../src/modules/identity/entities/user-permission
 import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { SystemSetting } from '../src/modules/identity/entities/system-setting.entity.js';
 import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
+import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from './helpers/address.fixture.js';
+import { createTestCity, createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
 import { PaymentMethod } from '../src/modules/payments/entities/payment-method.entity.js';
 import { PaymentTransaction } from '../src/modules/payments/entities/payment-transaction.entity.js';
@@ -202,19 +205,29 @@ describeDatabase('Customer subscription creation and expiry with PostgreSQL and 
       grandma_id: grandma.id, season_id: null, box_id: box.product_id, plan_type: 'weekly', name: `sub-create-hidden-${suffix}`,
       image_url: null, price: '12.35', duration_days: 21, deliveries_count: 3, availability_status: 'unavailable',
     });
-    zone = await db.getRepository(DeliveryZone).save({ name: `sub-create-zone-${suffix}`, fee: '0.75', isActive: true });
-    inactiveZone = await db.getRepository(DeliveryZone).save({ name: `sub-create-inactive-zone-${suffix}`, fee: '1.00', isActive: false });
-    address = await db.getRepository(Address).save({
-      user_id: customer.id, delivery_zone_id: zone.id, city: 'Test city', street: 'Test street',
-      access_details: null, phone: customer.phone, is_default: true, deleted_at: null,
+    const city = await createTestCity(db, `sub-create-city-${suffix}`);
+    zone = await createTestDeliveryZone(db, {
+      name: `sub-create-zone-${suffix}`,
+      fee: '0.75',
+      isActive: true,
+      cityId: city.id,
     });
-    foreignAddress = await db.getRepository(Address).save({
-      user_id: otherCustomer.id, delivery_zone_id: zone.id, city: 'Other city', street: 'Other street',
-      access_details: null, phone: otherCustomer.phone, is_default: true, deleted_at: null,
+    inactiveZone = await createTestDeliveryZone(db, {
+      name: `sub-create-inactive-zone-${suffix}`,
+      fee: '1.00',
+      isActive: false,
+      cityId: city.id,
     });
-    inactiveZoneAddress = await db.getRepository(Address).save({
-      user_id: customer.id, delivery_zone_id: inactiveZone.id, city: 'Test city', street: 'Inactive zone street',
-      access_details: null, phone: customer.phone, is_default: false, deleted_at: null,
+    address = await createTestAddress(db, {
+      user_id: customer.id, zone, city: 'Test city', street: 'Test street', phone: customer.phone, is_default: true,
+    });
+    foreignAddress = await createTestAddress(db, {
+      user_id: otherCustomer.id, zone, city: 'Other city', street: 'Other street', phone: otherCustomer.phone,
+      is_default: true,
+    });
+    inactiveZoneAddress = await createTestAddress(db, {
+      user_id: customer.id, zone: inactiveZone, city: 'Test city', street: 'Inactive zone street',
+      phone: customer.phone, is_default: false,
     });
     electronicMethod = await db.getRepository(PaymentMethod).save({ name: `sub-create-electronic-${suffix}`, type: PaymentMethodType.Electronic, isActive: true });
     cashMethod = await db.getRepository(PaymentMethod).save({ name: `sub-create-cash-${suffix}`, type: PaymentMethodType.CashOnDelivery, isActive: true });

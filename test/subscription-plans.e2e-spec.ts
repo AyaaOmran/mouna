@@ -37,7 +37,10 @@ import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { Permission } from '../src/modules/identity/entities/permission.entity.js';
 import { UserPermission } from '../src/modules/identity/entities/user-permission.entity.js';
 import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
+import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from './helpers/address.fixture.js';
+import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
 import { Subscription } from '../src/modules/subscriptions/entities/subscription.entity.js';
 import { SubscriptionPlan } from '../src/modules/subscriptions/entities/subscription-plan.entity.js';
@@ -130,10 +133,13 @@ describeDatabase('Subscription plan routes with PostgreSQL and real guards', () 
       image_url: null, price: '10.00', duration_days: 7, deliveries_count: 1, availability_status: 'active',
     });
     planId = plan.id;
-    zone = await db.getRepository(DeliveryZone).save({ name: `plan-http-${suffix}`, fee: '1.00', isActive: true });
-    address = await db.getRepository(Address).save({
-      user_id: customer.id, delivery_zone_id: zone.id, city: 'Test', street: 'Test', access_details: null,
-      phone: customer.phone, is_default: true, deleted_at: null,
+    zone = await createTestDeliveryZone(db, {
+      name: `plan-http-${suffix}`,
+      fee: '1.00',
+      isActive: true,
+    });
+    address = await createTestAddress(db, {
+      user_id: customer.id, zone, street: 'Test', phone: customer.phone, is_default: true,
     });
     const subscription = await db.getRepository(Subscription).save({
       plan_id: planId, customer_id: customer.id, address_id: address.id, status: 'pending_payment', start_date: '2026-12-01',

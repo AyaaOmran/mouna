@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { City } from '../../delivery/entities/city.entity.js';
 import { DeliveryZone } from '../../delivery/entities/delivery-zone.entity.js';
 import { Address } from '../entities/address.entity.js';
 import { User } from '../entities/user.entity.js';
@@ -42,7 +43,11 @@ export class AddressesService {
       });
       if (!user) throw this.notFound();
 
-      await this.validateZone(manager, input.delivery_zone_id);
+      const cityName = await this.validateCityAndZone(
+        manager,
+        input.city_id,
+        input.delivery_zone_id,
+      );
       const addresses = manager.getRepository(Address);
       const activeCount = await addresses.count({
         where: { user_id: userId, deleted_at: IsNull() },
@@ -65,7 +70,8 @@ export class AddressesService {
       const saved = await addresses.save(addresses.create({
         user_id: userId,
         delivery_zone_id: input.delivery_zone_id,
-        city: input.city,
+        city_id: input.city_id,
+        city: cityName,
         street: input.street,
         access_details: input.access_details ?? null,
         phone: input.phone,
@@ -87,11 +93,16 @@ export class AddressesService {
       });
       if (!user) throw this.notFound();
 
-      await this.validateZone(manager, input.delivery_zone_id);
+      const cityName = await this.validateCityAndZone(
+        manager,
+        input.city_id,
+        input.delivery_zone_id,
+      );
       const addresses = manager.getRepository(Address);
+      // Lock the address row alone; joining relations with FOR UPDATE fails on
+      // PostgreSQL once multiple nullable-side outer joins are present.
       const old = await addresses.findOne({
         where: { id: addressId, user_id: userId, deleted_at: IsNull() },
-        relations: { delivery_zone: true },
         lock: { mode: 'pessimistic_write' },
       });
       if (!old) throw this.notFound();
@@ -108,7 +119,8 @@ export class AddressesService {
 
       if (!isReferenced) {
         old.delivery_zone_id = input.delivery_zone_id;
-        old.city = input.city;
+        old.city_id = input.city_id;
+        old.city = cityName;
         old.street = input.street;
         old.access_details = input.access_details ?? null;
         old.phone = input.phone;
@@ -125,7 +137,8 @@ export class AddressesService {
       const replacement = await addresses.save(addresses.create({
         user_id: userId,
         delivery_zone_id: input.delivery_zone_id,
-        city: input.city,
+        city_id: input.city_id,
+        city: cityName,
         street: input.street,
         access_details: input.access_details ?? null,
         phone: input.phone,
@@ -158,17 +171,41 @@ export class AddressesService {
     });
   }
 
-  private async validateZone(manager: EntityManager, zoneId: number): Promise<void> {
+  private async validateCityAndZone(
+    manager: EntityManager,
+    cityId: number,
+    zoneId: number,
+  ): Promise<string> {
+    const city = await manager.getRepository(City).findOne({
+      where: { id: cityId },
+    });
+    if (!city || !city.isActive) {
+      throw new UnprocessableEntityException({
+        code: 'CITY_NOT_FOUND',
+        message: 'المدينة غير موجودة أو غير نشطة.',
+      });
+    }
+
     const zone = await manager.getRepository(DeliveryZone).findOne({
       where: { id: zoneId },
     });
     if (!zone || !zone.isActive) {
       throw new UnprocessableEntityException({
-        code: 'VALIDATION_ERROR',
-        message: 'منطقة التوصيل غير نشطة.',
+        code: 'ZONE_NOT_FOUND',
+        message: 'منطقة التوصيل غير موجودة أو غير نشطة.',
       });
     }
+
+    if (zone.cityId !== city.id) {
+      throw new UnprocessableEntityException({
+        code: 'ZONE_CITY_MISMATCH',
+        message: 'منطقة التوصيل لا تنتمي إلى المدينة المحددة.',
+      });
+    }
+
+    return city.name;
   }
+
   async findActiveForCustomer(
     customerId: number,
     addressId: number,
@@ -188,6 +225,7 @@ export class AddressesService {
     }
     return address;
   }
+
   private async isReferenced(manager: EntityManager, addressId: number): Promise<boolean> {
     const result = await manager.query(
       `SELECT (EXISTS (SELECT 1 FROM orders WHERE address_id = $1) OR EXISTS (SELECT 1 FROM subscriptions WHERE address_id = $1)) AS referenced`,
@@ -210,8 +248,10 @@ export class AddressesService {
           name: row.delivery_zone.name,
           fee: Number(row.delivery_zone.fee),
           is_active: row.delivery_zone.isActive,
+          city_id: String(row.delivery_zone.cityId),
         },
       }),
+      city_id: String(row.city_id),
       city: row.city,
       street: row.street,
       access_details: row.access_details,

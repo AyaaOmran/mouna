@@ -15,6 +15,7 @@ describe('OrderCheckoutService', () => {
   let deliveryReference: {
     findActiveDeliveryZone: ReturnType<typeof vi.fn>;
     findActiveShippingCountry: ReturnType<typeof vi.fn>;
+    findShippingCity: ReturnType<typeof vi.fn>;
     findDeliveryPeriod: ReturnType<typeof vi.fn>;
     deliveryPeriodToSlice: ReturnType<typeof vi.fn>;
   };
@@ -74,6 +75,7 @@ describe('OrderCheckoutService', () => {
     deliveryReference = {
       findActiveDeliveryZone: vi.fn().mockResolvedValue({ fee: '5.00' }),
       findActiveShippingCountry: vi.fn(),
+      findShippingCity: vi.fn(),
       findDeliveryPeriod: vi.fn(),
       deliveryPeriodToSlice: vi.fn(),
     };
@@ -290,7 +292,7 @@ describe('OrderCheckoutService', () => {
 
   const shippingPayload = {
     shipping_country_id: 5,
-    recipient_city: 'عمّان',
+    shipping_city_id: 11,
     recipient_name: 'هدى',
     recipient_phone: '+962790000000',
     recipient_address: 'شارع الملك',
@@ -305,7 +307,16 @@ describe('OrderCheckoutService', () => {
 
   it('resolves a valid shipping gift with country-based fee only', async () => {
     products.loadForCheckoutPreview.mockResolvedValue([shippingSnapshot]);
-    deliveryReference.findActiveShippingCountry.mockResolvedValue({ fee: '12.00' });
+    deliveryReference.findActiveShippingCountry.mockResolvedValue({
+      id: 5,
+      fee: '12.00',
+    });
+    deliveryReference.findShippingCity.mockResolvedValue({
+      id: 11,
+      name: 'عمّان',
+      isActive: true,
+      shippingCountryId: 5,
+    });
 
     const body: CheckoutRequestDto = {
       order_type: 'shipping',
@@ -331,9 +342,70 @@ describe('OrderCheckoutService', () => {
     expect(result.shippingDetail).toMatchObject({
       recipient_name: 'هدى',
       recipient_city: 'عمّان',
+      shipping_city_id: 11,
     });
     expect(deliveryReference.findActiveShippingCountry).toHaveBeenCalledWith(5);
+    expect(deliveryReference.findShippingCity).toHaveBeenCalledWith(11);
     expect(deliveryReference.findActiveDeliveryZone).not.toHaveBeenCalled();
+  });
+
+  it('rejects unknown or inactive shipping city with SHIPPING_CITY_NOT_FOUND', async () => {
+    products.loadForCheckoutPreview.mockResolvedValue([shippingSnapshot]);
+    deliveryReference.findActiveShippingCountry.mockResolvedValue({
+      id: 5,
+      fee: '12.00',
+    });
+    deliveryReference.findShippingCity.mockResolvedValue(null);
+
+    await expect(
+      service.resolveCheckout(99, {
+        order_type: 'shipping',
+        items: [{ product_id: 1, quantity: 1 }],
+        shipping: shippingPayload,
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'ORDER_VALIDATION_FAILED',
+        details: [
+          {
+            field: 'shipping.shipping_city_id',
+            code: 'SHIPPING_CITY_NOT_FOUND',
+          },
+        ],
+      },
+    });
+  });
+
+  it('rejects shipping city of another country with CITY_COUNTRY_MISMATCH', async () => {
+    products.loadForCheckoutPreview.mockResolvedValue([shippingSnapshot]);
+    deliveryReference.findActiveShippingCountry.mockResolvedValue({
+      id: 5,
+      fee: '12.00',
+    });
+    deliveryReference.findShippingCity.mockResolvedValue({
+      id: 11,
+      name: 'بيروت',
+      isActive: true,
+      shippingCountryId: 9,
+    });
+
+    await expect(
+      service.resolveCheckout(99, {
+        order_type: 'shipping',
+        items: [{ product_id: 1, quantity: 1 }],
+        shipping: shippingPayload,
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'ORDER_VALIDATION_FAILED',
+        details: [
+          {
+            field: 'shipping.shipping_city_id',
+            code: 'CITY_COUNTRY_MISMATCH',
+          },
+        ],
+      },
+    });
   });
 
   it.each([

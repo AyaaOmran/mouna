@@ -21,7 +21,10 @@ import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Box } from '../src/modules/catalog/entities/box.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
+import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from './helpers/address.fixture.js';
+import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
 import { Notification, NotificationType } from '../src/modules/identity/entities/notification.entity.js';
 import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
@@ -144,14 +147,16 @@ describeDatabase('Subscription delivery reminders with PostgreSQL and BullMQ', (
       grandma_id: grandma.id, season_id: null, box_id: box.product_id, plan_type: 'weekly', name: `reminder-plan-${suffix}`,
       image_url: null, price: '12.00', duration_days: 14, deliveries_count: 2, availability_status: 'active',
     });
-    zone = await db.getRepository(DeliveryZone).save({ name: `reminder-zone-${suffix}`, fee: '0.00', isActive: true });
-    addressA = await db.getRepository(Address).save({
-      user_id: customerA.id, delivery_zone_id: zone.id, city: 'Test', street: 'Reminder A', access_details: null,
-      phone: customerA.phone, is_default: true, deleted_at: null,
+    zone = await createTestDeliveryZone(db, {
+      name: `reminder-zone-${suffix}`,
+      fee: '0.00',
+      isActive: true,
     });
-    addressB = await db.getRepository(Address).save({
-      user_id: customerB.id, delivery_zone_id: zone.id, city: 'Test', street: 'Reminder B', access_details: null,
-      phone: customerB.phone, is_default: true, deleted_at: null,
+    addressA = await createTestAddress(db, {
+      user_id: customerA.id, zone, street: 'Reminder A', phone: customerA.phone, is_default: true,
+    });
+    addressB = await createTestAddress(db, {
+      user_id: customerB.id, zone, street: 'Reminder B', phone: customerB.phone, is_default: true,
     });
 
     const activeA = await createSubscription(customerA, 'active');

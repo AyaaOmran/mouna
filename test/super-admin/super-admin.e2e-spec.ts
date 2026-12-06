@@ -6,15 +6,15 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource, In } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../src/app.module.js';
-import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
-import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
-import { ActivityLog } from '../../src/modules/identity/entities/activity-log.entity.js';
-import { Permission } from '../../src/modules/identity/entities/permission.entity.js';
-import { UserPermission } from '../../src/modules/identity/entities/user-permission.entity.js';
-import { User, UserRole, UserStatus } from '../../src/modules/identity/entities/user.entity.js';
+import { AppModule } from '../../project/src/app.module.js';
+import { createValidationPipe } from '../../project/src/common/create-validation-pipe.js';
+import { HttpExceptionFilter } from '../../project/src/common/filters/http-exception.filter.js';
+import { ActivityLog } from '../../project/src/modules/identity/entities/activity-log.entity.js';
+import { Permission } from '../../project/src/modules/identity/entities/permission.entity.js';
+import { UserPermission } from '../../project/src/modules/identity/entities/user-permission.entity.js';
+import { User, UserRole, UserStatus } from '../../project/src/modules/identity/entities/user.entity.js';
 
-vi.mock('../../src/common/throttler-redis.storage.js', () => ({
+vi.mock('../../project/src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
     increment() { throw new Error('Super Admin E2E does not use auth throttling'); }
   },

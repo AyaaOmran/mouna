@@ -1,13 +1,13 @@
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { CategoryService } from '../src/modules/catalog/category.service.js';
-import { Season } from '../src/modules/catalog/entities/season.entity.js';
-import { SeasonService } from '../src/modules/catalog/season.service.js';
-import { ActivityLog } from '../src/modules/identity/entities/activity-log.entity.js';
-import { User, UserRole, UserStatus } from '../src/modules/identity/entities/user.entity.js';
-import { ActivityLogService } from '../src/modules/identity/activity-log.service.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { CategoryService } from '../project/src/modules/catalog/category.service.js';
+import { Season } from '../project/src/modules/catalog/entities/season.entity.js';
+import { SeasonService } from '../project/src/modules/catalog/season.service.js';
+import { ActivityLog } from '../project/src/modules/identity/entities/activity-log.entity.js';
+import { User, UserRole, UserStatus } from '../project/src/modules/identity/entities/user.entity.js';
+import { ActivityLogService } from '../project/src/modules/identity/activity-log.service.js';
 
 const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DATABASE?.endsWith('_test')) && Boolean(process.env.DB_HOST) && Boolean(process.env.DB_USERNAME) && process.env.DB_PASSWORD !== undefined;
 if (process.env.MONAT_REQUIRE_DB === '1' && !configured) throw new Error('A configured test database is required');

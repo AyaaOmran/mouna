@@ -16,21 +16,21 @@ vi.hoisted(() => {
   process.env.PAYMENT_PROVIDER ??= 'unconfigured';
 });
 
-import { AppModule } from '../src/app.module.js';
-import { Address } from '../src/modules/identity/entities/address.entity.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Box } from '../src/modules/catalog/entities/box.entity.js';
-import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { AppModule } from '../project/src/app.module.js';
+import { Address } from '../project/src/modules/identity/entities/address.entity.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Box } from '../project/src/modules/catalog/entities/box.entity.js';
+import { Product } from '../project/src/modules/catalog/entities/product.entity.js';
+import { DeliveryZone } from '../project/src/modules/delivery/entities/delivery-zone.entity.js';
 import { createTestAddress } from './helpers/address.fixture.js';
 import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
-import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { Notification, NotificationType } from '../src/modules/identity/entities/notification.entity.js';
-import { User, UserRole } from '../src/modules/identity/entities/user.entity.js';
-import { Subscription } from '../src/modules/subscriptions/entities/subscription.entity.js';
-import { SubscriptionDelivery } from '../src/modules/subscriptions/entities/subscription-delivery.entity.js';
-import { SubscriptionPlan } from '../src/modules/subscriptions/entities/subscription-plan.entity.js';
-import { SubscriptionRemindersService } from '../src/modules/identity/subscription-reminders.service.js';
+import { Grandma } from '../project/src/modules/grandmas/entities/grandma.entity.js';
+import { Notification, NotificationType } from '../project/src/modules/identity/entities/notification.entity.js';
+import { User, UserRole } from '../project/src/modules/identity/entities/user.entity.js';
+import { Subscription } from '../project/src/modules/subscriptions/entities/subscription.entity.js';
+import { SubscriptionDelivery } from '../project/src/modules/subscriptions/entities/subscription-delivery.entity.js';
+import { SubscriptionPlan } from '../project/src/modules/subscriptions/entities/subscription-plan.entity.js';
+import { SubscriptionRemindersService } from '../project/src/modules/identity/subscription-reminders.service.js';
 
 const configured = process.env.NODE_ENV === 'test' && Boolean(process.env.DB_DATABASE?.endsWith('_test'))
   && Boolean(process.env.DB_HOST) && Boolean(process.env.DB_USERNAME);

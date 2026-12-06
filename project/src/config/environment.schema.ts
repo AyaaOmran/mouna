@@ -15,6 +15,8 @@ export const environmentSchema = databaseJoiSchema
     CHATBOT_MAX_CONVERSATIONS_PER_IP: Joi.number().integer().positive().default(10),
     CHATBOT_TRUST_PROXY_HOPS: Joi.number().integer().min(0).default(0),
     CHATBOT_IP_HASH_SECRET: Joi.string().trim().allow('').optional(),
+    // Absolute or cwd-relative path to docs/chatbot-knowledge (optional override).
+    CHATBOT_KNOWLEDGE_DIR: Joi.string().trim().min(1).optional(),
     JWT_ACCESS_SECRET: Joi.string().min(32).required(),
     REDIS_URL: Joi.string().uri().required(),
     SMS_PROVIDER: Joi.string().valid('console', 'ultramsg', 'mock').required(),

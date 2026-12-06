@@ -4,9 +4,10 @@ export default defineConfig({
   // Resolves the path aliases declared in tsconfig.json, including the ones
   // added by `nest g library`. Requires Vite 8, which ships this option.
   resolve: { tsconfigPaths: true },
+  server: { fs: { allow: ['..'] } },
   test: {
     globals: false,
     root: './',
-    include: ['**/*.spec.ts'],
+    include: ['src/**/*.spec.ts', '../test/**/*.spec.ts'],
   },
 });

@@ -10,12 +10,12 @@ import { App } from 'supertest/types.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource } from 'typeorm';
 
-import { AppModule } from '../src/app.module.js';
-import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { applyReferenceSeed } from '../src/database/seeds/reference-data.js';
+import { AppModule } from '../project/src/app.module.js';
+import { HttpExceptionFilter } from '../project/src/common/filters/http-exception.filter.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Product } from '../project/src/modules/catalog/entities/product.entity.js';
+import { Grandma } from '../project/src/modules/grandmas/entities/grandma.entity.js';
+import { applyReferenceSeed } from '../project/src/database/seeds/reference-data.js';
 
 const testEnvironmentConfigured =
   process.env.NODE_ENV === 'test' &&

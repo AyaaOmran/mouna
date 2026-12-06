@@ -1,7 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { ReviewsController } from '../src/modules/reviews/reviews.controller.js';
-import type { ReviewsService } from '../src/modules/reviews/reviews.service.js';
+import { ReviewsController } from '../project/src/modules/reviews/reviews.controller.js';
+import type { ReviewsService } from '../project/src/modules/reviews/reviews.service.js';
 
 describe('ReviewsController.submit', () => {
   it('passes the authenticated customer and maps identifiers to response strings', async () => {

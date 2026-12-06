@@ -1,7 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { createValidationPipe } from '../src/common/create-validation-pipe.js';
-import { CheckoutRequestDto } from '../src/modules/orders/dto/checkout-request.dto.js';
+import { createValidationPipe } from '../project/src/common/create-validation-pipe.js';
+import { CheckoutRequestDto } from '../project/src/modules/orders/dto/checkout-request.dto.js';
 
 const pipe = createValidationPipe();
 const metadata = { type: 'body' as const, metatype: CheckoutRequestDto };

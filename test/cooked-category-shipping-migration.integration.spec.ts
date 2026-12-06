@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { DataSource, QueryFailedError, type QueryRunner } from 'typeorm';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import { ProtectCookedCategoryShipping1796002000011 } from '../src/database/migrations/1796002000011-ProtectCookedCategoryShipping.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import { ProtectCookedCategoryShipping1796002000011 } from '../project/src/database/migrations/1796002000011-ProtectCookedCategoryShipping.js';
 
 const configured = process.env.NODE_ENV === 'test'
   && Boolean(process.env.DB_DATABASE?.endsWith('_test'))

@@ -8,25 +8,25 @@ import { randomInt } from 'node:crypto';
 import { io, type Socket } from 'socket.io-client';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createDataSourceOptions } from '../src/database/database.config.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
 import {
   Notification,
   NotificationStatus,
   NotificationType,
-} from '../src/modules/identity/entities/notification.entity.js';
+} from '../project/src/modules/identity/entities/notification.entity.js';
 import {
   User,
   UserRole,
   UserStatus,
-} from '../src/modules/identity/entities/user.entity.js';
-import { TokenService } from '../src/modules/identity/auth/token.service.js';
-import { NotificationsModule } from '../src/modules/notifications/notifications.module.js';
-import { createValidationPipe } from '../src/common/create-validation-pipe.js';
+} from '../project/src/modules/identity/entities/user.entity.js';
+import { TokenService } from '../project/src/modules/identity/auth/token.service.js';
+import { NotificationsModule } from '../project/src/modules/notifications/notifications.module.js';
+import { createValidationPipe } from '../project/src/common/create-validation-pipe.js';
 
 const configured =
   process.env.NODE_ENV === 'test' &&
   Boolean(process.env.DB_DATABASE?.endsWith('_test'));
-const entityModules = import.meta.glob('../src/modules/**/*.entity.ts', {
+const entityModules = import.meta.glob('../project/src/modules/**/*.entity.ts', {
   eager: true,
 });
 const allEntities = Object.values(entityModules).flatMap((module) =>

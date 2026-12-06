@@ -3,21 +3,21 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DataSource, QueryFailedError } from 'typeorm';
-import { createDataSourceOptions } from '../src/database/database.config.js';
-import dataSource from '../src/database/data-source.js';
-import { CreateCategoriesAndSeasons1795980000000 } from '../src/database/migrations/1795980000000-CreateCategoriesAndSeasons.js';
-import { CreateGrandmas1796000372334 } from '../src/database/migrations/1796000372334-CreateGrandmas.js';
-import { CreateProductsAndBoxes1796001000000 } from '../src/database/migrations/1796001000000-CreateProductsAndBoxes.js';
-import { FixProductLeadTimeCheck1796001000001 } from '../src/database/migrations/1796001000001-FixProductLeadTimeCheck.js';
-import { Box } from '../src/modules/catalog/entities/box.entity.js';
-import { BoxItem } from '../src/modules/catalog/entities/box-item.entity.js';
-import { Category } from '../src/modules/catalog/entities/category.entity.js';
-import { Product } from '../src/modules/catalog/entities/product.entity.js';
-import { ProductImage } from '../src/modules/catalog/entities/product-image.entity.js';
-import { Season } from '../src/modules/catalog/entities/season.entity.js';
-import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { Recipe } from '../src/modules/grandmas/entities/recipe.entity.js';
-import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
+import { createDataSourceOptions } from '../project/src/database/database.config.js';
+import dataSource from '../project/src/database/data-source.js';
+import { CreateCategoriesAndSeasons1795980000000 } from '../project/src/database/migrations/1795980000000-CreateCategoriesAndSeasons.js';
+import { CreateGrandmas1796000372334 } from '../project/src/database/migrations/1796000372334-CreateGrandmas.js';
+import { CreateProductsAndBoxes1796001000000 } from '../project/src/database/migrations/1796001000000-CreateProductsAndBoxes.js';
+import { FixProductLeadTimeCheck1796001000001 } from '../project/src/database/migrations/1796001000001-FixProductLeadTimeCheck.js';
+import { Box } from '../project/src/modules/catalog/entities/box.entity.js';
+import { BoxItem } from '../project/src/modules/catalog/entities/box-item.entity.js';
+import { Category } from '../project/src/modules/catalog/entities/category.entity.js';
+import { Product } from '../project/src/modules/catalog/entities/product.entity.js';
+import { ProductImage } from '../project/src/modules/catalog/entities/product-image.entity.js';
+import { Season } from '../project/src/modules/catalog/entities/season.entity.js';
+import { Grandma } from '../project/src/modules/grandmas/entities/grandma.entity.js';
+import { Recipe } from '../project/src/modules/grandmas/entities/recipe.entity.js';
+import { VoiceMessage } from '../project/src/modules/grandmas/entities/voice-message.entity.js';
 
 const configured =
   process.env.NODE_ENV === 'test' &&

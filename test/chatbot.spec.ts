@@ -1,21 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readdir } from 'node:fs/promises';
-import { ChatbotLimits } from '../src/chatbot/chatbot-limits.service.js';
-import { normalizeChatbotIp, resolveChatbotIp } from '../src/chatbot/chatbot-ip.js';
-import { ChatbotGateway } from '../src/chatbot/chatbot.gateway.js';
-import { ChatbotService } from '../src/chatbot/chatbot.service.js';
-import { LlmError, type LlmProvider } from '../src/chatbot/llm-provider.js';
+import { ChatbotLimits } from '../project/src/chatbot/chatbot-limits.service.js';
+import { normalizeChatbotIp, resolveChatbotIp } from '../project/src/chatbot/chatbot-ip.js';
+import { ChatbotGateway } from '../project/src/chatbot/chatbot.gateway.js';
+import { ChatbotService } from '../project/src/chatbot/chatbot.service.js';
+import { LlmError, type LlmProvider } from '../project/src/chatbot/llm-provider.js';
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { createServer } from 'node:http';
 import { io as connectSocket } from 'socket.io-client';
-import { RealtimeServer } from '../src/modules/realtime/realtime.server.js';
+import { RealtimeServer } from '../project/src/modules/realtime/realtime.server.js';
 
 const fakeSetup = vi.hoisted(() => ({
   name: 'fake', model: 'fixed',
   provider: { stream: async function* () { yield 'fixed'; } },
 }));
-vi.mock('../src/chatbot/llm-providers.js', () => ({
+vi.mock('../project/src/chatbot/llm-providers.js', () => ({
   createLlmProvider: () => fakeSetup,
   normalizeLlmError: () => ({ invalidConfiguration: false }),
 }));

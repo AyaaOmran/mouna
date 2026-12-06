@@ -6,17 +6,17 @@ import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource, IsNull } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../src/app.module.js';
-import { createDataSourceOptions } from '../../src/database/database.config.js';
-import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
-import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
-import { PasswordService } from '../../src/modules/identity/auth/password.service.js';
-import { User, UserRole, UserStatus } from '../../src/modules/identity/entities/user.entity.js';
-import { OtpChallenge, OtpPurpose } from '../../src/modules/identity/entities/otp-challenge.entity.js';
-import { RefreshToken } from '../../src/modules/identity/entities/refresh-token.entity.js';
-import { Notification, NotificationStatus, NotificationType } from '../../src/modules/identity/entities/notification.entity.js';
+import { AppModule } from '../../project/src/app.module.js';
+import { createDataSourceOptions } from '../../project/src/database/database.config.js';
+import { createValidationPipe } from '../../project/src/common/create-validation-pipe.js';
+import { HttpExceptionFilter } from '../../project/src/common/filters/http-exception.filter.js';
+import { PasswordService } from '../../project/src/modules/identity/auth/password.service.js';
+import { User, UserRole, UserStatus } from '../../project/src/modules/identity/entities/user.entity.js';
+import { OtpChallenge, OtpPurpose } from '../../project/src/modules/identity/entities/otp-challenge.entity.js';
+import { RefreshToken } from '../../project/src/modules/identity/entities/refresh-token.entity.js';
+import { Notification, NotificationStatus, NotificationType } from '../../project/src/modules/identity/entities/notification.entity.js';
 
-vi.mock('../../src/common/throttler-redis.storage.js', () => ({
+vi.mock('../../project/src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
     increment() { throw new Error('Account E2E does not use auth throttling'); }
   },

@@ -7,10 +7,10 @@ export class AddressInputDto {
   @Min(1)
   delivery_zone_id!: number;
 
-  @ApiProperty({ example: 'دمشق', maxLength: 100 })
-  @IsString()
-  @Length(1, 100)
-  city!: string;
+  @ApiProperty({ example: 1, description: 'Active city id; zone must belong to this city.' })
+  @IsInt()
+  @Min(1)
+  city_id!: number;
 
   @ApiProperty({ example: 'شارع الحمرا', maxLength: 255 })
   @IsString()

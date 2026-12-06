@@ -2,7 +2,7 @@
 
 TypeORM migrations are the only way the schema changes. `synchronize` is false in every environment, including tests. The application never runs migrations on boot.
 
-## Current state (updated 5 December 2026)
+## Current state (updated 6 December 2026)
 
 Migration **infrastructure** is implemented and verified (29 November 2026). **Feature schema** forward migrations exist under `src/database/migrations/` and are applied on disposable test databases such as `mouna_test` during development and integration tests; production has not received an application deploy that runs them. The architecture is fixed by [ADR-023](../architecture/adr/ADR-023-typeorm-cli-datasource.md), [ADR-024](../architecture/adr/ADR-024-migration-validation-and-deployment.md), and [ADR-025](../architecture/adr/ADR-025-seeding-and-environment-isolation.md).
 
@@ -13,12 +13,12 @@ Migration **infrastructure** is implemented and verified (29 November 2026). **F
 | `app.enableShutdownHooks()` in `main.ts` | Implemented |
 | `src/database/data-source.ts` | Implemented — default-exported DataSource |
 | Migration scripts in `package.json` | Implemented (11 scripts) |
-| `src/database/migrations/` | **28** timestamped forward migrations (identity through reviews; includes orders, subscriptions, payments, and catalog clusters). No `.gitkeep`-only empty directory. |
+| `src/database/migrations/` | **32** timestamped forward migrations (identity through reviews; includes orders, subscriptions, payments, catalog clusters, cities/zones, `addresses.city_id`, `shipping_cities`, and nullable `order_shipping_details.shipping_city_id`). No `.gitkeep`-only empty directory. |
 | `tsx` dev dependency | Installed (`4.23.15`, exact) |
 | Migration Vitest tests | Implemented (14 tests; 9 config-only, 5 with real PostgreSQL) |
 | CI migration or drift stage | Implemented in the GitHub Actions Build and Test job |
 
-**No migration has been applied to a production database.** Integration and migration-infrastructure tests use a disposable `mouna_test` PostgreSQL database. After a full `db:test:migration:run`, `migration:show` lists **28** applied migrations on that database (see `IMPLEMENTATION_PROGRESS.md` for verification dates).
+**No migration has been applied to a production database.** Integration and migration-infrastructure tests use a disposable `mouna_test` PostgreSQL database. After a full `db:test:migration:run`, `migration:show` lists **32** applied migrations on that database (see `IMPLEMENTATION_PROGRESS.md` for verification dates).
 
 ## Rules
 
@@ -214,7 +214,7 @@ There are three distinct kinds of data. Do not merge them.
 | Kind | Contents | When | Idempotent |
 |---|---|---|---|
 | Data migration | 26 `Permission` keys, the single `SystemSetting` row, the single `DeliverySetting` row | With the schema migration, before traffic | Yes |
-| Reference seed | `PaymentMethod`, `DeliveryZone`, `DeliveryPeriod`, `ShippingCountry` | After migrations, before traffic | Yes, upsert by stable natural key |
+| Reference seed | `PaymentMethod`, `City`, `DeliveryZone`, `DeliveryPeriod`, `ShippingCountry` | After migrations, before traffic | Yes, upsert by stable natural key |
 | Category seed | `طبخات`, `مونة`, `صناديق` with documented `status` and `allows_shipping` | After migrations, before traffic; separate from reference seed | Yes, insert missing names only (`ON CONFLICT (name) DO NOTHING`) |
 | Development seed | Sample grandmas, products, orders | Development only | Yes |
 

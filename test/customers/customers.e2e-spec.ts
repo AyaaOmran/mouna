@@ -10,6 +10,8 @@ import { AppModule } from '../../src/app.module.js';
 import { createValidationPipe } from '../../src/common/create-validation-pipe.js';
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
 import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from '../helpers/address.fixture.js';
+import { createTestDeliveryZone } from '../helpers/delivery-zone.fixture.js';
 import { Address } from '../../src/modules/identity/entities/address.entity.js';
 import { Permission } from '../../src/modules/identity/entities/permission.entity.js';
 import { UserPermission } from '../../src/modules/identity/entities/user-permission.entity.js';
@@ -94,20 +96,18 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
     await grant(admin.id, 'customers.view');
     await grant(viewAddressesAdmin.id, 'customers.view');
 
-    zone = await db.getRepository(DeliveryZone).save({
+    zone = await createTestDeliveryZone(db, {
       name: `customers-e2e-${suffix}`,
       fee: '500.00',
       isActive: true,
     });
-    await db.getRepository(Address).save({
+    await createTestAddress(db, {
       user_id: customer.id,
-      delivery_zone_id: zone.id,
-      city: 'دمشق',
+      zone,
       street: 'شارع الاختبار',
       access_details: 'قريب من المدرسة',
       phone: customer.phone,
       is_default: true,
-      deleted_at: null,
     });
   });
 

@@ -53,7 +53,7 @@ Rules (`spec §12`):
 - `GET /me` returns assigned permission keys for an admin. A Super Admin bypasses keys by role. Authorization reads the current assignments for every request, so a change applies to the next request (ADR-026).
 - Super Admin bypasses every key and is the only role for admin management and the activity log.
 - There is no `events`, `gifts`, `delivery`, `categories`, `boxes`, or `settings` key. Event and gift orders are filters on the single orders table.
-- Delivery zones, periods, countries, and settings are seeded before launch, so they have no admin keys (ADR-021).
+- Delivery cities, zones, periods, countries, shipping cities, and settings are seeded before launch, so they have no admin keys (ADR-021, ADR-031).
 
 Insert these 24 active rows in an idempotent data migration (ADR-025). Do not add keys without a new ADR. Customer addresses are covered by `customers.view`; customer orders and subscriptions are covered by `orders.view` and `subscriptions.view` respectively.
 

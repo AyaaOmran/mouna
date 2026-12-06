@@ -8,7 +8,7 @@ const metadata = { type: 'body' as const, metatype: CheckoutRequestDto };
 
 const baseShipping = {
   shipping_country_id: 1,
-  recipient_city: 'عمّان',
+  shipping_city_id: 2,
   recipient_name: 'هدى',
   recipient_phone: '+962790000000',
   recipient_address: 'شارع الملك',
@@ -65,5 +65,50 @@ describe('CheckoutRequestDto shipping.preferred_send_date', () => {
         ]),
       );
     }
+  });
+
+  it('requires shipping_city_id and rejects free-text recipient_city', async () => {
+    await expect(
+      transform({
+        order_type: 'shipping',
+        items: [{ product_id: 1, quantity: 1 }],
+        shipping: {
+          shipping_country_id: 1,
+          recipient_name: 'هدى',
+          recipient_phone: '+962790000000',
+          recipient_address: 'شارع الملك',
+          preferred_send_date: '2026-12-15',
+        },
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'VALIDATION_ERROR',
+        details: expect.arrayContaining([
+          expect.objectContaining({ field: 'shipping.shipping_city_id' }),
+        ]),
+      },
+    });
+
+    await expect(
+      transform({
+        order_type: 'shipping',
+        items: [{ product_id: 1, quantity: 1 }],
+        shipping: {
+          ...baseShipping,
+          preferred_send_date: '2026-12-15',
+          recipient_city: 'عمّان',
+        },
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'VALIDATION_ERROR',
+        details: expect.arrayContaining([
+          expect.objectContaining({
+            field: 'shipping.recipient_city',
+            code: 'WHITELISTVALIDATION',
+          }),
+        ]),
+      },
+    });
   });
 });

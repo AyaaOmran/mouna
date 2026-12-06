@@ -156,6 +156,10 @@ export function mapOrderToResponse(input: {
     shipping: input.shipping
       ? {
           shipping_country: toShippingCountryResponse(input.shipping.shipping_country),
+          shipping_city_id:
+            input.shipping.shipping_city_id == null
+              ? null
+              : String(input.shipping.shipping_city_id),
           recipient_city: input.shipping.recipient_city,
           recipient_name: input.shipping.recipient_name,
           recipient_phone: input.shipping.recipient_phone,

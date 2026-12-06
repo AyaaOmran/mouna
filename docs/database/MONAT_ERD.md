@@ -24,6 +24,7 @@ erDiagram
     orders ||..o{ order_items : "order_id"
     products ||..o{ order_items : "product_id"
     shipping_countries ||..o{ order_shipping_details : "shipping_country_id"
+    shipping_cities |o..o{ order_shipping_details : "shipping_city_id"
     orders ||--o| order_shipping_details : "order_id"
     users |o..o{ order_status_histories : "changed_by"
     orders ||..o{ order_status_histories : "order_id"
@@ -120,7 +121,8 @@ erDiagram
         serial id PK
         integer user_id FK
         integer delivery_zone_id FK
-        varchar city "varchar(255)"
+        integer city_id FK
+        varchar city "varchar(255), legacy text snapshot"
         varchar street "varchar(255)"
         text access_details "nullable"
         varchar phone "varchar(20)"
@@ -330,6 +332,7 @@ erDiagram
     order_shipping_details {
         integer order_id PK, FK
         integer shipping_country_id FK
+        integer shipping_city_id FK "nullable"
         varchar recipient_city "varchar(255)"
         varchar recipient_name "varchar(255)"
         varchar recipient_phone "varchar(20)"
@@ -378,6 +381,7 @@ erDiagram
     orders ||..o{ order_items : "order_id"
     products ||..o{ order_items : "product_id"
     shipping_countries ||..o{ order_shipping_details : "shipping_country_id"
+    shipping_cities |o..o{ order_shipping_details : "shipping_city_id"
     orders ||--o| order_shipping_details : "order_id"
     users |o..o{ order_status_histories : "changed_by"
     orders ||..o{ order_status_histories : "order_id"
@@ -504,11 +508,17 @@ erDiagram
 
 ```mermaid
 erDiagram
+    cities {
+        serial id PK
+        varchar name UK "varchar(255)"
+        boolean is_active
+    }
     delivery_zones {
         serial id PK
         varchar name UK "varchar(255)"
         numeric fee "numeric(10,2)"
         boolean is_active
+        integer city_id FK
     }
     delivery_periods {
         serial id PK
@@ -522,15 +532,25 @@ erDiagram
         numeric fee "numeric(10,2)"
         boolean is_active
     }
+    shipping_cities {
+        serial id PK
+        integer shipping_country_id FK
+        varchar name "varchar(255)"
+        boolean is_active
+    }
     delivery_settings {
         integer id PK
         integer min_preparation_hours
         timestamptz updated_at
     }
+    cities ||--o{ delivery_zones : "city_id"
+    cities ||--o{ addresses : "city_id"
     delivery_zones ||..o{ addresses : "delivery_zone_id"
     delivery_zones ||..o{ order_event_details : "delivery_zone_id"
     delivery_zones |o..o{ order_gift_details : "recipient_delivery_zone_id"
+    shipping_countries ||--o{ shipping_cities : "shipping_country_id"
     shipping_countries ||..o{ order_shipping_details : "shipping_country_id"
+    shipping_cities |o..o{ order_shipping_details : "shipping_city_id"
     delivery_periods |o..o{ orders : "delivery_period_id"
 ```
 
@@ -560,9 +580,11 @@ Composite keys and named integrity rules are listed below. Foreign-key reference
 | `refresh_tokens` | `UQ_a7838d2ba25be1342091b6695f1` | `UNIQUE (token_hash)` |
 | `refresh_tokens` | `idx_refresh_tokens_user` | `CREATE INDEX idx_refresh_tokens_user ON public.refresh_tokens USING btree (user_id)` |
 | `addresses` | `FK_addresses_delivery_zone` | `FOREIGN KEY (delivery_zone_id) REFERENCES delivery_zones(id) ON DELETE RESTRICT` |
+| `addresses` | `FK_addresses_city` | `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT` |
 | `addresses` | `FK_addresses_user` | `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE` |
 | `addresses` | `PK_addresses` | `PRIMARY KEY (id)` |
 | `addresses` | `idx_addresses_active_by_user` | `CREATE INDEX idx_addresses_active_by_user ON public.addresses USING btree (user_id) WHERE (deleted_at IS NULL)` |
+| `addresses` | `idx_addresses_city_id` | `CREATE INDEX idx_addresses_city_id ON public.addresses USING btree (city_id)` |
 | `addresses` | `uq_user_default_address` | `CREATE UNIQUE INDEX uq_user_default_address ON public.addresses USING btree (user_id) WHERE ((is_default = true) AND (deleted_at IS NULL))` |
 | `activity_logs` | `FK_d54f841fa5478e4734590d44036` | `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT` |
 | `activity_logs` | `PK_f25287b6140c5ba18d38776a796` | `PRIMARY KEY (id)` |
@@ -635,8 +657,10 @@ Composite keys and named integrity rules are listed below. Foreign-key reference
 | `order_status_histories` | `FK_order_status_histories_order` | `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE` |
 | `order_status_histories` | `PK_order_status_histories` | `PRIMARY KEY (id)` |
 | `order_shipping_details` | `FK_order_shipping_details_country` | `FOREIGN KEY (shipping_country_id) REFERENCES shipping_countries(id) ON DELETE RESTRICT` |
+| `order_shipping_details` | `FK_order_shipping_details_shipping_city` | `FOREIGN KEY (shipping_city_id) REFERENCES shipping_cities(id) ON DELETE RESTRICT` |
 | `order_shipping_details` | `FK_order_shipping_details_order` | `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE` |
 | `order_shipping_details` | `PK_order_shipping_details` | `PRIMARY KEY (order_id)` |
+| `order_shipping_details` | `idx_order_shipping_details_shipping_city_id` | `CREATE INDEX idx_order_shipping_details_shipping_city_id ON public.order_shipping_details USING btree (shipping_city_id)` |
 | `order_event_details` | `chk_order_event_guests_count` | `CHECK ((guests_count > 0))` |
 | `order_event_details` | `FK_order_event_details_order` | `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE` |
 | `order_event_details` | `FK_order_event_details_zone` | `FOREIGN KEY (delivery_zone_id) REFERENCES delivery_zones(id) ON DELETE RESTRICT` |
@@ -700,15 +724,23 @@ Composite keys and named integrity rules are listed below. Foreign-key reference
 
 | Table | Name | Definition |
 | --- | --- | --- |
+| `cities` | `PK_cities` | `PRIMARY KEY (id)` |
+| `cities` | `UQ_cities_name` | `UNIQUE (name)` |
 | `delivery_zones` | `CHK_delivery_zones_fee_nonneg` | `CHECK ((fee >= (0)::numeric))` |
 | `delivery_zones` | `PK_88bc4c12be62436a61930cf34a9` | `PRIMARY KEY (id)` |
 | `delivery_zones` | `UQ_03aaaa541dc091f178fcc2124d7` | `UNIQUE (name)` |
+| `delivery_zones` | `FK_delivery_zones_city` | `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT` |
+| `delivery_zones` | `idx_delivery_zones_city_id` | `CREATE INDEX idx_delivery_zones_city_id ON public.delivery_zones USING btree (city_id)` |
 | `delivery_periods` | `CHK_delivery_periods_time_order` | `CHECK ((start_time < end_time))` |
 | `delivery_periods` | `PK_fda33bb9b604f5b21a66de5f965` | `PRIMARY KEY (id)` |
 | `delivery_periods` | `UQ_a942f5c9f76487fa54ddd8a7273` | `UNIQUE (name)` |
 | `shipping_countries` | `CHK_shipping_countries_fee_nonneg` | `CHECK ((fee >= (0)::numeric))` |
 | `shipping_countries` | `PK_83c186c14bddf456e92f76bbfc9` | `PRIMARY KEY (id)` |
 | `shipping_countries` | `UQ_475cb618a530d931ecbacae29f9` | `UNIQUE (name)` |
+| `shipping_cities` | `PK_shipping_cities` | `PRIMARY KEY (id)` |
+| `shipping_cities` | `UQ_shipping_cities_country_name` | `UNIQUE (shipping_country_id, name)` |
+| `shipping_cities` | `FK_shipping_cities_shipping_country` | `FOREIGN KEY (shipping_country_id) REFERENCES shipping_countries(id) ON DELETE RESTRICT` |
+| `shipping_cities` | `idx_shipping_cities_shipping_country_id` | `CREATE INDEX idx_shipping_cities_shipping_country_id ON public.shipping_cities USING btree (shipping_country_id)` |
 | `delivery_settings` | `CHK_delivery_settings_min_preparation_hours_nonneg` | `CHECK ((min_preparation_hours >= 0))` |
 | `delivery_settings` | `CHK_delivery_settings_singleton_id` | `CHECK ((id = 1))` |
 | `delivery_settings` | `PK_4e465b6ab6d5d228142f32ec5d5` | `PRIMARY KEY (id)` |

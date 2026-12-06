@@ -224,6 +224,7 @@ export class OrdersService {
           shipping.create({
             order_id: order.id,
             shipping_country_id: resolved.shippingDetail.shipping_country_id,
+            shipping_city_id: resolved.shippingDetail.shipping_city_id,
             recipient_city: resolved.shippingDetail.recipient_city,
             recipient_name: resolved.shippingDetail.recipient_name,
             recipient_phone: resolved.shippingDetail.recipient_phone,

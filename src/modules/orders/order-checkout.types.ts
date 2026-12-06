@@ -1,7 +1,17 @@
 import type { CheckoutProductSnapshot, CheckoutStockLine } from '../catalog/products.service.js';
 import type { DeliveryPeriodSlice } from '../delivery/delivery-availability.types.js';
 import type { EventType, OrderType } from './entities/order-enums.js';
-import type { ShippingDetailInputDto } from './dto/checkout-nested.dto.js';
+
+export type ResolvedShippingDetail = {
+  shipping_country_id: number;
+  shipping_city_id: number;
+  recipient_city: string;
+  recipient_name: string;
+  recipient_phone: string;
+  recipient_address: string;
+  preferred_send_date: string;
+  shipping_notes?: string;
+};
 
 export type OrderPreviewResponse = {
   order_type: OrderType;
@@ -34,7 +44,7 @@ export type ResolvedCheckout = {
   feeAmount: number;
   isGift: boolean;
   customerNotes: string | null;
-  shippingDetail: ShippingDetailInputDto | null;
+  shippingDetail: ResolvedShippingDetail | null;
   eventDetail: {
     event_type: EventType;
     event_date: string;

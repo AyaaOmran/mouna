@@ -23,6 +23,12 @@ Use stable codes. Add a code only when a feature needs one, and add its Arabic m
 | `REVIEW_ALREADY_EXISTS` | 409 | The order already has a review |
 | `ORDER_NOT_DELIVERED` | 409 | Review attempted before the order is delivered |
 | `ADDRESS_LIMIT_REACHED` | 409 | Customer already has five active saved addresses; Arabic: `وصلت إلى الحد الأقصى وهو 5 عناوين نشطة.` |
+| `CITY_NOT_FOUND` | 422 | Address create/update: city id missing or inactive; Arabic: `المدينة غير موجودة أو غير نشطة.` |
+| `ZONE_NOT_FOUND` | 422 | Address create/update: delivery zone missing or inactive; Arabic: `منطقة التوصيل غير موجودة أو غير نشطة.` |
+| `ZONE_CITY_MISMATCH` | 422 | Address create/update: delivery zone does not belong to the selected city; Arabic: `منطقة التوصيل لا تنتمي إلى المدينة المحددة.` |
+| `SHIPPING_COUNTRY_NOT_FOUND` | 404 | `GET /shipping-countries/:id/cities`: country id missing or inactive; Arabic: `بلد الشحن غير موجود أو غير نشط.` |
+| `SHIPPING_CITY_NOT_FOUND` | 422 | Shipping checkout: city id missing or inactive (`ORDER_VALIDATION_FAILED` with `details[].code = SHIPPING_CITY_NOT_FOUND`); Arabic: `مدينة الشحن غير موجودة أو غير نشطة.` |
+| `CITY_COUNTRY_MISMATCH` | 422 | Shipping checkout: city does not belong to the selected shipping country (`ORDER_VALIDATION_FAILED` with `details[].code = CITY_COUNTRY_MISMATCH`); Arabic: `مدينة الشحن لا تنتمي إلى بلد الشحن المحدد.` |
 
 The filter logs 5xx with the request id and does not put the exception message in the response. 4xx messages come from the Arabic message catalog.
 

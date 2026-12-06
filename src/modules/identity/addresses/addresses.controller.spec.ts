@@ -31,8 +31,8 @@ describe('AddressesController', () => {
     } }).addresses;
     await controller.list({ user: { id: 7 } } as never);
     await controller.get({ user: { id: 7 } } as never, 9);
-    await controller.create({ user: { id: 7 } } as never, { delivery_zone_id: 3, city: 'دمشق', street: 'الشارع', phone: '+963900000000' });
-    await controller.update({ user: { id: 7 } } as never, 9, { delivery_zone_id: 3, city: 'دمشق', street: 'الشارع', phone: '+963900000000' });
+    await controller.create({ user: { id: 7 } } as never, { delivery_zone_id: 3, city_id: 1, street: 'الشارع', phone: '+963900000000' });
+    await controller.update({ user: { id: 7 } } as never, 9, { delivery_zone_id: 3, city_id: 1, street: 'الشارع', phone: '+963900000000' });
     await controller.delete({ user: { id: 7 } } as never, 9);
 
     expect(service.list).toHaveBeenCalledWith(7);

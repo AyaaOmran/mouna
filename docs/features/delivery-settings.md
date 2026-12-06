@@ -10,7 +10,7 @@ In: seeded reference data, the public read endpoints, and the nearest-delivery-d
 
 ## 3. User roles
 
-Guest and customer read active zones, countries, periods, and availability. No admin writes in v1.
+Guest and customer read active cities, zones, countries, periods, and availability. No admin writes in v1.
 
 ## 4. Permissions
 
@@ -26,11 +26,11 @@ Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_M
 
 ## 6. User workflows
 
-Checkout reads zones, countries, and availability. Before launch, a data migration inserts the `DeliverySetting` singleton and an idempotent reference seed upserts zones, periods, and countries (ADR-025).
+Checkout reads cities, zones (optionally filtered by `city_id`), countries, shipping cities per country, and availability. Before launch, a data migration inserts the `DeliverySetting` singleton and an idempotent reference seed upserts cities, zones, periods, countries, and shipping cities (ADR-025, ADR-031).
 
 ## 7. Related entities
 
-DeliveryZone, DeliveryPeriod, DeliverySetting, ShippingCountry.
+City, DeliveryZone, DeliveryPeriod, DeliverySetting, ShippingCountry, ShippingCity.
 
 ## 8. Related endpoints
 
@@ -38,16 +38,18 @@ Public reference GETs (global prefix `/api/v1`):
 
 | Route | Status |
 |---|---|
-| `GET /delivery-zones` | Implemented (Stage 5) |
-| `GET /shipping-countries` | Implemented (Stage 5) |
+| `GET /cities` | Implemented (Phase 3 cascading locations); active cities only, `id ASC`, unpaginated (ADR-022/ADR-031) |
+| `GET /delivery-zones` | Implemented (Stage 5); optional `city_id` filter; each item includes `city_id` (Phase 3) |
+| `GET /shipping-countries` | Implemented (Stage 5); unchanged in Phase 5 |
+| `GET /shipping-countries/:id/cities` | Implemented (Phase 5); active cities of that country, `id ASC`, unpaginated; inactive/unknown country → `404 SHIPPING_COUNTRY_NOT_FOUND`; invalid id → `422 VALIDATION_ERROR` |
 | `GET /payment-methods` | Implemented (Stage 5; `PaymentsModule`) |
 | `GET /delivery/availability` | Implemented (Stage 6); product lead time wired — **Verified** pending E2E (Q22) |
 
-Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes follow [swagger.yaml](../api/swagger.yaml) contract 3.0.0.
+Paths are listed in [API_ENDPOINTS.md](../api/API_ENDPOINTS.md). Field shapes follow [swagger.yaml](../api/swagger.yaml) contract 3.6.0.
 
 ## 9. Validation
 
-Fee is `numeric(10,2)`. `start_time` is before `end_time`. `min_preparation_hours` is a non-negative integer. Deactivated rows cannot be used for new orders.
+Fee is `numeric(10,2)`. `start_time` is before `end_time`. `min_preparation_hours` is a non-negative integer. Deactivated rows cannot be used for new orders. `GET /delivery-zones?city_id=` requires a positive integer when present (`422 VALIDATION_ERROR`); a missing, inactive, or unknown city returns `200` with an empty list.
 
 ## 10. Security requirements
 
@@ -110,6 +112,10 @@ Definition of done: [TESTING_STRATEGY.md](../engineering/TESTING_STRATEGY.md). P
 
 ## 18. Progress
 
+- 6 December 2026: Phase 7 cascading locations complete (7/7) — Swagger 3.6.0, docs/handoff, migration chain + full suite verification. No reference-data behavior change in this phase.
+- 6 December 2026: Phase 6 shipping checkout — `order_shipping_details.shipping_city_id` (nullable FK, no backfill); checkout requires `shipping_city_id` and derives `recipient_city` (ADR-031). See shipping feature progress.
+- 6 December 2026: Phase 5 shipping cities — `shipping_cities` table/migration, Lebanon/Jordan seed (10+10), public `GET /shipping-countries/:id/cities` (ADR-031). `GET /shipping-countries` unchanged. No checkout/orders/`order_shipping_details` changes.
+- 6 December 2026: Phase 3 cascading locations API — public `GET /cities` and optional `city_id` on `GET /delivery-zones` with additive `city_id` on zone items (ADR-031).
 - 1 December 2026: the delivery zones, shipping countries, availability, and payment methods GETs were marked public for the global authentication guard. Full DB-required E2E with Redis and `mouna_test` passed 55 tests, with one opt-in auth throttling test skipped. The Q22 product lead-time limitation remains.
 - Stage 5: `GET /delivery-zones`, `GET /shipping-countries`, `GET /payment-methods`.
 - Stage 6: `TypeOrmModule.forFeature` for `DeliveryPeriod` and `DeliverySetting`.

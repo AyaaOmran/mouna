@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Monat Al-Jaddat API (مونة الجدّات)
-  version: 3.5.0
+  version: 3.6.0
   description: |
-    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.5.0.
+    REST API contract for the «Monat Al-Jaddat» platform. This is contract version 3.6.0.
 
     **Sources of truth (priority order)**
     1. Requirements: `Monat_AlJaddat_Full_Concept_Simplified_Final_v33333333.md`, cited as **§n**.
@@ -450,7 +450,7 @@ paths:
         - Account
       summary: Add an address
       description: |
-        The zone must be an active service zone (§3.9-ب). A customer may have at most **5 active saved addresses** (`deleted_at IS NULL`); soft-deleted historical rows do not count. A sixth active address returns `409 ADDRESS_LIMIT_REACHED`. The check and insert are serialized in a transaction by locking the owning user row. With `is_default = true`, the previous default is unset (at most one active default per user; ERD v2 partial unique index).
+        Requires `city_id` and an active `delivery_zone_id` that belongs to that city (ADR-031). Free-text `city` is not accepted on input (`422 VALIDATION_ERROR`). Business failures use top-level `error.code`: `CITY_NOT_FOUND`, `ZONE_NOT_FOUND`, `ZONE_CITY_MISMATCH`. The zone must be an active service zone (§3.9-ب). A customer may have at most **5 active saved addresses** (`deleted_at IS NULL`); soft-deleted historical rows do not count. A sixth active address returns `409 ADDRESS_LIMIT_REACHED`. The check and insert are serialized in a transaction by locking the owning user row. With `is_default = true`, the previous default is unset (at most one active default per user; ERD v2 partial unique index).
       operationId: createMyAddress
       requestBody:
         required: true
@@ -495,6 +495,8 @@ paths:
         - Account
       summary: Update one of my addresses
       description: |
+        Same `AddressInput` rules as create: required `city_id`, zone must belong to the city; free-text `city` rejected.
+        Business failures use top-level `error.code`: `CITY_NOT_FOUND`, `ZONE_NOT_FOUND`, `ZONE_CITY_MISMATCH`.
         **ERD v2 address lifecycle (A-06):** if the address is already referenced by an order or subscription, the update
         **creates a new address row** and soft-deletes the old one. Orders and subscriptions keep the address they used.
         The response is the current address, and **its `id` may differ from the path ID**. Clients must use the returned `id`. Replacing a referenced address is atomic: the old row is soft-deleted and the replacement remains one active address, so this operation does not consume an additional address slot.
@@ -813,13 +815,37 @@ paths:
                 $ref: '#/components/schemas/VoiceMessagePublic'
         '404':
           $ref: '#/components/responses/NotFound'
+  /cities:
+    get:
+      tags:
+        - Checkout Reference Data
+      summary: List active local-delivery cities
+      operationId: listCities
+      security: []
+      responses:
+        '200':
+          description: Active cities ordered by id ascending.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/City'
   /delivery-zones:
     get:
       tags:
         - Checkout Reference Data
       summary: List active service zones with fees
+      description: Optional `city_id` filters to active zones of that city. Omitting it returns all active zones. An unknown or inactive city returns an empty array.
       operationId: listDeliveryZones
       security: []
+      parameters:
+        - name: city_id
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Id'
+          description: When set, return only active zones that belong to this city.
       responses:
         '200':
           description: Zones.
@@ -829,6 +855,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/DeliveryZone'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /shipping-countries:
     get:
       tags:
@@ -845,6 +873,36 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ShippingCountry'
+  /shipping-countries/{id}/cities:
+    get:
+      tags:
+        - Checkout Reference Data
+      summary: List active shipping cities for a shipping country
+      description: |
+        Returns active shipping cities for the given shipping country, ordered by id ascending.
+        Unpaginated (ADR-022 / ADR-031). An unknown or inactive country returns 404.
+      operationId: listShippingCountryCities
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+          description: Shipping country id.
+      responses:
+        '200':
+          description: Active shipping cities ordered by id ascending.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShippingCity'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /payment-methods:
     get:
       tags:
@@ -3556,7 +3614,8 @@ components:
         Checkout validation failed (§5). Top-level `error.code` is always `ORDER_VALIDATION_FAILED`.
         Possible `details[].code` values: `PRODUCT_NOT_AVAILABLE`, `OUT_OF_STOCK` (insufficient stock before
         reservation), `CHANNEL_NOT_ALLOWED`, `MULTIPLE_GRANDMAS`, `GRANDMA_UNAVAILABLE`, `ZONE_NOT_SERVED`,
-        `COUNTRY_NOT_SUPPORTED`, `DATE_BEFORE_LEAD_TIME`, `SCHEDULING_NOT_ALLOWED`, `SCHEDULING_INCOMPLETE`
+        `COUNTRY_NOT_SUPPORTED`, `SHIPPING_CITY_NOT_FOUND`, `CITY_COUNTRY_MISMATCH`, `DATE_BEFORE_LEAD_TIME`,
+        `SCHEDULING_NOT_ALLOWED`, `SCHEDULING_INCOMPLETE`
         (only one of `delivery_date` and `delivery_period_id`), `SCHEDULING_REQUIRED` (made-to-order cart with neither
         scheduling field on `regular` orders), `SLOT_NOT_AVAILABLE`, `GIFT_NOT_ALLOWED`,
         `CASH_NOT_ALLOWED`, `PAYMENT_METHOD_INACTIVE`, `ELECTRONIC_PAYMENT_REQUIRED`.
@@ -4245,6 +4304,7 @@ components:
       required:
         - id
         - delivery_zone_id
+        - city_id
         - city
         - street
         - phone
@@ -4258,8 +4318,11 @@ components:
           $ref: '#/components/schemas/Id'
         delivery_zone:
           $ref: '#/components/schemas/DeliveryZone'
+        city_id:
+          $ref: '#/components/schemas/Id'
         city:
           type: string
+          description: Legacy text snapshot. For new or updated addresses the server sets this from the selected city's name.
         street:
           type: string
         access_details:
@@ -4291,16 +4354,15 @@ components:
       additionalProperties: false
       required:
         - delivery_zone_id
-        - city
+        - city_id
         - street
         - phone
       properties:
         delivery_zone_id:
           $ref: '#/components/schemas/Id'
-        city:
-          type: string
-          minLength: 1
-          maxLength: 100
+        city_id:
+          $ref: '#/components/schemas/Id'
+          description: Required. Must be an active city, and the selected delivery zone must belong to it.
         street:
           type: string
           minLength: 1
@@ -5024,6 +5086,16 @@ components:
           format: double
           minimum: 0
           exclusiveMinimum: true
+    City:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
     DeliveryZone:
       type: object
       required:
@@ -5031,6 +5103,7 @@ components:
         - name
         - fee
         - is_active
+        - city_id
       properties:
         id:
           $ref: '#/components/schemas/Id'
@@ -5040,6 +5113,8 @@ components:
           $ref: '#/components/schemas/Money'
         is_active:
           type: boolean
+        city_id:
+          $ref: '#/components/schemas/Id'
     ShippingCountry:
       type: object
       required:
@@ -5056,6 +5131,19 @@ components:
           $ref: '#/components/schemas/Money'
         is_active:
           type: boolean
+    ShippingCity:
+      type: object
+      required:
+        - id
+        - name
+        - shipping_country_id
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        shipping_country_id:
+          $ref: '#/components/schemas/Id'
     DeliveryPeriod:
       type: object
       required:
@@ -5421,7 +5509,7 @@ components:
       additionalProperties: false
       required:
         - shipping_country_id
-        - recipient_city
+        - shipping_city_id
         - recipient_name
         - recipient_phone
         - recipient_address
@@ -5429,10 +5517,12 @@ components:
       properties:
         shipping_country_id:
           $ref: '#/components/schemas/Id'
-        recipient_city:
-          type: string
-          minLength: 1
-          maxLength: 100
+        shipping_city_id:
+          $ref: '#/components/schemas/Id'
+          description: |
+            Required for new shipping orders. Must be an active city belonging to
+            `shipping_country_id`. Free-text `recipient_city` is not accepted on input;
+            the server stores the city's name as the `recipient_city` snapshot.
         recipient_name:
           type: string
           minLength: 1
@@ -5658,6 +5748,7 @@ components:
       type: object
       required:
         - shipping_country
+        - shipping_city_id
         - recipient_city
         - recipient_name
         - recipient_phone
@@ -5665,6 +5756,13 @@ components:
       properties:
         shipping_country:
           $ref: '#/components/schemas/ShippingCountry'
+        shipping_city_id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          nullable: true
+          description: |
+            Selected shipping city id for new orders. Null on legacy rows created before
+            cascading shipping cities; `recipient_city` text remains the display snapshot.
         recipient_city:
           type: string
         recipient_name:

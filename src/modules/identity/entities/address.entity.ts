@@ -7,7 +7,9 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
+  type Relation,
 } from 'typeorm';
+import { City } from '../../delivery/entities/city.entity.js';
 import { DeliveryZone } from '../../delivery/entities/delivery-zone.entity.js';
 import { User } from './user.entity.js';
 
@@ -19,6 +21,7 @@ import { User } from './user.entity.js';
 @Index('idx_addresses_active_by_user', ['user_id'], {
   where: '"deleted_at" IS NULL',
 })
+@Index('idx_addresses_city_id', ['city_id'])
 export class Address {
   @PrimaryGeneratedColumn({ primaryKeyConstraintName: 'PK_addresses' })
   id!: number;
@@ -39,6 +42,16 @@ export class Address {
     foreignKeyConstraintName: 'FK_addresses_delivery_zone',
   })
   delivery_zone?: DeliveryZone;
+
+  @Column({ type: 'integer' })
+  city_id!: number;
+
+  @ManyToOne(() => City, { onDelete: 'RESTRICT', nullable: false })
+  @JoinColumn({
+    name: 'city_id',
+    foreignKeyConstraintName: 'FK_addresses_city',
+  })
+  cityEntity?: Relation<City>;
 
   @Column({ type: 'varchar', length: 255 })
   city!: string;

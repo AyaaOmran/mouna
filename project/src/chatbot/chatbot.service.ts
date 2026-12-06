@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   LlmError,
   MAX_OUTPUT_TOKENS,
@@ -21,10 +24,40 @@ import {
   type ChatbotRemaining,
 } from './chatbot-limits.service.js';
 
-const KNOWLEDGE_DIRECTORY = new URL(
-  '../../../docs/chatbot-knowledge/',
-  import.meta.url,
-);
+const KNOWLEDGE_FOLDER = path.join('docs', 'chatbot-knowledge');
+
+/**
+ * Resolves the customer chatbot corpus directory.
+ * Prefers CHATBOT_KNOWLEDGE_DIR, otherwise walks upward from this module
+ * and from process.cwd() until docs/chatbot-knowledge is found.
+ */
+export function resolveChatbotKnowledgeDirectory(
+  envValue = process.env.CHATBOT_KNOWLEDGE_DIR,
+  moduleDirectory = path.dirname(fileURLToPath(import.meta.url)),
+  cwd = process.cwd(),
+): string | undefined {
+  const configured = envValue?.trim();
+  if (configured) {
+    return path.resolve(configured);
+  }
+
+  for (const start of [moduleDirectory, cwd]) {
+    let current = path.resolve(start);
+    for (;;) {
+      const candidate = path.join(current, KNOWLEDGE_FOLDER);
+      if (existsSync(candidate)) {
+        return candidate;
+      }
+      const parent = path.dirname(current);
+      if (parent === current) {
+        break;
+      }
+      current = parent;
+    }
+  }
+
+  return undefined;
+}
 const EXCLUDED_FILES = new Set(['OPEN_QUESTIONS.md', 'golden-questions.md']);
 const REFERENCE_CONTEXT_TOKENS = 32_000;
 const CONVERSATION_TTL = 30 * 60_000;
@@ -93,9 +126,19 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
+    const knowledgeDirectory = resolveChatbotKnowledgeDirectory(
+      this.config.get<string>('CHATBOT_KNOWLEDGE_DIR'),
+    );
+    if (!knowledgeDirectory) {
+      this.logger.error(
+        'Chatbot disabled: knowledge directory could not be read',
+      );
+      return;
+    }
+
     let documents;
     try {
-      documents = await readdir(KNOWLEDGE_DIRECTORY, { withFileTypes: true });
+      documents = await readdir(knowledgeDirectory, { withFileTypes: true });
     } catch {
       this.logger.error(
         'Chatbot disabled: knowledge directory could not be read',
@@ -116,7 +159,7 @@ export class ChatbotService implements OnModuleInit, OnModuleDestroy {
       knowledge = await Promise.all(
         names.map(async (name) => {
           const source = await readFile(
-            new URL(encodeURIComponent(name), KNOWLEDGE_DIRECTORY),
+            path.join(knowledgeDirectory, name),
             'utf8',
           );
           const content = source

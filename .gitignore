@@ -54,6 +54,7 @@ lerna-debug.log*
 .temp
 .tmp
 /test/temp
+/project/test/temp
 
 # Runtime data
 var/media/

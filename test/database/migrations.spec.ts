@@ -537,7 +537,7 @@ describeDatabase('CLI and migration execution on disposable PostgreSQL', () => {
         [...testCliArgs(['migration:run', '-d', fixture.dataSourcePath])],
         databaseEnv,
       );
-      expect(run.status).toBe(0);
+      expect(run.status, String(run.stderr) + String(run.stdout)).toBe(0);
 
       const check = runNode(
         [

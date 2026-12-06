@@ -4,7 +4,7 @@ Pins below are the latest stable releases published on the npm registry or vendo
 
 | Component | Version | Source |
 |---|---|---|
-| Node.js | 24 | GitHub Actions CI in `.github/workflows/ci.yml` |
+| Node.js | 24.x | `package.json` engines `>=24 <25`; `.nvmrc` `24`; GitHub Actions CI in `.github/workflows/ci.yml` |
 | PostgreSQL | 18 | GitHub Actions CI in `.github/workflows/ci.yml` |
 | NestJS core, common, platform-express, testing | 12.6.3 | `npm view` on 27 November 2026. Peers: `rxjs` ^7.1.0, `reflect-metadata` ^0.2.0 |
 | @nestjs/swagger | 12.1.3 | Peer accepts TypeScript ^5.5 or ^6 and Nest ^12 |

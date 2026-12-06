@@ -24,7 +24,7 @@ Normative detail: [BUSINESS_LOGIC.md](../product/BUSINESS_LOGIC.md) and [STATE_M
 
 ## 6. User workflows
 
-Register stores a challenge and enqueues SMS. Verify creates the customer. Login checks the password and returns an access token plus a refresh token. Logout revokes the refresh token.
+Register stores a challenge and sends OTP synchronously through the configured SMS provider/fallback. Verify creates the customer. Login checks the password and returns an access token plus a refresh token. Logout revokes the refresh token.
 
 ## 7. Related entities
 
@@ -52,7 +52,7 @@ Argon2id is CPU heavy. Keep the cost at the OWASP recommendation once confirmed.
 
 ## 12. Background jobs
 
-`send-otp` on the `otp` queue.
+The OTP `otp` queue and `send-otp` job are DEFERRED. OTP SMS delivery remains synchronous, because the API exposes `delivery_mode` (`whatsapp|mock`) and async delivery cannot determine that value at response time without a contract change.
 
 ## 13. Edge cases
 
@@ -60,7 +60,7 @@ Second register for an unverified phone replaces the unconsumed challenge. A con
 
 ## 14. Failure scenarios
 
-SMS provider missing fails the job and does not create a user. The client can call register or forgot-password again. Wrong password returns 401 without revealing whether the phone exists.
+SMS provider missing or delivery failure does not create a user. The client can call register or forgot-password again. Wrong password returns 401 without revealing whether the phone exists.
 
 ## 15. Acceptance criteria
 

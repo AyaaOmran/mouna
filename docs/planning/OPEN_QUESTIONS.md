@@ -48,3 +48,10 @@ Customer-facing product gaps identified while extracting chatbot knowledge are r
 | C-04 | Partial order refunds are allowed. `payment_status` stays `paid` after a partial refund and becomes `refunded` only when cumulative refunds equal the full eligible amount. There is no `partially_refunded` enum. | `STATE_MACHINES.md`, `BUSINESS_LOGIC.md`, `swagger.yaml` |
 | O1 | Persist `order_items.product_name` as a `varchar(200)` snapshot of `products.name` at order creation. | ADR-028, `DATABASE_DESIGN.md § OrderItem`, `swagger.yaml § OrderItem` |
 | O2 | Use `orders.cancel_reason` as the only rejection/cancellation reason field; remove `reject_reason` from schema and API. | ADR-028, `DATABASE_DESIGN.md § Order`, `swagger.yaml § Order` |
+| Q33 | Official `cities` table (with `delivery_zones.city_id`) instead of free-text city for local delivery. | ADR-031 |
+| Q34 | Closed `shipping_cities` list per shipping country instead of free-text recipient city for new international shipping; fees stay at country level. | ADR-031 |
+| Q35 | `addresses.city_id` is mandatory for new addresses; legacy `city` text is kept, auto-filled, and backfilled from the zone's city. | ADR-031 |
+| Q36 | No dashboard CRUD for cities, shipping cities, zones, or countries in v1; reference seed only (same baseline as ADR-021). | ADR-031, ADR-021 |
+| Q37 | `GET /delivery-zones` keeps returning all zones when `city_id` is omitted; the filter is optional. | ADR-031 |
+| Q38 | `GET /cities` and `GET /shipping-countries/:id/cities` are on the ADR-022 unpaginated allow-list (like zones/countries). | ADR-031, ADR-022 |
+| Q39 | Lebanon/Jordan `shipping_cities` seed is Phase 5; Phase 2 seeds local Syrian cities and zones only. | ADR-031 |

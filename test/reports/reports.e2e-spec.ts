@@ -19,6 +19,8 @@ import { UserPermission } from '../../src/modules/identity/entities/user-permiss
 import { User, UserRole, UserStatus } from '../../src/modules/identity/entities/user.entity.js';
 import { Grandma } from '../../src/modules/grandmas/entities/grandma.entity.js';
 import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from '../helpers/address.fixture.js';
+import { createTestDeliveryZone } from '../helpers/delivery-zone.fixture.js';
 import { OrderItem } from '../../src/modules/orders/entities/order-item.entity.js';
 import { OrderStatusHistory } from '../../src/modules/orders/entities/order-status-history.entity.js';
 import { Order } from '../../src/modules/orders/entities/order.entity.js';
@@ -198,20 +200,17 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       deliveries_count: 3,
       availability_status: 'active',
     });
-    zone = await db.getRepository(DeliveryZone).save({
+    zone = await createTestDeliveryZone(db, {
       name: `reports-zone-${Date.now()}-${process.pid}`,
       fee: '0.00',
       isActive: true,
     });
-    address = await db.getRepository(Address).save({
+    address = await createTestAddress(db, {
       user_id: customer.id,
-      delivery_zone_id: zone.id,
-      city: 'دمشق',
+      zone,
       street: 'شارع الاختبار',
-      access_details: null,
       phone: customer.phone,
       is_default: true,
-      deleted_at: null,
     });
 
     const settings = db.getRepository(SystemSetting);

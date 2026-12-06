@@ -1,16 +1,19 @@
 import {
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToOne,
   PrimaryColumn,
   type Relation,
 } from 'typeorm';
+import { ShippingCity } from '../../delivery/entities/shipping-city.entity.js';
 import { ShippingCountry } from '../../delivery/entities/shipping-country.entity.js';
 import { Order } from './order.entity.js';
 
 @Entity('order_shipping_details')
+@Index('idx_order_shipping_details_shipping_city_id', ['shipping_city_id'])
 export class OrderShippingDetail {
   @PrimaryColumn({ type: 'integer', primaryKeyConstraintName: 'PK_order_shipping_details' })
   order_id!: number;
@@ -31,6 +34,16 @@ export class OrderShippingDetail {
     foreignKeyConstraintName: 'FK_order_shipping_details_country',
   })
   shipping_country!: Relation<ShippingCountry>;
+
+  @Column({ type: 'integer', nullable: true })
+  shipping_city_id!: number | null;
+
+  @ManyToOne(() => ShippingCity, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({
+    name: 'shipping_city_id',
+    foreignKeyConstraintName: 'FK_order_shipping_details_shipping_city',
+  })
+  shipping_city!: Relation<ShippingCity> | null;
 
   @Column({ type: 'varchar', length: 255 })
   recipient_city!: string;

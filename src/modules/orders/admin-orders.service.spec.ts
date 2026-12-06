@@ -383,6 +383,7 @@ describe('AdminOrdersService', () => {
       isActive: true,
     };
     const shipping = {
+      shipping_city_id: null,
       recipient_city: 'عمّان',
       recipient_name: 'هدى',
       recipient_phone: '+962790000000',
@@ -500,7 +501,11 @@ describe('AdminOrdersService', () => {
         order_hours_to: '17:30',
       },
       address: { id: '10', delivery_zone: { id: '8', name: 'المزة', fee: 5 } },
-      shipping: { tracking_number: 'TRK-1', shipping_country: { id: '6' } },
+      shipping: {
+        tracking_number: 'TRK-1',
+        shipping_country: { id: '6' },
+        shipping_city_id: null,
+      },
       event: { event_type: 'birthday', event_time: '18:30' },
       gift: { wrapping_type: 'قماش', hide_sender: false },
       payment_method: { id: '4', type: 'cash_on_delivery' },
@@ -1485,6 +1490,7 @@ describe('AdminOrdersService', () => {
     return {
       order_id: 42,
       shipping_country_id: 6,
+      shipping_city_id: null,
       recipient_city: 'عمّان',
       recipient_name: 'هدى',
       recipient_phone: '+962790000000',

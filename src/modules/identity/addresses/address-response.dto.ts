@@ -12,6 +12,9 @@ export class AddressDeliveryZoneDto {
 
   @ApiProperty({ example: true })
   is_active!: boolean;
+
+  @ApiPropertyOptional({ example: '1' })
+  city_id?: string;
 }
 
 export class AddressResponseDto {
@@ -23,6 +26,9 @@ export class AddressResponseDto {
 
   @ApiPropertyOptional({ type: AddressDeliveryZoneDto })
   delivery_zone?: AddressDeliveryZoneDto;
+
+  @ApiProperty({ example: '1' })
+  city_id!: string;
 
   @ApiProperty({ example: 'دمشق' })
   city!: string;

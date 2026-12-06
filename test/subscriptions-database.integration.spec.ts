@@ -11,7 +11,10 @@ import { Box } from '../src/modules/catalog/entities/box.entity.js';
 import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
 import { Season } from '../src/modules/catalog/entities/season.entity.js';
+import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from './helpers/address.fixture.js';
+import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
 import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
 import { Address } from '../src/modules/identity/entities/address.entity.js';
@@ -85,6 +88,7 @@ describeDatabase('Subscriptions database layer', () => {
         SubscriptionCancellationRequest,
         User,
         Address,
+        City,
         DeliveryZone,
         PaymentMethod,
       ],
@@ -147,15 +151,14 @@ describeDatabase('Subscriptions database layer', () => {
       password_hash: 'hashed',
       status: UserStatus.ACTIVE,
     });
-    zone = await db.getRepository(DeliveryZone).save({
+    zone = await createTestDeliveryZone(db, {
       name: `subs-zone-${Date.now()}-${process.pid}`,
       fee: '5.00',
       isActive: true,
     });
-    address = await db.getRepository(Address).save({
+    address = await createTestAddress(db, {
       user_id: customer.id,
-      delivery_zone_id: zone.id,
-      city: 'دمشق',
+      zone,
       street: 'شارع الاشتراك',
       phone: customer.phone,
       is_default: true,

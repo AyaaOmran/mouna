@@ -121,6 +121,7 @@ describe('OrdersService', () => {
       customerNotes: null,
       shippingDetail: {
         shipping_country_id: 1,
+        shipping_city_id: 2,
         recipient_city: 'City',
         recipient_name: 'Name',
         recipient_phone: '+963911111111',
@@ -139,7 +140,7 @@ describe('OrdersService', () => {
         expected_total_amount: 15,
         shipping: {
           shipping_country_id: 1,
-          recipient_city: 'City',
+          shipping_city_id: 2,
           recipient_name: 'Name',
           recipient_phone: '+963911111111',
           recipient_address: 'Street 1',

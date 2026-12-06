@@ -17,7 +17,10 @@ import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { AddressesService } from '../src/modules/identity/addresses/addresses.service.js';
 import { PERMISSION_KEYS } from '../src/modules/identity/constants/permission-keys.js';
 import { SYSTEM_SETTING_SEED } from '../src/modules/identity/constants/system-setting-seed.js';
+import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from './helpers/address.fixture.js';
+import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
 import { Permission } from '../src/modules/identity/entities/permission.entity.js';
 import { SystemSetting } from '../src/modules/identity/entities/system-setting.entity.js';
 import { User, UserRole, UserStatus } from '../src/modules/identity/entities/user.entity.js';
@@ -53,7 +56,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
   beforeAll(async () => {
     db = new DataSource({
       ...createDataSourceOptions(undefined, false),
-      entities: [User, Permission, SystemSetting, DeliveryZone, Address],
+      entities: [User, Permission, SystemSetting, City, DeliveryZone, Address],
     });
     await db.initialize();
     const restoreRunner = db.createQueryRunner();
@@ -64,7 +67,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
     } finally {
       await restoreRunner.release();
     }
-    zone = await db.getRepository(DeliveryZone).save({
+    zone = await createTestDeliveryZone(db, {
       name: `identity-db-zone-${Date.now()}-${process.pid}`,
       fee: '5.00',
       isActive: true,
@@ -183,6 +186,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
       'created_at',
       'updated_at',
       'deleted_at',
+      'city_id',
     ]);
 
     const indexes = await db.query<{ indexname: string }[]>(
@@ -195,18 +199,16 @@ describeDatabase('Identity database layer (Step 1)', () => {
 
   it('allows multiple addresses per user and enforces one active default', async () => {
     const repo = db.getRepository(Address);
-    const first = await repo.save({
+    const first = await createTestAddress(db, {
       user_id: user.id,
-      delivery_zone_id: zone.id,
-      city: 'دمشق',
+      zone,
       street: 'الشارع 1',
       phone: user.phone,
       is_default: true,
     });
-    const second = await repo.save({
+    const second = await createTestAddress(db, {
       user_id: user.id,
-      delivery_zone_id: zone.id,
-      city: 'دمشق',
+      zone,
       street: 'الشارع 2',
       phone: user.phone,
       is_default: false,
@@ -217,6 +219,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
       repo.save({
         user_id: user.id,
         delivery_zone_id: zone.id,
+        city_id: zone.cityId,
         city: 'دمشق',
         street: 'الشارع 3',
         phone: user.phone,
@@ -235,7 +238,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
     for (let index = 1; index <= 5; index += 1) {
       await service.create(user.id, {
         delivery_zone_id: zone.id,
-        city: 'دمشق',
+        city_id: zone.cityId,
         street: `عنوان ${index}`,
         phone: user.phone,
         access_details: null,
@@ -245,7 +248,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
 
     await expect(service.create(user.id, {
       delivery_zone_id: zone.id,
-      city: 'دمشق',
+      city_id: zone.cityId,
       street: 'العنوان السادس',
       phone: user.phone,
       is_default: false,
@@ -257,7 +260,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
 
     await expect(service.create(user.id, {
       delivery_zone_id: zone.id,
-      city: 'دمشق',
+      city_id: zone.cityId,
       street: 'بعد الحذف',
       phone: user.phone,
       is_default: false,
@@ -273,7 +276,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
 
     const results = await Promise.allSettled(Array.from({ length: 8 }, (_, index) => service.create(user.id, {
       delivery_zone_id: zone.id,
-      city: 'دمشق',
+      city_id: zone.cityId,
       street: `متزامن ${index + 1}`,
       phone: user.phone,
       is_default: false,
@@ -292,6 +295,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
       repo.save({
         user_id: user.id + 9_000_000,
         delivery_zone_id: zone.id,
+        city_id: zone.cityId,
         city: 'دمشق',
         street: 'الشارع',
         phone: user.phone,
@@ -303,6 +307,7 @@ describeDatabase('Identity database layer (Step 1)', () => {
       repo.save({
         user_id: user.id,
         delivery_zone_id: zone.id + 9_000_000,
+        city_id: zone.cityId,
         city: 'دمشق',
         street: 'الشارع',
         phone: user.phone,
@@ -383,9 +388,9 @@ describeIsolatedReversibility('Addresses migration reversibility (isolated datab
   it('rolls back the addresses migration down and up', async () => {
     await withIsolatedMigrationDatabase(
       'addresses',
-      [User, DeliveryZone],
+      [User, City, DeliveryZone],
       async (isolatedDb) => {
-        const zone = await isolatedDb.getRepository(DeliveryZone).save({
+        const zone = await createTestDeliveryZone(isolatedDb, {
           name: `addresses-rev-zone-${Date.now()}-${process.pid}`,
           fee: '5.00',
           isActive: true,

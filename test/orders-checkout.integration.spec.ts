@@ -9,7 +9,11 @@ import { Box } from '../src/modules/catalog/entities/box.entity.js';
 import { Season } from '../src/modules/catalog/entities/season.entity.js';
 import { DeliveryPeriod } from '../src/modules/delivery/entities/delivery-period.entity.js';
 import { DeliverySetting } from '../src/modules/delivery/entities/delivery-setting.entity.js';
+import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from './helpers/address.fixture.js';
+import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
+import { ShippingCity } from '../src/modules/delivery/entities/shipping-city.entity.js';
 import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
 import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
@@ -65,10 +69,12 @@ describeDatabase('Orders checkout integration', () => {
       entities: [
         User,
         Address,
+        City,
         DeliveryZone,
         DeliveryPeriod,
         DeliverySetting,
         ShippingCountry,
+        ShippingCity,
         PaymentMethod,
         Category,
         Season,
@@ -115,7 +121,7 @@ describeDatabase('Orders checkout integration', () => {
       name: `checkout-grandma-${Date.now()}`,
       status: 'active',
     });
-    const zone = await db.getRepository(DeliveryZone).save({
+    const zone = await createTestDeliveryZone(db, {
       name: `checkout-zone-${Date.now()}`,
       fee: '7.50',
       isActive: true,
@@ -128,9 +134,9 @@ describeDatabase('Orders checkout integration', () => {
       role: UserRole.Customer,
       status: UserStatus.Active,
     });
-    address = await db.getRepository(Address).save({
+    address = await createTestAddress(db, {
       user_id: customer.id,
-      delivery_zone_id: zone.id,
+      zone,
       city: 'Damascus',
       street: 'Street',
       phone: customer.phone,
@@ -178,8 +184,10 @@ describeDatabase('Orders checkout integration', () => {
       productsService,
       new AddressesService(db),
       new DeliveryReferenceService(
+        db.getRepository(City),
         db.getRepository(DeliveryZone),
         db.getRepository(ShippingCountry),
+        db.getRepository(ShippingCity),
         db.getRepository(DeliveryPeriod),
       ),
       new DeliveryAvailabilityService(
@@ -555,6 +563,11 @@ describeDatabase('Orders checkout integration', () => {
       fee: '9.00',
       isActive: true,
     });
+    const city = await db.getRepository(ShippingCity).save({
+      shippingCountryId: country.id,
+      name: `بيروت-${Date.now()}`,
+      isActive: true,
+    });
     const electronic = await db.getRepository(PaymentMethod).save({
       name: `card-${Date.now()}`,
       type: 'electronic',
@@ -577,7 +590,7 @@ describeDatabase('Orders checkout integration', () => {
 
     const shipping = {
       shipping_country_id: country.id,
-      recipient_city: 'بيروت',
+      shipping_city_id: city.id,
       recipient_name: 'ليلى',
       recipient_phone: '+96171111111',
       recipient_address: 'حي الأشرفية',
@@ -606,6 +619,10 @@ describeDatabase('Orders checkout integration', () => {
     });
 
     expect(created.body.is_gift).toBe(true);
+    expect(created.body.shipping).toMatchObject({
+      shipping_city_id: String(city.id),
+      recipient_city: city.name,
+    });
     const orderId = Number(created.body.id);
     const giftRow = await db.getRepository(OrderGiftDetail).findOneBy({ order_id: orderId });
     expect(giftRow).toMatchObject({
@@ -620,14 +637,179 @@ describeDatabase('Orders checkout integration', () => {
     const shippingRow = await db.getRepository(OrderShippingDetail).findOneBy({ order_id: orderId });
     expect(shippingRow).toMatchObject({
       recipient_name: 'ليلى',
-      recipient_city: 'بيروت',
+      recipient_city: city.name,
       shipping_country_id: country.id,
+      shipping_city_id: city.id,
     });
 
     await db.getRepository(Order).delete(orderId);
     await db.getRepository(Product).delete(shippingProduct.id);
     await db.getRepository(PaymentMethod).delete(electronic.id);
+    await db.getRepository(ShippingCity).delete(city.id);
     await db.getRepository(ShippingCountry).delete(country.id);
+  });
+
+  it('validates shipping_city_id against country and derives recipient_city', async () => {
+    const country = await db.getRepository(ShippingCountry).save({
+      name: `ship-country-${Date.now()}`,
+      fee: '7.50',
+      isActive: true,
+    });
+    const otherCountry = await db.getRepository(ShippingCountry).save({
+      name: `other-country-${Date.now()}`,
+      fee: '8.00',
+      isActive: true,
+    });
+    const city = await db.getRepository(ShippingCity).save({
+      shippingCountryId: country.id,
+      name: `مدينة-${Date.now()}`,
+      isActive: true,
+    });
+    const foreignCity = await db.getRepository(ShippingCity).save({
+      shippingCountryId: otherCountry.id,
+      name: `أجنبية-${Date.now()}`,
+      isActive: true,
+    });
+    const inactiveCity = await db.getRepository(ShippingCity).save({
+      shippingCountryId: country.id,
+      name: `متوقفة-${Date.now()}`,
+      isActive: false,
+    });
+    const electronic = await db.getRepository(PaymentMethod).save({
+      name: `card-city-${Date.now()}`,
+      type: 'electronic',
+      isActive: true,
+    });
+    const shippingProduct = await db.getRepository(Product).save({
+      grandma_id: product.grandma_id,
+      category_id: product.category_id,
+      name: `shipping-city-${Date.now()}`,
+      price: '10.00',
+      sale_unit: 'kg',
+      status: 'active',
+      fulfillment_type: 'ready',
+      stock: '5',
+      allow_scheduling: false,
+      channel_regular: false,
+      channel_shipping: true,
+      channel_event: false,
+    });
+
+    const baseShipping = {
+      shipping_country_id: country.id,
+      recipient_name: 'ليلى',
+      recipient_phone: '+96171111111',
+      recipient_address: 'حي الأشرفية',
+      preferred_send_date: '2026-06-01',
+    };
+
+    await expect(
+      ordersService.preview(customer.id, {
+        order_type: 'shipping',
+        items: [{ product_id: shippingProduct.id, quantity: 1 }],
+        shipping: { ...baseShipping, shipping_city_id: foreignCity.id },
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'ORDER_VALIDATION_FAILED',
+        details: [{ code: 'CITY_COUNTRY_MISMATCH' }],
+      },
+    });
+
+    await expect(
+      ordersService.preview(customer.id, {
+        order_type: 'shipping',
+        items: [{ product_id: shippingProduct.id, quantity: 1 }],
+        shipping: { ...baseShipping, shipping_city_id: inactiveCity.id },
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'ORDER_VALIDATION_FAILED',
+        details: [{ code: 'SHIPPING_CITY_NOT_FOUND' }],
+      },
+    });
+
+    await expect(
+      ordersService.preview(customer.id, {
+        order_type: 'shipping',
+        items: [{ product_id: shippingProduct.id, quantity: 1 }],
+        shipping: { ...baseShipping, shipping_city_id: 9_999_999 },
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'ORDER_VALIDATION_FAILED',
+        details: [{ code: 'SHIPPING_CITY_NOT_FOUND' }],
+      },
+    });
+
+    const preview = await ordersService.preview(customer.id, {
+      order_type: 'shipping',
+      items: [{ product_id: shippingProduct.id, quantity: 1 }],
+      shipping: { ...baseShipping, shipping_city_id: city.id },
+    });
+    expect(preview.fee_amount).toBe(7.5);
+    expect(preview.total_amount).toBe(17.5);
+
+    const created = await ordersService.create(customer.id, {
+      order_type: 'shipping',
+      items: [{ product_id: shippingProduct.id, quantity: 1 }],
+      shipping: { ...baseShipping, shipping_city_id: city.id },
+      payment_method_id: electronic.id,
+      expected_total_amount: preview.total_amount,
+    });
+    expect(created.body.fee_amount).toBe(7.5);
+    expect(created.body.total_amount).toBe(17.5);
+    expect(created.body.shipping).toMatchObject({
+      shipping_city_id: String(city.id),
+      recipient_city: city.name,
+    });
+
+    const legacyOrder = await db.getRepository(Order).save({
+      customer_id: customer.id,
+      grandma_id: product.grandma_id,
+      order_type: 'shipping',
+      is_scheduled: false,
+      is_gift: false,
+      status: 'pending',
+      payment_status: 'unpaid',
+      payment_method_id: electronic.id,
+      address_id: null,
+      delivery_date: null,
+      delivery_period_id: null,
+      prepare_start_date: null,
+      subtotal: '10.00',
+      fee_amount: '7.50',
+      total_amount: '17.50',
+      customer_notes: null,
+      delivery_responsible_note: null,
+      cancel_reason: null,
+      inventory_held: false,
+    });
+    await db.getRepository(OrderShippingDetail).save({
+      order_id: legacyOrder.id,
+      shipping_country_id: country.id,
+      shipping_city_id: null,
+      recipient_city: 'نص قديم',
+      recipient_name: 'قديم',
+      recipient_phone: '+96170000000',
+      recipient_address: 'عنوان قديم',
+      preferred_send_date: '2026-01-01',
+      shipping_notes: null,
+      shipping_company_name: null,
+      tracking_number: null,
+    });
+
+    const legacyRead = await ordersService.getMyOrder(customer.id, legacyOrder.id);
+    expect(legacyRead.shipping).toMatchObject({
+      shipping_city_id: null,
+      recipient_city: 'نص قديم',
+    });
+
+    await db.getRepository(Order).delete([Number(created.body.id), legacyOrder.id]);
+    await db.getRepository(Product).delete(shippingProduct.id);
+    await db.getRepository(PaymentMethod).delete(electronic.id);
+    await db.getRepository(ShippingCity).delete([city.id, foreignCity.id, inactiveCity.id]);
+    await db.getRepository(ShippingCountry).delete([country.id, otherCountry.id]);
   });
 });
 

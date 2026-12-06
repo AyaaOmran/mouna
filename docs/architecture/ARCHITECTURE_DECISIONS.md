@@ -215,9 +215,9 @@ Rules:
 
 **Consequences:** Remove the three statuses, the order deadline field, the expiry job, the `payment_deadline` sort, and the `awaiting_payment_orders` dashboard card. Add the `paid` guard to approval. Update the state machine, flows, features, Swagger, tests, and job documentation.
 
-## ADR-021 Seeded delivery reference data and nearest-date rule
+## ADR-021 Seeded delivery reference data and nearest-date rule — Extended by ADR-031
 
-**Status:** Accepted, 28 November 2026.
+**Status:** Accepted, 28 November 2026. Extended by ADR-031.
 
 **Context:** The spec keeps service zones and fixed fees, a fixed country fee, and a simple fixed delivery-period list, all prepared before launch. It removes holiday calendars, weekday slot tables, shipping-company accounts, and operational settings pages (`spec §9.1`, `§9.2`, `§11` item 8, `§19`, `§22`, `§26`, `§30`). It does not state the nearest-date rule.
 
@@ -231,7 +231,9 @@ Rules:
 - A non-scheduled order gets the earliest deliverable date and its first qualifying period. A scheduled order may choose any deliverable date and period at or after `today + the longest lead_time_days`.
 - `GET /delivery/availability` returns `min_date`, `earliest`, and `dates` for a window of 14 days by default and at most 60 days.
 
-**Consequences:** Remove the three tables and their paths; insert the `DeliverySetting` singleton by data migration and seed zones, periods, and countries with the idempotent reference seed (ADR-025); rewrite availability, order assignment, and checkout validation; update the module ownership and tests. The rule is fixed by this ADR and can be changed only by a later ADR.
+ADR-031 adds the City → Delivery Zone and Shipping Country → Shipping City cascades, mandatory `city_id` for new addresses, and the related public GETs. The nearest-date rule, seeded periods/settings, free-text shipping-company name, and no-admin-CRUD baseline remain accepted.
+
+**Consequences:** Remove the three tables and their paths; insert the `DeliverySetting` singleton by data migration and seed zones, periods, and countries with the idempotent reference seed (ADR-025); rewrite availability, order assignment, and checkout validation; update the module ownership and tests. The rule is fixed by this ADR and can be changed only by a later ADR. ADR-031 later adds `cities`, `shipping_cities`, and the cascade FKs to that same reference-seed baseline.
 
 ## ADR-022 Pagination determinism and the unpaginated allow-list
 
@@ -244,7 +246,7 @@ Rules:
 - `page > total_pages` returns `data: []` with correct metadata, not `422`.
 - `page < 1`, `limit < 1`, or `limit > 100` is `422`.
 - Every list has a whitelisted sort or a fixed server order and ends with an `id` tie-breaker: `id DESC` for time-ordered lists, `id ASC` for name-ordered lists.
-- The unpaginated allow-list is limited to small, fixed, or seeded lists: categories, delivery zones, shipping countries, payment methods, saved addresses (maximum five), delivery availability (bounded window), the seeded permission catalogue, seeded payment methods, and the subscription report (single aggregate object).
+- The unpaginated allow-list is limited to small, fixed, or seeded lists: categories, cities, delivery zones, shipping countries, shipping country cities (`GET /shipping-countries/:id/cities`), payment methods, saved addresses (maximum five), delivery availability (bounded window), the seeded permission catalogue, seeded payment methods, and the subscription report (single aggregate object).
 - The dashboard home blocks are capped, not paginated: `latest_orders` is the 10 newest and `upcoming_deliveries` is the next 7 days capped at 20.
 - Cursor pagination is not used.
 
@@ -331,3 +333,11 @@ Reviews publish immediately without moderation. No edit/delete or public comment
 **Decision:** Add public `/chat` to the shared Socket.IO server. `ChatbotModule` owns conversation state in the API process and uses Redis for IP and global quotas, with process-local fallback. Deployment configuration selects a streaming LLM provider that receives the complete customer knowledge corpus. The Anthropic adapter uses an ephemeral cache breakpoint.
 
 **Consequences:** Chat has no live business data access or REST contract. Conversation state lasts for a bounded period in one API process. The React team uses the [chatbot socket contract](../chatbot-socket-contract.md).
+
+## ADR-031 Cascading Locations: Country -> City -> Zone
+
+**Status:** Accepted, 6 December 2026. Extends ADR-021. Full text: [ADR-031](adr/ADR-031-cascading-locations.md).
+
+**Decision:** Add official `cities` and `delivery_zones.city_id` for local delivery. Add closed `shipping_cities` per `shipping_country_id` (Lebanon, Jordan) while fees stay on the country. New addresses require `city_id`; legacy `city` text is kept and auto-filled, with old rows backfilled from the zone's city. `order_shipping_details.shipping_city_id` is added; `recipient_city` remains a snapshot. No admin CRUD in v1 (reference seed only). Validate zone∈city and shipping city∈country. Do not rename existing zone names (`ON CONFLICT (name)`); new zone names must be unique and start with the city name. Public GETs: `/cities`, `/delivery-zones?city_id=` (optional filter; omit returns all zones), `/shipping-countries/:id/cities`. Those city list routes join the ADR-022 unpaginated allow-list. Shipping-cities seed is Phase 5.
+
+**Consequences:** Phase 2 adds `cities` and `delivery_zones.city_id` with reference seed for Syrian cities/zones. Later phases cover addresses, shipping cities, API, and verification. ADR-021 nearest-date and no-admin-CRUD rules for periods, countries, and settings remain.

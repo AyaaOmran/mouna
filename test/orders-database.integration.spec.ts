@@ -11,7 +11,11 @@ import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
 import { Season } from '../src/modules/catalog/entities/season.entity.js';
 import { DeliveryPeriod } from '../src/modules/delivery/entities/delivery-period.entity.js';
+import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from './helpers/address.fixture.js';
+import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
+import { ShippingCity } from '../src/modules/delivery/entities/shipping-city.entity.js';
 import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
 import { Address } from '../src/modules/identity/entities/address.entity.js';
@@ -75,9 +79,11 @@ describeDatabase('Orders database layer', () => {
       entities: [
         User,
         Address,
+        City,
         DeliveryZone,
         DeliveryPeriod,
         ShippingCountry,
+        ShippingCity,
         PaymentMethod,
         Category,
         Season,
@@ -124,15 +130,14 @@ describeDatabase('Orders database layer', () => {
       password_hash: 'hashed',
       status: UserStatus.ACTIVE,
     });
-    zone = await db.getRepository(DeliveryZone).save({
+    zone = await createTestDeliveryZone(db, {
       name: `orders-zone-${Date.now()}-${process.pid}`,
       fee: '5.00',
       isActive: true,
     });
-    address = await db.getRepository(Address).save({
+    address = await createTestAddress(db, {
       user_id: customer.id,
-      delivery_zone_id: zone.id,
-      city: 'دمشق',
+      zone,
       street: 'شارع الطلب',
       phone: customer.phone,
       is_default: true,

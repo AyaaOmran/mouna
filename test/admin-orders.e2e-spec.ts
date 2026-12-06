@@ -37,9 +37,10 @@ import { Category } from '../src/modules/catalog/entities/category.entity.js';
 import { Product } from '../src/modules/catalog/entities/product.entity.js';
 import { DeliveryPeriod } from '../src/modules/delivery/entities/delivery-period.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from './helpers/address.fixture.js';
+import { createTestDeliveryZone } from './helpers/delivery-zone.fixture.js';
 import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
-import { Address } from '../src/modules/identity/entities/address.entity.js';
 import { Permission } from '../src/modules/identity/entities/permission.entity.js';
 import { UserPermission } from '../src/modules/identity/entities/user-permission.entity.js';
 import {
@@ -209,7 +210,7 @@ describeDatabase('Admin order reads with PostgreSQL and real guards', () => {
       channel_shipping: true,
       channel_event: true,
     });
-    zone = await db.getRepository(DeliveryZone).save({
+    zone = await createTestDeliveryZone(db, {
       name: `admin-orders-${suffix}`,
       fee: '5.00',
       isActive: true,
@@ -229,10 +230,9 @@ describeDatabase('Admin order reads with PostgreSQL and real guards', () => {
       type: 'cash_on_delivery',
       isActive: true,
     });
-    const address = await db.getRepository(Address).save({
+    const address = await createTestAddress(db, {
       user_id: customerA.id,
-      delivery_zone_id: zone.id,
-      city: 'دمشق',
+      zone,
       street: 'شارع',
       phone: customerA.phone,
       is_default: true,

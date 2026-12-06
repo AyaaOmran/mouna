@@ -12,7 +12,10 @@ import { createValidationPipe } from '../../src/common/create-validation-pipe.js
 import { HttpExceptionFilter } from '../../src/common/filters/http-exception.filter.js';
 import { Address } from '../../src/modules/identity/entities/address.entity.js';
 import { User, UserRole, UserStatus } from '../../src/modules/identity/entities/user.entity.js';
+import { City } from '../../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../../src/modules/delivery/entities/delivery-zone.entity.js';
+import { createTestAddress } from '../helpers/address.fixture.js';
+import { createTestCity, createTestDeliveryZone } from '../helpers/delivery-zone.fixture.js';
 
 vi.mock('../../src/common/throttler-redis.storage.js', () => ({
   RedisThrottlerStorage: class {
@@ -37,6 +40,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
   let customer: User;
   let anotherCustomer: User;
   let zone: DeliveryZone;
+  let zoneCity: City;
   const api = () => request(app.getHttpServer());
   const tokenFor = (id: number) => new JwtService().sign({ sub: id }, {
     secret: app.get(ConfigService).getOrThrow<string>('JWT_ACCESS_SECRET'),
@@ -45,7 +49,7 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
 
   const addressInput = (street: string, isDefault = false) => ({
     delivery_zone_id: zone.id,
-    city: 'دمشق',
+    city_id: zone.cityId,
     street,
     phone: '+963900000000',
     is_default: isDefault,
@@ -63,11 +67,12 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
     await app.init();
     db = app.get(DataSource);
 
-    zone = await db.getRepository(DeliveryZone).save({
+    zone = await createTestDeliveryZone(db, {
       name: `e2e-addresses-${randomUUID()}`,
       fee: '500.00',
       isActive: true,
     });
+    zoneCity = await db.getRepository(City).findOneByOrFail({ id: zone.cityId });
     customer = await db.getRepository(User).save({
       role: UserRole.CUSTOMER,
       status: UserStatus.ACTIVE,
@@ -199,5 +204,200 @@ if (process.env.MONAT_REQUIRE_DB === '1' && !configured) {
       where: { user_id: customer.id, deleted_at: IsNull() },
     });
     expect(activeCount).toBe(5);
+  });
+
+  it('accepts matching city_id and zone and returns the derived city name', async () => {
+    const token = tokenFor(customer.id);
+    const created = await api()
+      .post('/api/v1/me/addresses')
+      .auth(token, { type: 'bearer' })
+      .send(addressInput('شارع المطابقة'))
+      .expect(201);
+
+    expect(created.body.city_id).toBe(String(zone.cityId));
+    expect(created.body.city).toBe(zoneCity.name);
+    expect(created.body.delivery_zone_id).toBe(String(zone.id));
+  });
+
+  it('rejects a free-text city field on create', async () => {
+    await api()
+      .post('/api/v1/me/addresses')
+      .auth(tokenFor(customer.id), { type: 'bearer' })
+      .send({ ...addressInput('مع نص مدينة'), city: 'دمشق' })
+      .expect(422);
+  });
+
+  it('rejects a zone that belongs to another city', async () => {
+    const otherCity = await createTestCity(db, `e2e-other-city-${randomUUID()}`);
+    const otherZone = await createTestDeliveryZone(db, {
+      name: `e2e-other-zone-${randomUUID()}`,
+      fee: '300.00',
+      isActive: true,
+      cityId: otherCity.id,
+    });
+    try {
+      const response = await api()
+        .post('/api/v1/me/addresses')
+        .auth(tokenFor(customer.id), { type: 'bearer' })
+        .send({
+          ...addressInput('تعارض مدينة'),
+          delivery_zone_id: otherZone.id,
+        })
+        .expect(422);
+
+      expect(response.body.error.code).toBe('ZONE_CITY_MISMATCH');
+    } finally {
+      await db.getRepository(DeliveryZone).delete(otherZone.id);
+      await db.getRepository(City).delete(otherCity.id);
+    }
+  });
+
+  it('rejects create when city_id is missing', async () => {
+    await api()
+      .post('/api/v1/me/addresses')
+      .auth(tokenFor(customer.id), { type: 'bearer' })
+      .send({
+        delivery_zone_id: zone.id,
+        street: 'بدون مدينة',
+        phone: '+963900000000',
+        is_default: false,
+      })
+      .expect(422);
+  });
+
+  it('rejects unknown or inactive cities', async () => {
+    const inactiveCity = await db.getRepository(City).save(
+      db.getRepository(City).create({ name: `inactive-${randomUUID()}`, isActive: false }),
+    );
+    try {
+      const inactive = await api()
+        .post('/api/v1/me/addresses')
+        .auth(tokenFor(customer.id), { type: 'bearer' })
+        .send({ ...addressInput('مدينة غير نشطة'), city_id: inactiveCity.id })
+        .expect(422);
+      expect(inactive.body.error.code).toBe('CITY_NOT_FOUND');
+
+      const unknown = await api()
+        .post('/api/v1/me/addresses')
+        .auth(tokenFor(customer.id), { type: 'bearer' })
+        .send({ ...addressInput('مدينة مجهولة'), city_id: 9_999_999 })
+        .expect(422);
+      expect(unknown.body.error.code).toBe('CITY_NOT_FOUND');
+    } finally {
+      await db.getRepository(City).delete(inactiveCity.id);
+    }
+  });
+
+  it('updates when city_id and delivery zone stay in sync', async () => {
+    const token = tokenFor(customer.id);
+    const created = await api()
+      .post('/api/v1/me/addresses')
+      .auth(token, { type: 'bearer' })
+      .send(addressInput('قبل التحديث'))
+      .expect(201);
+    const secondZone = await createTestDeliveryZone(db, {
+      name: `e2e-second-zone-${randomUUID()}`,
+      fee: '400.00',
+      isActive: true,
+      cityId: zone.cityId,
+    });
+    try {
+      const updated = await api()
+        .put(`/api/v1/me/addresses/${created.body.id}`)
+        .auth(token, { type: 'bearer' })
+        .send({
+          delivery_zone_id: secondZone.id,
+          city_id: zone.cityId,
+          street: 'بعد التحديث',
+          phone: '+963900000000',
+        })
+        .expect(200);
+
+      expect(updated.body.delivery_zone_id).toBe(String(secondZone.id));
+      expect(updated.body.city_id).toBe(String(zone.cityId));
+      expect(updated.body.city).toBe(zoneCity.name);
+    } finally {
+      await db.getRepository(Address).delete({ user_id: customer.id });
+      await db.getRepository(DeliveryZone).delete(secondZone.id);
+    }
+  });
+
+  it('rejects update when the zone moves to another city without matching city_id', async () => {
+    const token = tokenFor(customer.id);
+    const created = await api()
+      .post('/api/v1/me/addresses')
+      .auth(token, { type: 'bearer' })
+      .send(addressInput('عنوان للتحديث'))
+      .expect(201);
+    const otherCity = await createTestCity(db, `e2e-update-mismatch-${randomUUID()}`);
+    const otherZone = await createTestDeliveryZone(db, {
+      name: `e2e-update-zone-${randomUUID()}`,
+      fee: '350.00',
+      isActive: true,
+      cityId: otherCity.id,
+    });
+    try {
+      const response = await api()
+        .put(`/api/v1/me/addresses/${created.body.id}`)
+        .auth(token, { type: 'bearer' })
+        .send({
+          delivery_zone_id: otherZone.id,
+          city_id: zone.cityId,
+          street: 'تحديث خاطئ',
+          phone: '+963900000000',
+        })
+        .expect(422);
+
+      expect(response.body.error.code).toBe('ZONE_CITY_MISMATCH');
+    } finally {
+      await db.getRepository(DeliveryZone).delete(otherZone.id);
+      await db.getRepository(City).delete(otherCity.id);
+    }
+  });
+
+  it('returns backfilled city text and updates the derived name from city_id', async () => {
+    const token = tokenFor(customer.id);
+    const backfilled = await createTestAddress(db, {
+      user_id: customer.id,
+      zone,
+      city: 'نص مدينة قديم',
+      street: 'عنوان قديم',
+      phone: customer.phone,
+      is_default: true,
+    });
+
+    const fetched = await api()
+      .get(`/api/v1/me/addresses/${String(backfilled.id)}`)
+      .auth(token, { type: 'bearer' })
+      .expect(200);
+    expect(fetched.body.city_id).toBe(String(zone.cityId));
+    expect(fetched.body.city).toBe('نص مدينة قديم');
+
+    const otherCity = await createTestCity(db, `e2e-migrate-city-${randomUUID()}`);
+    const migratedZone = await createTestDeliveryZone(db, {
+      name: `e2e-migrate-zone-${randomUUID()}`,
+      fee: '250.00',
+      isActive: true,
+      cityId: otherCity.id,
+    });
+    try {
+      const updated = await api()
+        .put(`/api/v1/me/addresses/${String(backfilled.id)}`)
+        .auth(token, { type: 'bearer' })
+        .send({
+          delivery_zone_id: migratedZone.id,
+          city_id: otherCity.id,
+          street: 'عنوان محدّث',
+          phone: customer.phone,
+        })
+        .expect(200);
+
+      expect(updated.body.city_id).toBe(String(otherCity.id));
+      expect(updated.body.city).toBe(otherCity.name);
+    } finally {
+      await db.getRepository(Address).delete({ user_id: customer.id });
+      await db.getRepository(DeliveryZone).delete(migratedZone.id);
+      await db.getRepository(City).delete(otherCity.id);
+    }
   });
 });

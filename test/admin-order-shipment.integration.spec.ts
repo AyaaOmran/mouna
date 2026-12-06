@@ -9,7 +9,9 @@ import { Product } from '../src/modules/catalog/entities/product.entity.js';
 import { Season } from '../src/modules/catalog/entities/season.entity.js';
 import { Box } from '../src/modules/catalog/entities/box.entity.js';
 import { DeliveryPeriod } from '../src/modules/delivery/entities/delivery-period.entity.js';
+import { City } from '../src/modules/delivery/entities/city.entity.js';
 import { DeliveryZone } from '../src/modules/delivery/entities/delivery-zone.entity.js';
+import { ShippingCity } from '../src/modules/delivery/entities/shipping-city.entity.js';
 import { ShippingCountry } from '../src/modules/delivery/entities/shipping-country.entity.js';
 import { Grandma } from '../src/modules/grandmas/entities/grandma.entity.js';
 import { VoiceMessage } from '../src/modules/grandmas/entities/voice-message.entity.js';
@@ -102,9 +104,11 @@ describeDatabase('Admin order shipment against PostgreSQL', () => {
         Address,
         ActivityLog,
         Notification,
+        City,
         DeliveryZone,
         DeliveryPeriod,
         ShippingCountry,
+        ShippingCity,
         PaymentMethod,
         Category,
         Season,
